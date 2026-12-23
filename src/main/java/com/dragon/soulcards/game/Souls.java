@@ -1,0 +1,141 @@
+package com.dragon.soulcards.game;
+
+import com.dragon.soulcards.SoulCards;
+import com.dragon.soulcards.network.FanfarePacket;
+import com.dragon.soulcards.network.Net;
+import com.dragon.soulcards.network.SyncPacket;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ambient.AmbientCreature;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+/** Getting cards: kills, watching animals, equipping. Server side only. */
+public final class Souls {
+    private Souls() {}
+
+    public static void sync(ServerPlayer p) {
+        Net.send(p, new SyncPacket(SoulStore.get(p).save()));
+    }
+
+    /** Short line above the hotbar. */
+    public static void tell(ServerPlayer p, Component text) {
+        p.displayClientMessage(text, true);
+    }
+
+    /** Adds a card to the collection. */
+    public static void grant(ServerPlayer p, Card c) {
+        int n = SoulStore.get(p).add(c);
+        sync(p);
+        if (n == 1) {
+            Net.send(p, FanfarePacket.card(c));
+        } else {
+            tell(p, Component.translatable("message.soulcards.again", c.title(), n).withStyle(ChatFormatting.AQUA));
+            p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6F, 1.4F);
+        }
+    }
+
+    /** A glowing card on the ground that only this player can pick up. */
+    public static void drop(ServerPlayer p, Card c, Vec3 at) {
+        ItemStack stack = SoulCards.stack(c);
+        stack.getOrCreateTag().putUUID(SoulCardItem.OWNER, p.getUUID());
+        ItemEntity item = new ItemEntity(p.serverLevel(), at.x, at.y + 0.5, at.z, stack);
+        item.setGlowingTag(true);
+        item.setUnlimitedLifetime();
+        item.setDefaultPickUpDelay();
+        p.serverLevel().addFreshEntity(item);
+        p.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5F, 1.2F);
+    }
+
+    /** Someone defeated something. */
+    public static void onKill(ServerPlayer p, LivingEntity dead) {
+        SoulData d = SoulStore.get(p);
+        if (dead instanceof Enemy && !d.enemyStarter) {
+            d.enemyStarter = true;
+            if (!d.owns(Card.CREEPER)) drop(p, Card.CREEPER, dead.position());
+        }
+        Card c = Card.byMob(dead.getType());
+        if (c == null || c.peaceful) return;
+        double chance;
+        if (d.owns(c)) {
+            boolean spawner = dead instanceof Mob m && m.getSpawnType() == MobSpawnType.SPAWNER;
+            chance = spawner ? Balance.EXTRA_CHANCE_SPAWNER : Balance.EXTRA_CHANCE;
+        } else {
+            chance = Balance.firstChance(d.kills.merge(c, 1, Integer::sum));
+        }
+        if (p.getRandom().nextDouble() < chance) drop(p, c, dead.position());
+        if (!d.owns(c)) sync(p);
+    }
+
+    /** Watched, fed or tamed an animal. */
+    public static void onFriend(ServerPlayer p, LivingEntity animal) {
+        SoulData d = SoulStore.get(p);
+        if (!d.animalStarter) {
+            d.animalStarter = true;
+            if (!d.owns(Card.CHICKEN)) grant(p, Card.CHICKEN);
+        }
+        Card c = Card.byMob(animal.getType());
+        if (c != null && c.peaceful && !d.owns(c)) grant(p, c);
+    }
+
+    private static boolean wantsToWatch(SoulData d, LivingEntity e) {
+        if (!(e instanceof Animal || e instanceof AmbientCreature) || !e.isAlive()) return false;
+        Card c = Card.byMob(e.getType());
+        return !d.animalStarter || c != null && c.peaceful && !d.owns(c);
+    }
+
+    /** Sneak and keep looking at an animal for three seconds. */
+    static void tickWatching(ServerPlayer p, SoulData d) {
+        LivingEntity best = null;
+        if (p.isShiftKeyDown()) {
+            Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+            double bestDot = 0.94;
+            for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(Balance.WATCH_RANGE), e -> wantsToWatch(d, e))) {
+                Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
+                double dot = to.normalize().dot(look);
+                // keep the one we are already watching while it is in view
+                if (e.getId() == d.watchedId && dot > 0.9) dot = 2;
+                if (dot > bestDot && to.length() <= Balance.WATCH_RANGE && p.hasLineOfSight(e)) {
+                    best = e;
+                    bestDot = dot;
+                }
+            }
+        }
+        if (best == null) {
+            d.watchedId = -1;
+            d.watchTicks = 0;
+            return;
+        }
+        if (best.getId() != d.watchedId) {
+            d.watchedId = best.getId();
+            d.watchTicks = 0;
+        }
+        d.watchTicks++;
+        if (d.watchTicks >= Balance.WATCH_TIME) {
+            d.watchedId = -1;
+            d.watchTicks = 0;
+            p.serverLevel().sendParticles(ParticleTypes.HEART, best.getX(), best.getY() + best.getBbHeight() + 0.3, best.getZ(), 5, 0.3, 0.2, 0.3, 0);
+            onFriend(p, best);
+        } else if (d.watchTicks % 5 == 1) {
+            int done = d.watchTicks * 10 / Balance.WATCH_TIME;
+            tell(p, Component.translatable("message.soulcards.watching", best.getType().getDescription(), "■".repeat(done) + "□".repeat(10 - done)));
+        }
+    }
+
+    public static void equip(ServerPlayer p, int slot, Card c) {
+        SoulData d = SoulStore.get(p);
+        if (!d.equip(slot, c)) return;
+        if (!d.has(Card.CREEPER)) d.fuse = 0;
+        sync(p);
+    }
+}

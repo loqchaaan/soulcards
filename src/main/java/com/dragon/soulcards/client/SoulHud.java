@@ -1,0 +1,117 @@
+package com.dragon.soulcards.client;
+
+import com.dragon.soulcards.SoulCards;
+import com.dragon.soulcards.game.Balance;
+import com.dragon.soulcards.game.Card;
+import com.dragon.soulcards.game.Combo;
+import com.dragon.soulcards.game.SoulData;
+import com.dragon.soulcards.network.FanfarePacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
+
+/** Bottom left: the equipped cards with their cooldowns. Top: the banner for new cards and combos. */
+final class SoulHud {
+    private static final int BANNER_TIME = 90;
+    private static FanfarePacket banner;
+    private static int bannerAge;
+
+    private SoulHud() {}
+
+    static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (banner != null && ++bannerAge > BANNER_TIME) banner = null;
+        if (banner != null || ClientSoul.FANFARES.isEmpty() || mc.screen != null && !(mc.screen instanceof SoulScreen)) return;
+        banner = ClientSoul.FANFARES.poll();
+        bannerAge = 0;
+        if (banner.isCombo()) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1, 1));
+        } else {
+            Card c = Card.byIndex(banner.index());
+            if (c != null) mc.gameRenderer.displayItemActivation(SoulCards.stack(c));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F, 0.8F));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1, 1));
+        }
+    }
+
+    static void render(ForgeGui gui, GuiGraphics g, float partial, int width, int height) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null) return;
+        if (SoulCards.SHOW_HUD.get() && !mc.player.isSpectator()) cards(mc, g, height);
+        if (banner != null) banner(mc.font, g, partial, width);
+    }
+
+    private static void cards(Minecraft mc, GuiGraphics g, int height) {
+        SoulData d = ClientSoul.DATA;
+        if (d.slots[0] == null && d.slots[1] == null && d.slots[2] == null) return;
+        long now = mc.level.getGameTime();
+        Card selected = ClientEvents.selected();
+        int y = height - 22;
+        for (int i = 0; i < SoulData.SLOTS; i++) {
+            Card c = d.slots[i];
+            int x = 4 + i * 20;
+            g.fill(x, y, x + 18, y + 18, 0x80101018);
+            if (c == null) continue;
+            g.renderItem(SoulCards.stack(c), x + 1, y + 1);
+            if (c == selected) {
+                g.renderOutline(x - 1, y - 1, 20, 20, 0xFFFFE27A);
+                Component key = ClientEvents.SKILL.getTranslatedKeyMessage();
+                g.drawCenteredString(mc.font, key, x + 9, y - 11, 0xFFE27A);
+            }
+            cooldown(mc.font, g, x, y, d.cooldown(c.id, now), total(c));
+        }
+        for (Combo c : d.combos) {
+            if (d.has(c)) cooldown(mc.font, g, 4 + slotOf(d, c.b) * 20, y, d.cooldown(c.id, now), Balance.BOMB_EGG_COOLDOWN);
+        }
+    }
+
+    private static int slotOf(SoulData d, Card c) {
+        for (int i = 0; i < SoulData.SLOTS; i++) if (d.slots[i] == c) return i;
+        return 0;
+    }
+
+    private static int total(Card c) {
+        return switch (c) {
+            case CREEPER -> Balance.CREEPER_COOLDOWN;
+            case ENDERMAN -> Balance.WARP_COOLDOWN;
+            default -> 1;
+        };
+    }
+
+    private static void cooldown(Font font, GuiGraphics g, int x, int y, int left, int total) {
+        if (left <= 0) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200);
+        int h = Mth.clamp(Mth.ceil(18F * left / total), 1, 18);
+        g.fill(x, y + 18 - h, x + 18, y + 18, 0xA0000000);
+        g.drawCenteredString(font, String.valueOf((left + 19) / 20), x + 9, y + 5, 0xFFFFFF);
+        g.pose().popPose();
+    }
+
+    private static void banner(Font font, GuiGraphics g, float partial, int width) {
+        float age = bannerAge + partial;
+        float show = Mth.clamp(Math.min(age / 6, (BANNER_TIME - age) / 10), 0, 1);
+        Card card = Card.byIndex(banner.index());
+        Combo combo = banner.isCombo() ? Combo.values()[Mth.clamp(banner.index(), 0, Combo.values().length - 1)] : null;
+        if (card == null && combo == null) return;
+        Component top = Component.translatable(combo != null ? "banner.soulcards.combo" : "banner.soulcards.card");
+        Component name = combo != null ? combo.title() : card.title();
+        int color = combo != null ? 0xFFC83D : card.color;
+
+        int w = Math.max(font.width(top), font.width(name) * 2) + 40, h = 44;
+        g.pose().pushPose();
+        g.pose().translate(width / 2F, 18 + (1 - show) * -70, 300);
+        g.fill(-w / 2, 0, w / 2, h, 0xD0101018);
+        g.fill(-w / 2, 0, w / 2, 2, 0xFF000000 | color);
+        g.fill(-w / 2, h - 2, w / 2, h, 0xFF000000 | color);
+        g.drawCenteredString(font, top, 0, 7, 0xFFFFFF);
+        g.pose().scale(2, 2, 1);
+        g.drawCenteredString(font, name, 0, 11, color);
+        g.pose().popPose();
+    }
+}
