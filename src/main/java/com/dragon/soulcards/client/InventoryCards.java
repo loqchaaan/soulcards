@@ -86,7 +86,7 @@ public final class InventoryCards {
 
     private static List<Card> owned() {
         List<Card> out = new ArrayList<>();
-        for (Card c : Card.values()) if (ClientSoul.DATA.owns(c)) out.add(c);
+        for (Card c : Card.available()) if (ClientSoul.DATA.owns(c)) out.add(c);
         return out;
     }
 
@@ -122,7 +122,7 @@ public final class InventoryCards {
         int hover = barAt(s, mx, my);
         for (int i = 0; i < SoulData.SLOTS; i++) {
             Card c = d.slots[i];
-            cell(g, x(s, i), y(s, i), c, i == open || i == hover ? 0xFFFFFFFF : c != null ? 0xFF000000 | c.color : 0xFF6A6488);
+            cell(g, x(s, i), y(s, i), c, i == open || i == hover ? 0xFFFFFFFF : c != null ? SoulHud.frame(c) : 0xFF6A6488);
             if (c == null) g.drawCenteredString(Minecraft.getInstance().font, "+", x(s, i) + SIZE / 2, y(s, i) + 6, 0x8A84A8);
         }
         cell(g, x(s, BOOK), y(s, BOOK), null, hover == BOOK ? 0xFFFFFFFF : 0xFF6A6488);
@@ -172,14 +172,15 @@ public final class InventoryCards {
     private static void cell(GuiGraphics g, int x, int y, Card c, int border) {
         g.fill(x, y, x + SIZE, y + SIZE, 0xE0221F30);
         g.renderOutline(x, y, SIZE, SIZE, border);
-        if (c != null) g.renderItem(SoulCards.stack(c), x + 2, y + 2);
+        if (c != null) g.renderItem(SoulHud.stack(c), x + 2, y + 2);
     }
 
     private static List<Component> describe(Card c, String action) {
         List<Component> out = new ArrayList<>();
-        out.add(c.title().withStyle(st -> st.withColor(c.color).withBold(true)));
+        out.add(c.title().withStyle(st -> st.withColor(c.color).withBold(true)).append(Component.literal("  Lv." + ClientSoul.DATA.level(c)).withStyle(ChatFormatting.GRAY)));
         wrap(out, c.text("personality"), ChatFormatting.GRAY);
         wrap(out, c.text("ability"), ChatFormatting.WHITE);
+        for (Component up : SoulScreen.upgrades(c)) wrap(out, up, ChatFormatting.AQUA);
         wrap(out, c.text("weakness"), ChatFormatting.RED);
         out.add(Component.translatable("inventory.soulcards." + action).withStyle(ChatFormatting.YELLOW));
         return out;

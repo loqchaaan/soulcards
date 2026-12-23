@@ -21,6 +21,7 @@ import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -31,13 +32,14 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = SoulCards.MODID, value = Dist.CLIENT)
 public final class ClientEvents {
     static final KeyMapping OPEN = new KeyMapping("key.soulcards.open", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.KEY_K, "key.categories.soulcards");
-    static final KeyMapping SKILL = new KeyMapping("key.soulcards.skill", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.KEY_R, "key.categories.soulcards");
+    static final KeyMapping SKILL = new KeyMapping("key.soulcards.skill", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.KEY_V, "key.categories.soulcards");
     /** Holding the skill key this long switches to the next skill instead of using it. */
     private static final int HOLD = 8;
 
     private static Card selected;
     private static int held;
-    private static boolean jumpBefore, jumpUsed;
+    private static boolean jumpBefore;
+    private static int jumpsUsed;
 
     private ClientEvents() {}
 
@@ -66,7 +68,7 @@ public final class ClientEvents {
 
     static List<Card> skills() {
         List<Card> out = new ArrayList<>();
-        for (Card c : ClientSoul.DATA.slots) if (c != null && c.active) out.add(c);
+        for (Card c : ClientSoul.DATA.slots) if (c != null && c.active()) out.add(c);
         return out;
     }
 
@@ -90,8 +92,9 @@ public final class ClientEvents {
             jumpBefore = p.input.jumping;
             return;
         }
-        climb(p);
-        doubleJump(p);
+        boolean jump = p.input.jumping && !jumpBefore;
+        jumpBefore = p.input.jumping;
+        if (!climb(p, jump)) airJump(p, jump);
     }
 
     private static void skillKey() {
@@ -121,37 +124,59 @@ public final class ClientEvents {
         Net.CHANNEL.sendToServer(new UseSkillPacket(c.ordinal()));
     }
 
-    private static void climb(LocalPlayer p) {
-        if (!ClientSoul.DATA.has(Card.SPIDER) || p.onClimbable()) return;
+    /** Returns true if the jump key was used up for a jump off the wall. */
+    private static boolean climb(LocalPlayer p, boolean jump) {
+        SoulData d = ClientSoul.DATA;
+        if (!d.has(Card.SPIDER) || p.onClimbable()) return false;
         Vec3 v = p.getDeltaMovement();
+        if (jump && !p.onGround() && d.hasB(Card.SPIDER) && Skills.touchingWall(p)) {
+            Vec3 look = p.getLookAngle();
+            p.setDeltaMovement(look.x * Balance.WALL_JUMP_FORWARD, Balance.WALL_JUMP, look.z * Balance.WALL_JUMP_FORWARD);
+            p.resetFallDistance();
+            p.playSound(SoundEvents.SPIDER_STEP, 0.6F, 1.4F);
+            jumpsUsed = 0;
+            return true;
+        }
+        double speed = d.at(Card.SPIDER, Balance.CLIMB_SPEED);
         if (p.horizontalCollision && p.input.forwardImpulse > 0) {
-            if (v.y < Balance.CLIMB_SPEED) p.setDeltaMovement(v.x, Balance.CLIMB_SPEED, v.z);
+            if (v.y < speed) p.setDeltaMovement(v.x, speed, v.z);
         } else if (p.isShiftKeyDown() && !p.onGround() && v.y < 0 && Skills.touchingWall(p)) {
             p.setDeltaMovement(v.x, 0, v.z);
         } else {
-            return;
+            return false;
         }
         p.resetFallDistance();
-        jumpUsed = false;
+        jumpsUsed = 0;
+        return false;
     }
 
-    private static void doubleJump(LocalPlayer p) {
-        boolean pressed = p.input.jumping && !jumpBefore;
-        jumpBefore = p.input.jumping;
+    private static void airJump(LocalPlayer p, boolean jump) {
+        SoulData d = ClientSoul.DATA;
         if (p.onGround() || p.onClimbable()) {
-            jumpUsed = false;
+            jumpsUsed = 0;
             return;
         }
         // a wearable elytra opens with the same key: leave the jump key to it
-        if (!pressed || jumpUsed || p.getAbilities().mayfly || !ClientSoul.DATA.has(Card.CHICKEN)
-                || p.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(p)) return;
-        jumpUsed = true;
+        if (p.getAbilities().mayfly || !d.has(Card.CHICKEN) || p.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(p)) return;
         Vec3 v = p.getDeltaMovement();
-        p.setDeltaMovement(v.x, Balance.DOUBLE_JUMP, v.z);
-        p.resetFallDistance();
-        p.playSound(SoundEvents.PHANTOM_FLAP, 0.4F, 1.6F);
-        for (int i = 0; i < 8; i++) {
-            p.level().addParticle(ParticleTypes.CLOUD, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.7, p.getY(), p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.7, 0, -0.05, 0);
+        if (jump && jumpsUsed < (d.hasA(Card.CHICKEN) ? 2 : 1)) {
+            jumpsUsed++;
+            p.setDeltaMovement(v.x, d.at(Card.CHICKEN, Balance.DOUBLE_JUMP), v.z);
+            p.resetFallDistance();
+            p.playSound(SoundEvents.PHANTOM_FLAP, 0.4F, 1.6F);
+            for (int i = 0; i < 8; i++) {
+                p.level().addParticle(ParticleTypes.CLOUD, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.7, p.getY(), p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.7, 0, -0.05, 0);
+            }
+        } else if (p.input.jumping && v.y < Balance.GLIDE && d.hasB(Card.CHICKEN)) {
+            p.setDeltaMovement(v.x, Balance.GLIDE, v.z);
         }
+    }
+
+    /** Kiwi: jumps are a little lower. */
+    @SubscribeEvent
+    public static void jumped(LivingEvent.LivingJumpEvent e) {
+        if (!(e.getEntity() instanceof LocalPlayer p) || !ClientSoul.DATA.has(Card.KIWI)) return;
+        Vec3 v = p.getDeltaMovement();
+        p.setDeltaMovement(v.x, v.y * Balance.KIWI_JUMP, v.z);
     }
 }

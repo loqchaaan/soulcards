@@ -4,23 +4,34 @@ import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.network.FanfarePacket;
 import com.dragon.soulcards.network.Net;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.Tags;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
 
@@ -28,6 +39,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 /** What the cards do. Server side, except {@link #touchingWall} which the client's climbing also uses. */
 public final class Skills {
@@ -40,7 +52,7 @@ public final class Skills {
 
     public static void use(ServerPlayer p, Card c) {
         SoulData d = SoulStore.get(p);
-        if (c == null || !c.active || !d.has(c) || !p.isAlive() || p.isSpectator()) return;
+        if (c == null || !c.active() || !d.has(c) || !p.isAlive() || p.isSpectator()) return;
         int wait = d.cooldown(c.id, p.level().getGameTime());
         if (wait > 0) {
             fail(p, Component.translatable("message.soulcards.cooldown", c.title(), (wait + 19) / 20));
@@ -48,6 +60,8 @@ public final class Skills {
         }
         if (c == Card.CREEPER) startFuse(p, d);
         if (c == Card.ENDERMAN) warp(p, d);
+        if (c == Card.PLATYPUS) sense(p, d);
+        if (c == Card.RHINO) paintHorn(p, d);
     }
 
     private static void fail(ServerPlayer p, Component why) {
@@ -67,7 +81,7 @@ public final class Skills {
             fail(p, Component.translatable("message.soulcards.hungry"));
             return;
         }
-        d.fuse = Balance.CREEPER_FUSE;
+        d.fuse = d.hasB(Card.CREEPER) ? Balance.CREEPER_FUSE_QUICK : Balance.CREEPER_FUSE;
         p.level().playSound(null, p, SoundEvents.CREEPER_PRIMED, SoundSource.PLAYERS, 1, 1);
     }
 
@@ -84,8 +98,8 @@ public final class Skills {
         p.serverLevel().sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 1, p.getZ(), 4, 0.3, 0.5, 0.3, 0.01);
         if (d.fuse > 0) return;
         if (!p.getAbilities().instabuild) p.getFoodData().setFoodLevel(Math.max(0, p.getFoodData().getFoodLevel() - Balance.CREEPER_FOOD));
-        cooldown(p, d, Card.CREEPER.id, Balance.CREEPER_COOLDOWN);
-        boom(p, p.position().add(0, 0.8, 0), Balance.CREEPER_RADIUS, Balance.CREEPER_DAMAGE, true);
+        cooldown(p, d, Card.CREEPER.id, d.at(Card.CREEPER, Balance.CREEPER_COOLDOWN));
+        boom(p, p.position().add(0, 0.8, 0), d.hasA(Card.CREEPER) ? Balance.CREEPER_RADIUS_WIDE : Balance.CREEPER_RADIUS, Balance.CREEPER_DAMAGE, true);
     }
 
     /** An explosion that only hurts enemies: no blocks, no players, no pets, no farm animals. */
@@ -109,6 +123,17 @@ public final class Skills {
         }
     }
 
+    /** Damage by a card itself. */
+    static void cardDamage(ServerPlayer p, LivingEntity target, float amount) {
+        boolean before = followUp;
+        followUp = true;
+        try {
+            target.hurt(p.level().damageSources().playerAttack(p), amount);
+        } finally {
+            followUp = before;
+        }
+    }
+
     static boolean isFoe(ServerPlayer p, LivingEntity e) {
         if (e == p || e instanceof Player || !e.isAlive()) return false;
         if (e instanceof OwnableEntity o && o.getOwnerUUID() != null) return false;
@@ -122,7 +147,7 @@ public final class Skills {
             fail(p, Component.translatable("message.soulcards.wet"));
             return;
         }
-        Vec3 to = warpTarget(p);
+        Vec3 to = warpTarget(p, d.at(Card.ENDERMAN, Balance.WARP_RANGE));
         if (to == null) {
             fail(p, Component.translatable("message.soulcards.no_room"));
             return;
@@ -132,18 +157,23 @@ public final class Skills {
         ServerLevel level = p.serverLevel();
         level.sendParticles(ParticleTypes.PORTAL, p.getX(), p.getY() + 1, p.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
         level.playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.7F, 1);
+        if (d.hasB(Card.ENDERMAN)) {
+            for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(Balance.WARP_DAZE_RADIUS), e -> isFoe(p, e))) {
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Balance.WARP_DAZE, 2), p);
+            }
+        }
         if (p.isPassenger()) p.stopRiding();
         p.teleportTo(event.getTargetX(), event.getTargetY(), event.getTargetZ());
         p.resetFallDistance();
         level.sendParticles(ParticleTypes.PORTAL, p.getX(), p.getY() + 1, p.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
         level.playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1, 1.2F);
-        cooldown(p, d, Card.ENDERMAN.id, Balance.WARP_COOLDOWN);
+        cooldown(p, d, Card.ENDERMAN.id, d.hasA(Card.ENDERMAN) ? Balance.WARP_COOLDOWN_QUICK : Balance.WARP_COOLDOWN);
     }
 
     /** The furthest place along the view where the player fits, or null. */
-    static Vec3 warpTarget(ServerPlayer p) {
+    static Vec3 warpTarget(ServerPlayer p, double range) {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
-        HitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(Balance.WARP_RANGE)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        HitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(range)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         AABB box = p.getBoundingBox().move(p.position().scale(-1));
         for (double far = hit.getLocation().distanceTo(eye); far > 0; far -= 0.25) {
             Vec3 at = eye.add(look.scale(far));
@@ -154,6 +184,110 @@ public final class Skills {
             }
         }
         return null;
+    }
+
+    // ---- platypus
+
+    /** One redstone: is there ore straight ahead? With the minnow and a line in the water: call a fish. */
+    private static void sense(ServerPlayer p, SoulData d) {
+        boolean fish = d.has(Combo.ELECTRIC_FLOAT) && p.fishing != null && onWater(p.fishing);
+        if (fish) {
+            int wait = d.cooldown(Combo.ELECTRIC_FLOAT.id, p.level().getGameTime());
+            if (wait > 0) {
+                fail(p, Component.translatable("message.soulcards.cooldown", Combo.ELECTRIC_FLOAT.title(), (wait + 19) / 20));
+                return;
+            }
+            if (p.fishing.nibble > 0 || p.fishing.timeUntilHooked > 0) {
+                fail(p, Component.translatable("message.soulcards.fish_coming"));
+                return;
+            }
+        }
+        if (!p.getAbilities().instabuild) {
+            int slot = find(p, s -> s.is(Items.REDSTONE));
+            if (slot < 0) {
+                fail(p, Component.translatable("message.soulcards.no_redstone"));
+                return;
+            }
+            p.getInventory().getItem(slot).shrink(1);
+        }
+        ServerLevel level = p.serverLevel();
+        if (fish) {
+            FishingHook hook = p.fishing;
+            hook.timeUntilLured = 20;
+            d.floatHook = hook.getId();
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hook.getX(), hook.getY() + 0.2, hook.getZ(), 15, 0.4, 0.1, 0.4, 0.1);
+            level.playSound(null, hook.getX(), hook.getY(), hook.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.4F, 2);
+            cooldown(p, d, Combo.ELECTRIC_FLOAT.id, Balance.FLOAT_COOLDOWN);
+            discover(p, d, Combo.ELECTRIC_FLOAT);
+            return;
+        }
+        BlockState ore = oreAhead(p, d.at(Card.PLATYPUS, Balance.SENSE_LENGTH), d.hasB(Card.PLATYPUS) ? 2 : 1);
+        Vec3 at = p.getEyePosition().add(p.getLookAngle().scale(1.5));
+        if (ore == null) {
+            Souls.tell(p, Component.translatable("message.soulcards.no_ore").withStyle(ChatFormatting.GRAY));
+            p.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.8F, 0.6F);
+        } else {
+            Souls.tell(p, (d.hasA(Card.PLATYPUS) ? Component.translatable("message.soulcards.ore_named", ore.getBlock().getName())
+                    : Component.translatable("message.soulcards.ore")).withStyle(ChatFormatting.YELLOW));
+            p.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 1, 1.6F);
+            level.sendParticles(p, ParticleTypes.ELECTRIC_SPARK, false, at.x, at.y, at.z, 15, 0.2, 0.2, 0.2, 0.1);
+        }
+        cooldown(p, d, Card.PLATYPUS.id, Balance.SENSE_COOLDOWN);
+    }
+
+    /** The float bobs: now and then it is just above the surface. */
+    private static boolean onWater(FishingHook hook) {
+        return hook.isInWater() || hook.level().getFluidState(BlockPos.containing(hook.getX(), hook.getY() - 0.4, hook.getZ())).is(FluidTags.WATER);
+    }
+
+    /** The nearest ore in a square tunnel in the direction the player faces, or null. */
+    public static BlockState oreAhead(ServerPlayer p, int length, int radius) {
+        Vec3 look = p.getLookAngle();
+        Direction dir = Direction.getNearest(look.x, look.y, look.z);
+        Direction side = dir.getAxis() == Direction.Axis.X ? Direction.NORTH : Direction.EAST;
+        Direction up = dir.getAxis() == Direction.Axis.Y ? Direction.NORTH : Direction.UP;
+        BlockPos eye = BlockPos.containing(p.getEyePosition());
+        for (int i = 1; i <= length; i++) for (int a = -radius; a <= radius; a++) for (int b = -radius; b <= radius; b++) {
+            BlockState s = p.level().getBlockState(eye.relative(dir, i).relative(side, a).relative(up, b));
+            if (s.is(Tags.Blocks.ORES)) return s;
+        }
+        return null;
+    }
+
+    private static int find(ServerPlayer p, Predicate<ItemStack> what) {
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (what.test(p.getInventory().getItem(i))) return i;
+        return -1;
+    }
+
+    // ---- rhino
+
+    private static MobEffectInstance hornEffect(SoulData d, ItemStack s) {
+        if (!s.is(Items.POTION)) return null;
+        for (MobEffectInstance e : PotionUtils.getMobEffects(s)) {
+            if (e.getEffect() == MobEffects.WEAKNESS || e.getEffect() == MobEffects.MOVEMENT_SLOWDOWN
+                    || e.getEffect() == MobEffects.POISON && d.hasA(Card.RHINO)) return e;
+        }
+        return null;
+    }
+
+    private static void paintHorn(ServerPlayer p, SoulData d) {
+        int slot = find(p, s -> hornEffect(d, s) != null);
+        if (slot < 0) {
+            fail(p, Component.translatable(d.hasA(Card.RHINO) ? "message.soulcards.no_potion_a" : "message.soulcards.no_potion"));
+            return;
+        }
+        ItemStack potion = p.getInventory().getItem(slot);
+        d.horn = hornEffect(d, potion);
+        d.hornHits = d.at(Card.RHINO, Balance.HORN_HITS);
+        d.hornDry = p.level().getGameTime() + Balance.HORN_DRY;
+        if (!p.getAbilities().instabuild) {
+            potion.shrink(1);
+            ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
+            if (!p.getInventory().add(bottle)) p.drop(bottle, false);
+        }
+        p.level().playSound(null, p, SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 1, 1.2F);
+        Souls.tell(p, Component.translatable("message.soulcards.horn", d.horn.getEffect().getDisplayName(), d.hornHits).withStyle(ChatFormatting.LIGHT_PURPLE));
+        cooldown(p, d, Card.RHINO.id, Balance.HORN_COOLDOWN);
     }
 
     // ---- spider
@@ -215,6 +349,7 @@ public final class Skills {
     public static void tick(ServerPlayer p) {
         SoulData d = SoulStore.get(p);
         Souls.tickWatching(p, d);
+        Passives.tick(p, d);
         tickFuse(p, d);
         tickClimbing(p, d);
     }

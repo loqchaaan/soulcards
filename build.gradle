@@ -16,12 +16,16 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
+    accessTransformer = file("src/main/resources/META-INF/accesstransformer.cfg")
     copyIdeResources = true
 
     runs {
         configureEach {
             workingDirectory rootProject.file('run')
             property 'forge.logging.console.level', 'debug'
+            // mods from devmods are deobfuscated: let their mixin refmaps use the dev names too
+            property "mixin.env.remapRefMap", "true"
+            property "mixin.env.refMapRemappingFile", "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
                 "${mod_id}" {
                     source sourceSets.main
@@ -42,8 +46,23 @@ if (project.hasProperty('gametest')) {
     sourceSets.main.resources.srcDir 'src/gametest/resources'
 }
 
+// The mods whose mobs have cards: put their Forge 1.20.1 jars into devmods (not in git). Used by runClient, and by the
+// game tests with -Pwithmods. Without them their cards are simply hidden.
+def devMods = file("devmods")
+def useDevMods = devMods.isDirectory() && (project.hasProperty("withmods") || gradle.startParameter.taskNames.any { it.endsWith("runClient") })
+repositories {
+    if (useDevMods) flatDir { dir devMods }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    if (useDevMods) {
+        devMods.listFiles().findAll { it.name.endsWith(".jar") }.each { f ->
+            def base = f.name.substring(0, f.name.length() - 4)
+            def dash = base.indexOf("-")
+            runtimeOnly fg.deobf("devmods:${base.substring(0, dash)}:${base.substring(dash + 1)}")
+        }
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {

@@ -1,6 +1,7 @@
 package com.dragon.soulcards.game;
 
 import com.dragon.soulcards.SoulCards;
+import com.dragon.soulcards.network.CardActionPacket;
 import com.dragon.soulcards.network.FanfarePacket;
 import com.dragon.soulcards.network.Net;
 import com.dragon.soulcards.network.SyncPacket;
@@ -15,10 +16,14 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ambient.AmbientCreature;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.WaterAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.List;
 
 /** Getting cards: kills, watching animals, equipping. Server side only. */
 public final class Souls {
@@ -34,27 +39,38 @@ public final class Souls {
     }
 
     /** Adds a card to the collection. */
-    public static void grant(ServerPlayer p, Card c) {
-        int n = SoulStore.get(p).add(c);
+    public static void grant(ServerPlayer p, Card c, boolean rainbow) {
+        SoulData d = SoulStore.get(p);
+        int n = d.add(c);
+        boolean newRainbow = rainbow && d.makeRainbow(c);
         sync(p);
-        if (n == 1) {
-            Net.send(p, FanfarePacket.card(c));
+        if (n == 1 || newRainbow) {
+            Net.send(p, FanfarePacket.card(c, newRainbow));
         } else {
-            tell(p, Component.translatable("message.soulcards.again", c.title(), n).withStyle(ChatFormatting.AQUA));
+            tell(p, Component.translatable("message.soulcards.again", c.title(), d.spare(c)).withStyle(ChatFormatting.AQUA));
             p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6F, 1.4F);
         }
+        if (newRainbow && SoulCards.ANNOUNCE_RAINBOW.get()) {
+            p.server.getPlayerList().broadcastSystemMessage(Component.translatable("message.soulcards.rainbow_all", p.getDisplayName(), c.title()).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        }
+    }
+
+    private static boolean rollRainbow(ServerPlayer p) {
+        return p.getRandom().nextDouble() < Balance.RAINBOW_CHANCE;
     }
 
     /** A glowing card on the ground that only this player can pick up. */
     public static void drop(ServerPlayer p, Card c, Vec3 at) {
+        boolean rainbow = rollRainbow(p);
         ItemStack stack = SoulCards.stack(c);
         stack.getOrCreateTag().putUUID(SoulCardItem.OWNER, p.getUUID());
+        if (rainbow) SoulCardItem.makeRainbow(stack);
         ItemEntity item = new ItemEntity(p.serverLevel(), at.x, at.y + 0.5, at.z, stack);
         item.setGlowingTag(true);
         item.setUnlimitedLifetime();
         item.setDefaultPickUpDelay();
         p.serverLevel().addFreshEntity(item);
-        p.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5F, 1.2F);
+        p.serverLevel().playSound(null, at.x, at.y, at.z, rainbow ? SoundEvents.BEACON_POWER_SELECT : SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5F, 1.2F);
     }
 
     /** Someone defeated something. */
@@ -65,7 +81,7 @@ public final class Souls {
             if (!d.owns(Card.CREEPER)) drop(p, Card.CREEPER, dead.position());
         }
         Card c = Card.byMob(dead.getType());
-        if (c == null || c.peaceful) return;
+        if (c == null || c.source != Card.Source.KILL) return;
         double chance;
         if (d.owns(c)) {
             boolean spawner = dead instanceof Mob m && m.getSpawnType() == MobSpawnType.SPAWNER;
@@ -82,16 +98,48 @@ public final class Souls {
         SoulData d = SoulStore.get(p);
         if (!d.animalStarter) {
             d.animalStarter = true;
-            if (!d.owns(Card.CHICKEN)) grant(p, Card.CHICKEN);
+            if (!d.owns(Card.CHICKEN)) grant(p, Card.CHICKEN, rollRainbow(p));
         }
         Card c = Card.byMob(animal.getType());
-        if (c != null && c.peaceful && !d.owns(c)) grant(p, c);
+        if (c != null && c.source == Card.Source.WATCH && !d.owns(c)) grant(p, c, rollRainbow(p));
+    }
+
+    /** Something came out of the water on the fishing rod. */
+    public static void onFish(ServerPlayer p, List<ItemStack> caught) {
+        SoulData d = SoulStore.get(p);
+        if (!d.fishStarter && Card.MINNOW.isAvailable()) {
+            d.fishStarter = true;
+            if (!d.owns(Card.MINNOW)) grant(p, Card.MINNOW, rollRainbow(p));
+        }
+        for (ItemStack s : caught) for (Card c : Card.available()) {
+            if (c.source != Card.Source.FISH || !c.mobId.equals(ForgeRegistries.ITEMS.getKey(s.getItem()))) continue;
+            if (!d.owns(c) || p.getRandom().nextDouble() < Balance.EXTRA_CHANCE_FISH) grant(p, c, rollRainbow(p));
+        }
+    }
+
+    /** The upgrade buttons of the card screen. */
+    public static void act(ServerPlayer p, Card c, CardActionPacket.Action what) {
+        SoulData d = SoulStore.get(p);
+        boolean done = switch (what) {
+            case UPGRADE -> d.upgrade(c, false);
+            case UPGRADE_SHARDS -> d.upgrade(c, true);
+            case DISMANTLE -> d.dismantle(c);
+            case CHOOSE_A -> d.choose(c, false);
+            case CHOOSE_B -> d.choose(c, true);
+        };
+        if (!done) return;
+        if (what == CardActionPacket.Action.UPGRADE || what == CardActionPacket.Action.UPGRADE_SHARDS) {
+            p.playNotifySound(SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.5F, 1.6F);
+            p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.3F);
+        }
+        sync(p);
     }
 
     private static boolean wantsToWatch(SoulData d, LivingEntity e) {
-        if (!(e instanceof Animal || e instanceof AmbientCreature) || !e.isAlive()) return false;
+        if (!e.isAlive()) return false;
         Card c = Card.byMob(e.getType());
-        return !d.animalStarter || c != null && c.peaceful && !d.owns(c);
+        if (c != null) return c.source == Card.Source.WATCH && (!d.owns(c) || !d.animalStarter);
+        return !d.animalStarter && (e instanceof Animal || e instanceof AmbientCreature || e instanceof WaterAnimal);
     }
 
     /** Sneak and keep looking at an animal for three seconds. */

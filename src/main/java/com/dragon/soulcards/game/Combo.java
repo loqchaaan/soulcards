@@ -5,7 +5,8 @@ import net.minecraft.network.chat.MutableComponent;
 
 /** Hidden combos: two cards that make a new skill together. */
 public enum Combo {
-    BOMB_EGG("bomb_egg", Card.CREEPER, Card.CHICKEN);
+    BOMB_EGG("bomb_egg", Card.CREEPER, Card.CHICKEN),
+    ELECTRIC_FLOAT("electric_float", Card.PLATYPUS, Card.MINNOW);
 
     public final String id;
     public final Card a, b;
@@ -14,6 +15,10 @@ public enum Combo {
         this.id = id;
         this.a = a;
         this.b = b;
+    }
+
+    public boolean isAvailable() {
+        return a.isAvailable() && b.isAvailable();
     }
 
     public MutableComponent title() {

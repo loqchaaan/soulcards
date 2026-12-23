@@ -8,22 +8,24 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Server -> client: celebrate a new card or a found combo. */
-public record FanfarePacket(boolean isCombo, int index) {
-    public static FanfarePacket card(Card c) {
-        return new FanfarePacket(false, c.ordinal());
+/** Server -> client: celebrate a new card, a rainbow card or a found combo. */
+public record FanfarePacket(Kind kind, int index) {
+    public enum Kind { CARD, RAINBOW, COMBO }
+
+    public static FanfarePacket card(Card c, boolean rainbow) {
+        return new FanfarePacket(rainbow ? Kind.RAINBOW : Kind.CARD, c.ordinal());
     }
 
     public static FanfarePacket combo(Combo c) {
-        return new FanfarePacket(true, c.ordinal());
+        return new FanfarePacket(Kind.COMBO, c.ordinal());
     }
 
     FanfarePacket(FriendlyByteBuf b) {
-        this(b.readBoolean(), b.readVarInt());
+        this(b.readEnum(Kind.class), b.readVarInt());
     }
 
     void write(FriendlyByteBuf b) {
-        b.writeBoolean(isCombo);
+        b.writeEnum(kind);
         b.writeVarInt(index);
     }
 

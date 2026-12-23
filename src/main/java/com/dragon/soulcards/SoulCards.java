@@ -34,12 +34,12 @@ public class SoulCards {
         TABS.register("cards", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.soulcards"))
                 .icon(() -> stack(Card.CREEPER))
-                .displayItems((params, out) -> { for (Card c : Card.values()) out.accept(stack(c)); })
+                .displayItems((params, out) -> { for (Card c : Card.available()) out.accept(stack(c)); })
                 .build());
     }
 
     /** config/soulcards-common.toml */
-    public static final ForgeConfigSpec.BooleanValue ANNOUNCE_COMBO;
+    public static final ForgeConfigSpec.BooleanValue ANNOUNCE_COMBO, ANNOUNCE_RAINBOW;
     /** config/soulcards-client.toml */
     public static final ForgeConfigSpec.BooleanValue SHOW_HUD, INVENTORY_CARDS;
     private static final ForgeConfigSpec COMMON, CLIENT;
@@ -47,6 +47,7 @@ public class SoulCards {
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         ANNOUNCE_COMBO = b.comment("Tell everyone when a player finds a hidden combo (the recipe is never shown)").define("announceCombo", true);
+        ANNOUNCE_RAINBOW = b.comment("Tell everyone when a player gets a rainbow card").define("announceRainbow", true);
         COMMON = b.build();
         b = new ForgeConfigSpec.Builder();
         SHOW_HUD = b.comment("Show the three equipped cards in the bottom left corner").define("showHud", true);

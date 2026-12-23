@@ -15,28 +15,42 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.ThrownEgg;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.entity.living.ShieldBlockEvent;
+import net.minecraftforge.event.entity.player.ItemFishedEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.List;
 import java.util.UUID;
@@ -68,7 +82,7 @@ public class SoulTests {
         Vec3 at = h.absoluteVec(new Vec3(1.5, 2, 3.5));
         p.moveTo(at.x, at.y, at.z, -90, 0);
         for (int i = 0; i < cards.length; i++) {
-            Souls.grant(p, cards[i]);
+            Souls.grant(p, cards[i], false);
             Souls.equip(p, i, cards[i]);
         }
         return p;
@@ -108,7 +122,7 @@ public class SoulTests {
         d.startCooldown("x", 100, 50);
         SoulData e = new SoulData();
         e.load(d.save());
-        check(h, e.copies(Card.BAT) == 2 && e.slots[2] == Card.BAT && e.slots[1] == Card.WOLF, "cards lost");
+        check(h, e.copies(Card.BAT) == 2 && e.spare(Card.BAT) == 1 && e.level(Card.BAT) == 1 && e.slots[2] == Card.BAT && e.slots[1] == Card.WOLF, "cards lost");
         check(h, e.combos.contains(Combo.BOMB_EGG) && e.kills.get(Card.ZOMBIE) == 7 && e.cooldown("x", 120) == 30, "records lost");
         h.succeed();
     }
@@ -130,7 +144,8 @@ public class SoulTests {
         check(h, !SoulStore.get(other).owns(Card.ZOMBIE) && drop.get(0).isAlive(), "someone else took the card");
         drop.get(0).playerTouch(p);
         check(h, d.owns(Card.ZOMBIE) && !drop.get(0).isAlive(), "card not collected");
-        check(h, p.getInventory().isEmpty(), "card went into the inventory");
+        // (other mods hand out books on the first join)
+        check(h, !p.getInventory().hasAnyMatching(s -> s.getItem() instanceof SoulCardItem), "card went into the inventory");
         Zombie z2 = mob(h, EntityType.ZOMBIE, 3.5, 3.5);
         z2.hurt(h.getLevel().damageSources().lava(), 100);
         check(h, SoulStore.get(p).kills.getOrDefault(Card.ZOMBIE, 0) == 0 && cards(h, p, Card.CREEPER).size() == 1, "a kill by lava counted");
@@ -206,7 +221,7 @@ public class SoulTests {
             near(h, 20, p.getHealth(), "hurt the player");
             check(h, p.getFoodData().getFoodLevel() == 17, "no food used");
             h.assertBlockPresent(Blocks.STONE, 1, 1, 3);
-            check(h, d.cooldown("creeper", now) == Balance.CREEPER_COOLDOWN, "no cooldown");
+            check(h, d.cooldown("creeper", now) == Balance.CREEPER_COOLDOWN[0], "no cooldown");
             z.discard();
             cow.discard();
             done(h, p);
@@ -221,7 +236,7 @@ public class SoulTests {
         throwEgg(h, p);
         h.runAfterDelay(20, () -> {
             check(h, z.getHealth() == z.getMaxHealth() && SoulStore.get(p).combos.isEmpty(), "exploded without the chicken");
-            Souls.grant(p, Card.CHICKEN);
+            Souls.grant(p, Card.CHICKEN, false);
             Souls.equip(p, 1, Card.CHICKEN);
             throwEgg(h, p);
         });
@@ -263,12 +278,12 @@ public class SoulTests {
             p.causeFallDamage(10, 1, sources.fall());
             near(h, 13, p.getHealth(), "a normal fall");
             heal(p);
-            Souls.grant(p, Card.CHICKEN);
+            Souls.grant(p, Card.CHICKEN, false);
             Souls.equip(p, 0, Card.CHICKEN);
             p.causeFallDamage(10, 1, sources.fall());
             near(h, 20, p.getHealth(), "a fall with the chicken");
 
-            Souls.grant(p, Card.ZOMBIE);
+            Souls.grant(p, Card.ZOMBIE, false);
             Souls.equip(p, 1, Card.ZOMBIE);
             p.hurt(sources.inFire(), 5);
             near(h, 14, p.getHealth(), "fire with the zombie");
@@ -283,7 +298,7 @@ public class SoulTests {
 
             // hanging on a wall: more damage; the wall is at x 3
             for (int y = 2; y < 6; y++) h.setBlock(3, y, 3, Blocks.STONE);
-            Souls.grant(p, Card.SPIDER);
+            Souls.grant(p, Card.SPIDER, false);
             Souls.equip(p, 2, Card.SPIDER);
             Vec3 wall = h.absoluteVec(new Vec3(2.68, 3.5, 3.5));
             p.setPos(wall);
@@ -344,5 +359,270 @@ public class SoulTests {
         check(h, q != p && d.slots[0] == Card.CREEPER && d.slots[1] == Card.ENDERMAN, "cards lost on death");
         check(h, d.cooldown("creeper", now) == 300, "death reset the cooldown");
         done(h, q);
+    }
+
+    // ---- 0.2.0
+
+    /** Brings an owned card to level 3 and picks upgrade A or B. */
+    private static void max(ServerPlayer p, Card c, boolean b) {
+        SoulData d = SoulStore.get(p);
+        d.shards += 10;
+        while (d.level(c) < 3 && d.upgrade(c, true)) ;
+        d.choose(c, b);
+    }
+
+    private static void fresh(LivingEntity e, float health) {
+        e.setHealth(health);
+        e.invulnerableTime = 0;
+    }
+
+    @GameTest(template = "empty")
+    public static void upgradesAndShards(GameTestHelper h) {
+        // a save of 0.1.0 only knows how many copies there are
+        CompoundTag old = new CompoundTag(), copies = new CompoundTag();
+        copies.putInt("creeper", 4);
+        old.put("copies", copies);
+        SoulData d = new SoulData();
+        d.load(old);
+        check(h, d.level(Card.CREEPER) == 1 && d.spare(Card.CREEPER) == 3, "old save misread");
+        check(h, !d.choose(Card.CREEPER, true), "chose an upgrade at level 1");
+        check(h, !d.upgrade(Card.CREEPER, true), "upgraded without shards");
+        check(h, d.upgrade(Card.CREEPER, false) && d.level(Card.CREEPER) == 2 && d.spare(Card.CREEPER) == 2, "merging failed");
+        check(h, d.dismantle(Card.CREEPER) && d.shards == 1 && d.spare(Card.CREEPER) == 1, "dismantling failed");
+        d.shards = 5;
+        check(h, d.upgrade(Card.CREEPER, true) && d.shards == 0 && d.level(Card.CREEPER) == 3, "shards failed");
+        check(h, !d.upgrade(Card.CREEPER, false) && d.spare(Card.CREEPER) == 1, "went above level 3");
+        check(h, d.dismantle(Card.CREEPER) && !d.dismantle(Card.CREEPER) && d.owns(Card.CREEPER), "the last card was taken apart");
+        check(h, !d.upgrade(Card.BAT, true) && !d.dismantle(Card.BAT), "worked on a card nobody owns");
+        d.choose(Card.CREEPER, true);
+        d.makeRainbow(Card.CREEPER);
+        d.equip(0, Card.CREEPER);
+        SoulData e = new SoulData();
+        e.load(d.save());
+        check(h, e.level(Card.CREEPER) == 3 && e.isRainbow(Card.CREEPER) && e.hasB(Card.CREEPER) && !e.hasA(Card.CREEPER), "upgrades lost");
+        h.succeed();
+    }
+
+    /** Without the other mods only the vanilla cards show, with them (-Pwithmods) all of them. */
+    @GameTest(template = "empty")
+    public static void cardsOfOtherMods(GameTestHelper h) {
+        boolean mods = ModList.get().isLoaded("alexsmobs");
+        int want = mods ? Card.values().length : 7;
+        check(h, Card.available().size() == want, Card.available().size() + " cards, wanted " + want);
+        if (!mods) {
+            h.succeed();
+            return;
+        }
+        ServerPlayer p = player(h);
+        SoulData d = SoulStore.get(p);
+        d.enemyStarter = true;
+        for (Card c : Card.available()) {
+            check(h, c.mob().create(h.getLevel()) instanceof LivingEntity, c.id + " is not a living entity");
+            if (c.source != Card.Source.KILL) continue;
+            d.kills.put(c, 19);
+            Mob m = (Mob) h.spawn((EntityType<?>) c.mob(), new Vec3(4.5, 2, 4.5));
+            m.setNoAi(true);
+            m.hurt(h.getLevel().damageSources().playerAttack(p), 1000);
+            check(h, !cards(h, p, c).isEmpty(), "no card from " + c.id);
+            cards(h, p, c).forEach(ItemEntity::discard);
+            m.discard();
+        }
+        // fishing: the first catch ever gives the minnow, a tuna its own card
+        Item tuna = ForgeRegistries.ITEMS.getValue(Card.TUNA.mobId);
+        p.getInventory().setItem(0, new ItemStack(Items.FISHING_ROD));
+        FishingHook hook = new FishingHook(p, h.getLevel(), 0, 0);
+        MinecraftForge.EVENT_BUS.post(new ItemFishedEvent(List.of(new ItemStack(tuna)), 1, hook));
+        check(h, d.owns(Card.MINNOW) && d.owns(Card.TUNA), "no card for the catch");
+        hook.discard();
+        // shy birds: watched from 12 blocks (straight up, so that both are in a loaded chunk)
+        d.animalStarter = true;
+        Mob bird = (Mob) Card.BLUEJAY.mob().create(h.getLevel());
+        bird.setNoAi(true);
+        bird.setPos(p.position().add(0.5, 13, 0));
+        h.getLevel().addFreshEntity(bird);
+        p.lookAt(EntityAnchorArgument.Anchor.EYES, bird.getBoundingBox().getCenter());
+        p.setShiftKeyDown(true);
+        for (int i = 0; i < Balance.WATCH_TIME + 1; i++) Skills.tick(p);
+        check(h, d.owns(Card.BLUEJAY), "couldn't watch the bird");
+        bird.discard();
+        done(h, p);
+    }
+
+    @GameTest(template = "empty")
+    public static void meleeCards(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.RHINO, Card.CRYPT_SLIME, Card.ICY_SPIDER);
+        var sources = h.getLevel().damageSources();
+        Cow cow = mob(h, EntityType.COW, 4.5, 3.5);
+        Skills.use(p, Card.RHINO);
+        cow.hurt(sources.playerAttack(p), 1);
+        check(h, !cow.hasEffect(MobEffects.WEAKNESS), "horn without a potion");
+        near(h, 9, cow.getHealth(), "first hit");
+        check(h, cow.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "icy spider doesn't slow");
+        fresh(cow, 10);
+        cow.hurt(sources.playerAttack(p), 5);
+        near(h, 4, cow.getHealth(), "hit on a slimed cow");
+        fresh(cow, 10);
+        cow.hurt(sources.generic(), 5);
+        near(h, 4, cow.getHealth(), "others on a slimed cow");
+
+        ItemStack potion = PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WEAKNESS);
+        p.getInventory().setItem(5, potion);
+        Skills.use(p, Card.RHINO);
+        check(h, p.getInventory().countItem(Items.POTION) == 0 && p.getInventory().countItem(Items.GLASS_BOTTLE) == 1, "potion not used");
+        for (int i = 0; i < 4; i++) {
+            cow.removeAllEffects();
+            fresh(cow, 10);
+            cow.hurt(sources.playerAttack(p), 1);
+            Skills.tick(p);
+            check(h, cow.hasEffect(MobEffects.WEAKNESS) == i < 3, "horn on hit " + (i + 1));
+        }
+        cow.discard();
+        done(h, p);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void defenceCards(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.LOBSTER, Card.TERRAPIN, Card.BLUEJAY);
+        Zombie z = mob(h, EntityType.ZOMBIE, 2.7, 3.5);
+        h.runAfterDelay(VULNERABLE, () -> {
+            var sources = h.getLevel().damageSources();
+            max(p, Card.LOBSTER, false);
+            Skills.tick(p);
+            near(h, 19, p.getMaxHealth(), "bluejay health");
+            int back = 0;
+            for (int i = 0; i < 60; i++) {
+                fresh(p, 19);
+                fresh(z, 20);
+                p.hurt(sources.mobAttack(z), 1);
+                if (z.getHealth() < 20) back++;
+            }
+            check(h, back > 10 && back < 50, "lobster hit back " + back + " of 60 times");
+            z.setTarget(p);
+            check(h, p.hasEffect(MobEffects.MOVEMENT_SPEED), "bluejay didn't notice");
+
+            // terrapin: nothing without a block, a slide after one
+            fresh(z, 20);
+            p.setSprinting(true);
+            Skills.tick(p);
+            near(h, 20, z.getHealth(), "slid without a block");
+            p.setSprinting(false);
+            Skills.tick(p);
+            MinecraftForge.EVENT_BUS.post(new ShieldBlockEvent(p, sources.mobAttack(z), 5));
+            Skills.tick(p);
+            p.setSprinting(true);
+            Skills.tick(p);
+            check(h, p.getDeltaMovement().x > 0.7 && p.hurtMarked, "no slide");
+            check(h, z.getHealth() < 17, "slide did " + (20 - z.getHealth()));
+            fresh(z, 20);
+            p.attack(z);
+            near(h, 20, z.getHealth(), "attacked while sliding");
+            for (int i = 0; i < Balance.SLIDE; i++) Skills.tick(p);
+            near(h, 20, z.getHealth(), "hit twice in one slide");
+            z.discard();
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void platypusFindsOre(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.PLATYPUS);
+        SoulData d = SoulStore.get(p);
+        long now = h.getLevel().getGameTime();
+        Skills.use(p, Card.PLATYPUS);
+        check(h, d.cooldown("platypus", now) == 0, "worked without redstone");
+        p.getInventory().setItem(3, new ItemStack(Items.REDSTONE, 2));
+        check(h, Skills.oreAhead(p, 6, 1) == null, "ore in an empty room");
+        h.setBlock(6, 3, 4, Blocks.IRON_ORE);
+        check(h, Skills.oreAhead(p, 6, 1) != null && Skills.oreAhead(p, 6, 1).is(Blocks.IRON_ORE), "missed the ore");
+        check(h, Skills.oreAhead(p, 3, 1) == null, "range ignored");
+        Skills.use(p, Card.PLATYPUS);
+        check(h, p.getInventory().countItem(Items.REDSTONE) == 1 && d.cooldown("platypus", now) > 0, "redstone or cooldown");
+        done(h, p);
+    }
+
+    /** With both cards and a line in the water the platypus key calls a fish. */
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void electricFloat(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.PLATYPUS, Card.MINNOW);
+        for (int x = 3; x < 8; x++) for (int z = 1; z < 6; z++) for (int y = 0; y < 2; y++) h.setBlock(x, y, z, y == 0 ? Blocks.STONE : Blocks.WATER);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD));
+        p.getInventory().setItem(3, new ItemStack(Items.REDSTONE, 2));
+        FishingHook hook = new FishingHook(p, h.getLevel(), 0, 0);
+        Vec3 at = h.absoluteVec(new Vec3(5.5, 1.8, 3.5));
+        hook.setPos(at);
+        hook.setDeltaMovement(Vec3.ZERO);
+        h.getLevel().addFreshEntity(hook);
+        h.runAfterDelay(20, () -> {
+            check(h, p.fishing == hook, "the test hook is gone");
+            check(h, hook.timeUntilLured > 30, "waiting time " + hook.timeUntilLured);
+            Skills.use(p, Card.PLATYPUS);
+            check(h, hook.timeUntilLured == 20 && p.getInventory().countItem(Items.REDSTONE) == 1, "no fish called");
+            check(h, SoulStore.get(p).combos.contains(Combo.ELECTRIC_FLOAT), "combo not recorded");
+        });
+        h.runAfterDelay(20 + 20 + 80 + 5, () -> {
+            // it has bitten by now (20 to come, up to 80 to swim over)
+            check(h, hook.nibble > 0 || hook.timeUntilLured > 0 || hook.timeUntilHooked > 0, "the fish never came");
+            hook.discard();
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void lyrebirdPlaysBack(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.LYREBIRD);
+        ItemStack potion = PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.STRONG_SWIFTNESS);
+        ForgeEventFactory.onItemUseFinish(p, potion, 0, ItemStack.EMPTY);
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 5, 1));
+        for (int i = 0; i < 8; i++) p.doTick();
+        MobEffectInstance again = p.getEffect(MobEffects.MOVEMENT_SPEED);
+        check(h, again != null && again.getAmplifier() == 1 && again.getDuration() > 40, "no encore: " + again);
+        for (int i = 0; i < Balance.ECHO[0] + 5; i++) p.doTick();
+        check(h, !p.hasEffect(MobEffects.MOVEMENT_SPEED), "a second encore");
+        done(h, p);
+    }
+
+    @GameTest(template = "empty")
+    public static void bodyCards(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.HIPPOCAMPUS, Card.MINNOW, Card.KIWI);
+        Skills.tick(p);
+        near(h, 18, p.getMaxHealth(), "minnow health");
+        near(h, 0.085F, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), "hippocampus on land");
+        near(h, 1.3F, (float) p.getAttributeValue(ForgeMod.SWIM_SPEED.get()), "hippocampus swimming");
+        max(p, Card.KIWI, false);
+        BlockPos dirt = h.absolutePos(new BlockPos(3, 2, 3));
+        for (int i = 0; i < 150; i++) {
+            h.getLevel().setBlockAndUpdate(dirt, Blocks.DIRT.defaultBlockState());
+            p.gameMode.destroyBlock(dirt);
+        }
+        long finds = h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8), e -> !e.getItem().is(Items.DIRT)).size();
+        check(h, finds > 3 && finds < 60, "kiwi found " + finds + " things");
+        h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8)).forEach(ItemEntity::discard);
+        Souls.equip(p, 0, null);
+        Souls.equip(p, 1, null);
+        Skills.tick(p);
+        near(h, 20, p.getMaxHealth(), "health without the cards");
+        near(h, 0.1F, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), "speed without the cards");
+        done(h, p);
+    }
+
+    /** Level 3 of the first cards: quick fuse, firm grip, quick warp. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void thirdLevel(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.CREEPER, Card.ENDERMAN);
+        max(p, Card.CREEPER, true);
+        max(p, Card.ENDERMAN, false);
+        SoulData d = SoulStore.get(p);
+        long now = h.getLevel().getGameTime();
+        Zombie z = mob(h, EntityType.ZOMBIE, 3.5, 3.5);
+        Skills.use(p, Card.CREEPER);
+        for (int i = 0; i < Balance.CREEPER_FUSE_QUICK; i++) Skills.tick(p);
+        check(h, z.getHealth() < 15 && d.cooldown("creeper", now) == 320, "short fuse");
+        z.discard();
+        for (int y = 2; y < 6; y++) for (int x = 0; x < 7; x++) h.setBlock(6, y, x, Blocks.STONE);
+        Skills.use(p, Card.ENDERMAN);
+        check(h, d.cooldown("enderman", now) == Balance.WARP_COOLDOWN_QUICK, "quick step");
+        Souls.grant(p, Card.CREEPER, true);
+        check(h, d.isRainbow(Card.CREEPER) && d.spare(Card.CREEPER) == 1, "rainbow copy");
+        done(h, p);
     }
 }

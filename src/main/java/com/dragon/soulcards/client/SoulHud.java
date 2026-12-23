@@ -1,11 +1,12 @@
 package com.dragon.soulcards.client;
 
 import com.dragon.soulcards.SoulCards;
-import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.Combo;
+import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.network.FanfarePacket;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,6 +14,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 
 /** Bottom left: the equipped cards with their cooldowns. Top: the banner for new cards and combos. */
@@ -29,11 +31,12 @@ final class SoulHud {
         if (banner != null || ClientSoul.FANFARES.isEmpty() || mc.screen != null && !(mc.screen instanceof SoulScreen)) return;
         banner = ClientSoul.FANFARES.poll();
         bannerAge = 0;
-        if (banner.isCombo()) {
+        if (banner.kind() == FanfarePacket.Kind.COMBO) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1, 1));
         } else {
             Card c = Card.byIndex(banner.index());
-            if (c != null) mc.gameRenderer.displayItemActivation(SoulCards.stack(c));
+            if (c != null) mc.gameRenderer.displayItemActivation(stack(c));
+            if (banner.kind() == FanfarePacket.Kind.RAINBOW) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.3F, 1));
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F, 0.8F));
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1, 1));
         }
@@ -57,16 +60,17 @@ final class SoulHud {
             int x = 4 + i * 20;
             g.fill(x, y, x + 18, y + 18, 0x80101018);
             if (c == null) continue;
-            g.renderItem(SoulCards.stack(c), x + 1, y + 1);
+            g.renderItem(stack(c), x + 1, y + 1);
+            if (d.isRainbow(c)) g.renderOutline(x, y, 18, 18, rainbow(i * 0.15F));
             if (c == selected) {
                 g.renderOutline(x - 1, y - 1, 20, 20, 0xFFFFE27A);
                 Component key = ClientEvents.SKILL.getTranslatedKeyMessage();
                 g.drawCenteredString(mc.font, key, x + 9, y - 11, 0xFFE27A);
             }
-            cooldown(mc.font, g, x, y, d.cooldown(c.id, now), total(c));
+            cooldown(mc.font, g, x, y, d.cooldown(c.id, now), d.cooldownLength(c.id));
         }
         for (Combo c : d.combos) {
-            if (d.has(c)) cooldown(mc.font, g, 4 + slotOf(d, c.b) * 20, y, d.cooldown(c.id, now), Balance.BOMB_EGG_COOLDOWN);
+            if (d.has(c)) cooldown(mc.font, g, 4 + slotOf(d, c.b) * 20, y, d.cooldown(c.id, now), d.cooldownLength(c.id));
         }
     }
 
@@ -75,12 +79,21 @@ final class SoulHud {
         return 0;
     }
 
-    private static int total(Card c) {
-        return switch (c) {
-            case CREEPER -> Balance.CREEPER_COOLDOWN;
-            case ENDERMAN -> Balance.WARP_COOLDOWN;
-            default -> 1;
-        };
+    /** The item of an owned card, with the glint if it is a rainbow one. */
+    static ItemStack stack(Card c) {
+        ItemStack s = SoulCards.stack(c);
+        if (ClientSoul.DATA.isRainbow(c)) SoulCardItem.makeRainbow(s);
+        return s;
+    }
+
+    /** A colour that wanders through the rainbow; offset 0-1 shifts it. */
+    static int rainbow(float offset) {
+        return 0xFF000000 | Mth.hsvToRgb((Util.getMillis() % 3000 / 3000F + offset) % 1, 0.6F, 1);
+    }
+
+    /** The frame colour of an owned card. */
+    static int frame(Card c) {
+        return ClientSoul.DATA.isRainbow(c) ? rainbow(c.ordinal() * 0.07F) : 0xFF000000 | c.color;
     }
 
     private static void cooldown(Font font, GuiGraphics g, int x, int y, int left, int total) {
@@ -97,11 +110,11 @@ final class SoulHud {
         float age = bannerAge + partial;
         float show = Mth.clamp(Math.min(age / 6, (BANNER_TIME - age) / 10), 0, 1);
         Card card = Card.byIndex(banner.index());
-        Combo combo = banner.isCombo() ? Combo.values()[Mth.clamp(banner.index(), 0, Combo.values().length - 1)] : null;
+        Combo combo = banner.kind() == FanfarePacket.Kind.COMBO ? Combo.values()[Mth.clamp(banner.index(), 0, Combo.values().length - 1)] : null;
         if (card == null && combo == null) return;
-        Component top = Component.translatable(combo != null ? "banner.soulcards.combo" : "banner.soulcards.card");
+        Component top = Component.translatable("banner.soulcards." + banner.kind().name().toLowerCase(java.util.Locale.ROOT));
         Component name = combo != null ? combo.title() : card.title();
-        int color = combo != null ? 0xFFC83D : card.color;
+        int color = combo != null ? 0xFFC83D : banner.kind() == FanfarePacket.Kind.RAINBOW ? rainbow(0) & 0xFFFFFF : card.color;
 
         int w = Math.max(font.width(top), font.width(name) * 2) + 40, h = 44;
         g.pose().pushPose();

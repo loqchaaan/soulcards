@@ -7,7 +7,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ThrownEgg;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.HitResult;
@@ -16,15 +18,21 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.AnimalTameEvent;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.entity.living.ShieldBlockEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import net.minecraftforge.event.entity.player.ItemFishedEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -98,13 +106,20 @@ public final class Events {
         p.take(e.getItem(), n);
         e.getItem().discard();
         e.setCanceled(true);
-        for (int i = 0; i < n; i++) Souls.grant(p, item.card);
+        boolean rainbow = SoulCardItem.isRainbow(e.getItem().getItem());
+        for (int i = 0; i < n; i++) Souls.grant(p, item.card, rainbow);
     }
 
     @SubscribeEvent
     public static void feed(PlayerInteractEvent.EntityInteract e) {
         ServerPlayer p = real(e.getEntity());
         if (p != null && e.getTarget() instanceof Animal a && a.isAlive() && a.isFood(e.getItemStack())) Souls.onFriend(p, a);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void fished(ItemFishedEvent e) {
+        ServerPlayer p = real(e.getEntity());
+        if (p != null) Souls.onFish(p, e.getDrops());
     }
 
     @SubscribeEvent
@@ -120,15 +135,22 @@ public final class Events {
         ServerPlayer victim = real(e.getEntity());
         if (victim != null) {
             SoulData d = SoulStore.get(victim);
-            if (d.climbing) e.setAmount(e.getAmount() * Balance.CLIMB_HURT);
+            if (d.climbing && !d.hasA(Card.SPIDER)) e.setAmount(e.getAmount() * Balance.CLIMB_HURT);
             if (d.has(Card.ZOMBIE) && e.getSource().is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * Balance.ZOMBIE_FIRE_HURT);
+            if (d.has(Card.ICY_SPIDER) && e.getSource().is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * Balance.ICY_FIRE_HURT);
+            if (d.has(Card.CRYPT_SLIME) && !victim.onGround() && !d.climbing && !victim.isInWater()) e.setAmount(e.getAmount() * Balance.SLIME_AIR_HURT);
+            if (d.slide > 0 && d.hasA(Card.TERRAPIN)) e.setAmount(e.getAmount() * Balance.SLIDE_ARMOR);
         }
         ServerPlayer p = real(e.getSource().getEntity());
         if (p != null && melee(e.getSource(), p)) {
+            SoulData d = SoulStore.get(p);
             // only the highest multiplier counts, and never more than the cap
-            float best = 1;
-            if (SoulStore.get(p).has(Card.WOLF) && Skills.friendHit(e.getEntity(), p)) best = Math.max(best, Balance.WOLF_DAMAGE);
-            e.setAmount(e.getAmount() * Math.min(best, Balance.MAX_ATTACK_MULTIPLIER));
+            float best = Passives.isSlimed(e.getEntity()) ? Balance.SLIME_DAMAGE : 1;
+            if (d.has(Card.WOLF) && Skills.friendHit(e.getEntity(), p)) best = Math.max(best, d.at(Card.WOLF, Balance.WOLF_DAMAGE));
+            float weak = d.has(Card.RATTLED) ? Balance.RATTLED_MELEE : 1;
+            e.setAmount(e.getAmount() * Math.min(best, Balance.MAX_ATTACK_MULTIPLIER) * weak);
+        } else if (!Skills.followUp && Passives.isSlimed(e.getEntity())) {
+            e.setAmount(e.getAmount() * Balance.SLIME_DAMAGE);
         }
     }
 
@@ -137,18 +159,17 @@ public final class Events {
         LivingEntity target = e.getEntity();
         if (target.level().isClientSide || e.getAmount() <= 0) return;
         ServerPlayer victim = real(target);
-        if (victim != null) Skills.cancelFuse(victim, SoulStore.get(victim));
+        if (victim != null) {
+            Skills.cancelFuse(victim, SoulStore.get(victim));
+            if (!Skills.followUp && e.getSource().getDirectEntity() instanceof LivingEntity near && near == e.getSource().getEntity()) Passives.struck(victim, SoulStore.get(victim), near);
+        }
         if (e.getSource().getEntity() instanceof LivingEntity attacker && attacker != target) Skills.rememberHit(target, attacker);
 
         ServerPlayer p = real(e.getSource().getEntity());
-        if (p == null || p == target || !melee(e.getSource(), p)) return;
-        SoulData d = SoulStore.get(p);
-        long now = p.level().getGameTime();
-        if (d.has(Card.BAT) && p.getHealth() < p.getMaxHealth() && d.cooldown(Card.BAT.id, now) == 0 && !Skills.inDaylight(p)) {
-            if (Skills.heal(p, d, Math.min(Balance.BAT_MAX, e.getAmount() * Balance.BAT_SHARE)) > 0) {
-                d.startCooldown(Card.BAT.id, now, Balance.BAT_COOLDOWN);
-            }
-        }
+        if (p == null || p == target || Skills.followUp) return;
+        if (e.getSource().getDirectEntity() instanceof AbstractArrow) Passives.arrowHit(p, SoulStore.get(p), target);
+        if (!melee(e.getSource(), p)) return;
+        Passives.meleeHit(p, SoulStore.get(p), target, e.getAmount());
     }
 
     @SubscribeEvent
@@ -166,9 +187,43 @@ public final class Events {
     @SubscribeEvent
     public static void eat(LivingEntityUseItemEvent.Finish e) {
         ServerPlayer p = real(e.getEntity());
-        if (p == null || !e.getItem().is(Items.ROTTEN_FLESH) || !SoulStore.get(p).has(Card.ZOMBIE)) return;
+        if (p == null) return;
+        SoulData d = SoulStore.get(p);
+        if (e.getItem().is(Items.POTION)) Passives.drank(p, d, e.getItem());
+        if (!e.getItem().is(Items.ROTTEN_FLESH) || !d.has(Card.ZOMBIE)) return;
         p.removeEffect(MobEffects.HUNGER);
-        Skills.heal(p, SoulStore.get(p), Balance.FLESH_HEAL);
+        Skills.heal(p, d, d.at(Card.ZOMBIE, Balance.FLESH_HEAL));
+    }
+
+    @SubscribeEvent
+    public static void ranOut(MobEffectEvent.Expired e) {
+        ServerPlayer p = real(e.getEntity());
+        if (p != null && e.getEffectInstance() != null) Passives.ranOut(SoulStore.get(p), e.getEffectInstance().getEffect());
+    }
+
+    @SubscribeEvent
+    public static void blocked(ShieldBlockEvent e) {
+        ServerPlayer p = real(e.getEntity());
+        if (p != null) Passives.blocked(p, SoulStore.get(p));
+    }
+
+    /** No swinging from inside the shell. */
+    @SubscribeEvent
+    public static void attack(AttackEntityEvent e) {
+        ServerPlayer p = real(e.getEntity());
+        if (p != null && SoulStore.get(p).slide > 0) e.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void target(LivingChangeTargetEvent e) {
+        ServerPlayer p = real(e.getNewTarget());
+        if (p != null && !(e.getEntity() instanceof Mob m && m.getTarget() == p)) Passives.targeted(p);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void dig(BlockEvent.BreakEvent e) {
+        ServerPlayer p = real(e.getPlayer());
+        if (p != null) Passives.dug(p, e.getState(), e.getPos());
     }
 
     @SubscribeEvent

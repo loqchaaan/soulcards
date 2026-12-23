@@ -1,6 +1,9 @@
 package com.dragon.soulcards.game;
 
-/** All the numbers in one place. Times in ticks (20 = 1 second), damage and healing in half hearts. */
+/**
+ * All the numbers in one place. Times in ticks (20 = 1 second), damage and healing in half hearts.
+ * Arrays are per card level: {level 1, level 2, level 3}.
+ */
 public final class Balance {
     private Balance() {}
 
@@ -9,41 +12,95 @@ public final class Balance {
     public static double firstChance(int kill) {
         return kill >= 20 ? 1 : kill >= 10 ? 0.2 : 0.1;
     }
-    public static final double EXTRA_CHANCE = 0.02, EXTRA_CHANCE_SPAWNER = 0.005;
-    public static final double WATCH_RANGE = 8;
+    public static final double EXTRA_CHANCE = 0.02, EXTRA_CHANCE_SPAWNER = 0.005, EXTRA_CHANCE_FISH = 0.05;
+    public static final double RAINBOW_CHANCE = 0.03;
+    /** Shy birds flee from 16 blocks, from sneaking players a little later: watching has to work from there. */
+    public static final double WATCH_RANGE = 16;
     public static final int WATCH_TIME = 60;
     /** A kill by fire, a fall or a pet counts if the player hit the mob within this time. */
     public static final int KILL_MEMORY = 200;
+
+    // upgrades
+    public static final int MAX_LEVEL = 3, SHARDS_PER_LEVEL = 5;
 
     // rules shared by all cards
     public static final float HEAL_CAP = 4;
     public static final int HEAL_WINDOW = 100;
     public static final float MAX_ATTACK_MULTIPLIER = 1.5F;
 
-    // cards
-    public static final double CLIMB_SPEED = 0.15;
+    // spider
+    public static final double[] CLIMB_SPEED = {0.15, 0.2, 0.2};
     public static final float CLIMB_HURT = 1.2F;
+    public static final double WALL_JUMP = 0.55, WALL_JUMP_FORWARD = 0.6;
 
-    public static final int CREEPER_FUSE = 30, CREEPER_COOLDOWN = 400, CREEPER_CANCEL_COOLDOWN = 60, CREEPER_FOOD = 3;
-    public static final double CREEPER_RADIUS = 4.5;
+    // creeper; A = wide, B = quick
+    public static final int CREEPER_FUSE = 30, CREEPER_FUSE_QUICK = 15, CREEPER_CANCEL_COOLDOWN = 60, CREEPER_FOOD = 3;
+    public static final int[] CREEPER_COOLDOWN = {400, 320, 320};
+    public static final double CREEPER_RADIUS = 4.5, CREEPER_RADIUS_WIDE = 6;
     public static final float CREEPER_DAMAGE = 16;
 
-    public static final double DOUBLE_JUMP = 0.5;
+    // chicken; A = one more jump, B = glide
+    public static final double[] DOUBLE_JUMP = {0.5, 0.58, 0.58};
+    public static final double GLIDE = -0.12;
     public static final float CHICKEN_KNOCKBACK = 1.5F;
 
-    public static final double WARP_RANGE = 12, WARP_MIN = 1.5;
-    public static final int WARP_COOLDOWN = 160;
+    // enderman; A = quick, B = daze
+    public static final double[] WARP_RANGE = {12, 16, 16};
+    public static final double WARP_MIN = 1.5, WARP_DAZE_RADIUS = 4;
+    public static final int WARP_COOLDOWN = 160, WARP_COOLDOWN_QUICK = 100, WARP_DAZE = 60;
 
-    public static final float FLESH_HEAL = 2, ZOMBIE_FIRE_HURT = 1.2F;
-
+    // zombie, bat, wolf
+    public static final float[] FLESH_HEAL = {2, 3, 4};
+    public static final float ZOMBIE_FIRE_HURT = 1.2F;
     public static final float BAT_SHARE = 0.2F, BAT_MAX = 2;
-    public static final int BAT_COOLDOWN = 40;
-
-    public static final float WOLF_DAMAGE = 1.2F;
+    public static final int[] BAT_COOLDOWN = {40, 32, 24};
+    public static final float[] WOLF_DAMAGE = {1.2F, 1.25F, 1.3F};
     public static final int WOLF_MEMORY = 100;
+
+    // platypus; A = names the ore, B = wide
+    public static final int[] SENSE_LENGTH = {6, 8, 8};
+    public static final int SENSE_COOLDOWN = 60;
+
+    // rhino; A = poison too, B = lasts longer
+    public static final int[] HORN_HITS = {3, 4, 4};
+    public static final int HORN_DRY = 600, HORN_EFFECT = 100, HORN_EFFECT_LONG = 200, HORN_COOLDOWN = 20;
+
+    // terrapin; A = tough while sliding, B = longer slide
+    public static final int SHELL_READY = 100, SLIDE = 8, SLIDE_LONG = 14;
+    public static final double SLIDE_SPEED = 0.85;
+    public static final float[] SLIDE_DAMAGE = {4, 6, 6};
+    public static final float SLIDE_ARMOR = 0.6F;
+
+    // lyrebird; A = two more effects, B = longer
+    public static final int[] ECHO = {60, 100, 100};
+    public static final int ECHO_LONG = 160;
+
+    // the simple cards of other mods
+    public static final double[] LOBSTER_CHANCE = {0.3, 0.4, 0.5};
+    public static final float LOBSTER_DAMAGE = 3;
+    public static final int[] RATTLE = {40, 50, 60};
+    public static final float RATTLED_MELEE = 0.9F;
+    public static final int[] ICY_SLOW = {40, 60, 80};
+    public static final float ICY_FIRE_HURT = 1.2F;
+    public static final int[] SLIME_MARK = {80, 120, 160};
+    public static final float SLIME_DAMAGE = 1.2F, SLIME_AIR_HURT = 1.2F;
+    public static final double[] HIPPO_SWIM = {0.3, 0.4, 0.5};
+    public static final double HIPPO_LAND = -0.15;
+    public static final int[] BLUEJAY_SPEED = {40, 60, 80};
+    public static final int BLUEJAY_COOLDOWN = 100;
+    public static final double BLUEJAY_HEALTH = -1;
+    public static final double[] KIWI_CHANCE = {0.08, 0.11, 0.14};
+    public static final double KIWI_JUMP = 0.93;
+    /** Every n-th tick of waiting for a fish counts twice. */
+    public static final int[] MINNOW_TICK = {4, 3, 2};
+    public static final double MINNOW_HEALTH = -2;
+    public static final double[] TUNA_SWIM = {0.6, 0.8, 1.0};
+    public static final int TUNA_FULL = 100, TUNA_TIRED = 60;
+    public static final double TUNA_TIRED_SWIM = -0.3, SWIM_CAP = 1.2;
 
     // combos
     public static final int BOMB_EGG_COOLDOWN = 80;
     public static final double BOMB_EGG_RADIUS = 3;
     public static final float BOMB_EGG_DAMAGE = 8;
+    public static final int FLOAT_COOLDOWN = 200;
 }
