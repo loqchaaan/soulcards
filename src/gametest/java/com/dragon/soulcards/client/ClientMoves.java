@@ -248,12 +248,16 @@ final class ClientMoves {
             try {
                 FishingHook k = new FishingHook(p(), mc.level, 0, 0);
                 k.setPos(p().getX() + 3, p().getY() + 1, p().getZ());
-                var f = FishingHook.class.getDeclaredField("hookedIn");
+                // by its type: outside of the workshop the field has another name
+                var f = java.util.Arrays.stream(FishingHook.class.getDeclaredFields()).filter(o -> o.getType() == net.minecraft.world.entity.Entity.class).findFirst().orElseThrow();
                 f.setAccessible(true);
                 f.set(k, p());
-                mc.level.putNonPlayerEntity(987654, k);
-                p().setDeltaMovement(p().getDeltaMovement().add(0.6, 0, 0));
                 top = 0;
+                // between two ticks, like the message from the server that does it in the game
+                mc.tell(() -> {
+                    mc.level.putNonPlayerEntity(987654, k);
+                    p().setDeltaMovement(p().getDeltaMovement().add(0.6, 0, 0));
+                });
             } catch (ReflectiveOperationException e) {
                 throw new RuntimeException(e);
             }
