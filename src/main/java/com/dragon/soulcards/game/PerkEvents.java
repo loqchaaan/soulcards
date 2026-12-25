@@ -108,6 +108,11 @@ public final class PerkEvents {
         SoulData d = SoulStore.get(p);
         Live v = d.live;
         long now = p.level().getGameTime();
+        if (d.standing > 0) {
+            // as good as dead already
+            e.setCanceled(true);
+            return;
+        }
         if (!Perks.any(d)) return;
         // here and not later: some of the cards take no damage from it at all
         if (s.is(DamageTypeTags.IS_EXPLOSION)) Perks.fire(p, d, "blasted", null);
@@ -240,6 +245,7 @@ public final class PerkEvents {
                 if (Conds.isAlly(p, t) && Skills.isFoe(p, by)) Perks.fire(p, SoulStore.get(p), "allyhurt", by);
         }
         ServerPlayer p = real(s.getEntity());
+        if (p != null && p != t) Perks.provoke(p, t);
         if (p == null || p == t || Skills.followUp) return;
         SoulData d = SoulStore.get(p);
         if (s.is(DamageTypes.PLAYER_ATTACK) && s.getDirectEntity() == p) {
@@ -271,6 +277,7 @@ public final class PerkEvents {
         SoulData d = SoulStore.get(p);
         for (Rule r : Perks.rules(d)) {
             if (!r.trigger().equals("death") || d.cooldown("revive", p.level().getGameTime()) > 0) continue;
+            d.standingFor = e.getSource();
             // alive again first: some of what follows only works on the living
             p.setHealth(1);
             if (!Perks.once(r, p, d, null)) {
@@ -296,6 +303,7 @@ public final class PerkEvents {
             SoulData d = SoulStore.get(gone);
             Perks.fire(gone, d, "died", null);
             d.live.rage = 0;
+            d.standing = 0;
         }
         for (ServerPlayer p : dead.level().getEntitiesOfClass(ServerPlayer.class, dead.getBoundingBox().inflate(16), p -> p != dead && !(p instanceof FakePlayer))) {
             if (!p.isAlive()) continue;
@@ -309,6 +317,7 @@ public final class PerkEvents {
         boolean before = Skills.followUp;
         Skills.followUp = false;
         try {
+            if (dead instanceof Enemy || dead instanceof Player || dead instanceof Mob m && m.getTarget() == p) Perks.saved(p, d);
             if (dead instanceof Enemy || dead instanceof Mob m && m.getTarget() == p) d.live.rage = Math.min(20, d.live.rage + 1);
             Perks.fire(p, d, "kill", dead);
         } finally {
@@ -416,6 +425,10 @@ public final class PerkEvents {
         SoulData d = SoulStore.get(p);
         long now = p.level().getGameTime();
         if (!Perks.any(d)) return;
+        if (Perks.takesForDead(p, d, e.getEntity())) {
+            e.setCanceled(true);
+            return;
+        }
         if (d.live.on("decoy", now) && !Skills.isBoss(e.getEntity()) || d.live.on("under", now) || Perks.has(p, d, "piglinfear") && e.getEntity() instanceof AbstractPiglin && e.getEntity().getLastHurtByMob() != p) e.setCanceled(true);
     }
 
@@ -556,6 +569,7 @@ public final class PerkEvents {
             if (extra > 0) p.getFoodData().eat(extra, f.getSaturationModifier());
             else if (extra < 0) p.getFoodData().setFoodLevel(Math.max(1, p.getFoodData().getFoodLevel() + extra));
         }
+        if (f != null && (f.isMeat() || s.is(ItemTags.FISHES))) Perks.fire(p, d, "eat.meat", null);
         if (s.is(Items.HONEY_BOTTLE)) Perks.fire(p, d, "eat.honey", null);
         if (s.is(Items.ROTTEN_FLESH)) Perks.fire(p, d, "eat.rotten", null);
         if (s.is(ItemTags.FISHES)) Perks.fire(p, d, "eat.fish", null);

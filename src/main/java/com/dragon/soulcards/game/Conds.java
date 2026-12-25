@@ -49,6 +49,14 @@ import java.util.List;
 final class Conds {
     private Conds() {}
 
+    /** Zombies of all kinds, also those of other mods, but no bosses. */
+    static boolean isZombie(LivingEntity e) {
+        if (Skills.isBoss(e)) return false;
+        if (e instanceof net.minecraft.world.entity.monster.Zombie) return true;
+        ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+        return id != null && e.getMobType() == MobType.UNDEAD && (id.getPath().contains("zombie") || id.getPath().contains("husk") || id.getPath().contains("drowned") || id.getPath().contains("frayed") || id.getPath().contains("zpiglin"));
+    }
+
     /** Everything a rule asks for; t is the enemy in question or null. */
     static boolean all(Rule r, Player p, SoulData d, LivingEntity t) {
         for (Rule.Cond c : r.conds()) if (check(c.name(), r.card(), p, d, t) == c.not() || c.name().startsWith("t.") && t == null) return false;
@@ -144,6 +152,7 @@ final class Conds {
             case "quiet" -> since(v.unaware, now, 40);
             case "pure" -> !v.on("sin", now);
             case "rise" -> since(v.stoodUp, now, 30);
+            case "bitten" -> now < d.biteUntil;
             case "swap" -> since(v.swapped, now, 60);
             case "surfed" -> since(v.surfed, now, 60);
             case "dashed" -> since(v.dashed, now, 60);

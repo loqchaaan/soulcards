@@ -171,6 +171,21 @@ final class ClientMoves {
                 mc.options.keyJump.setDown(t[0] < 3 || t[0] > 7 && t[0] < 10);
             };
         }, 30, height, (a, b) -> a < 1.5 && b > 1.8, "chicken");
+        compare("second jump after a bite", () -> {
+            field.run();
+            cmd("kill @e[type=husk]");
+            cmd("summon husk 198 -60 200 {NoAI:1b,Silent:1b,Health:20f}");
+        }, 15, () -> {
+            var e = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p().getBoundingBox().inflate(6));
+            if (!e.isEmpty()) mc.gameMode.attack(p(), e.get(0));
+            int[] t = {0};
+            each = () -> {
+                t[0]++;
+                top = Math.max(top, p().getY());
+                mc.options.keyJump.setDown(t[0] > 5 && t[0] < 8 || t[0] > 12 && t[0] < 15);
+            };
+        }, 35, height, (a, b) -> a < 1.5 && b > 1.8, "goety:vampire_bat");
+        step(0, () -> cmd("kill @e[type=husk]"));
         compare("flight", field, 15, () -> {
             keys(false, false, true, false);
             Net.CHANNEL.sendToServer(new UseSkillPacket(Card.byId("iceandfire:myrmex_royal").ordinal()));

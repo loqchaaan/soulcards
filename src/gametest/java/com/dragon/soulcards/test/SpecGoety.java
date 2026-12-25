@@ -249,10 +249,40 @@ class SpecGoety extends Spec {
             lost(by(t), 1);
             yes(speed() < 0.95, "in water the player is fine");
         });
-        // 斧の攻撃力が上がり、盾を使えなくする / 攻撃の速さ-10%
+        // 斧を持って致命傷を受けると、3秒だけ倒れずに動ける。その間に敵を倒せばハート2個で助かる / 倒せなければそのまま倒れる。10分に1回
         c("goety:hostile_zombie_vindicator", () -> {
-            eq(0.9, attackSpeed(), "attack speed");
-            axe();
+            no(die(), "without an axe");
+            hold(Items.IRON_AXE);
+            yes(die() && p.isAlive(), "falls at once");
+            eq(0, lost(by(t), 50), "a hit while standing dead");
+            yes(p.isAlive(), "a second hit was too much");
+            Mob cow = foe(EntityType.COW, 2, 2);
+            cow.setTarget(null);
+            cow.hurt(p.damageSources().playerAttack(p), 100);
+            yes(Probe.standing(p) > 0, "a cow is not an enemy");
+        }).then(40, () -> {
+            yes(p.isAlive() && Probe.standing(p) > 0, "over before 3 s");
+            kill();
+            eq(4, p.getHealth(), "saved with");
+            eq(0, Probe.standing(p), "still dying");
+        }).then(60, () -> {
+            yes(p.isAlive() && p.getHealth() == 4, "dies in spite of it");
+            no(die(), "again before ten minutes");
+        }).then(11870, () -> no(die(), "still before ten minutes")).then(60, () -> {
+            yes(die(), "not after ten minutes");
+            // taking the card off or logging out and in again is no way out
+            com.dragon.soulcards.game.Souls.equip(p, 0, null);
+            yes(Probe.standing(p) > 0, "saved by taking the card off");
+            var copy = new com.dragon.soulcards.game.SoulData();
+            copy.load(SoulStore.get(p).save());
+            yes(copy.save().getInt("standing") > 0, "saved by logging out");
+            p.setHealth(20);
+            mayDie = true;
+        }).then(45, () -> yes(p.isAlive() && Probe.standing(p) > 0, "over too soon")).then(17, () -> {
+            no(p.isAlive(), "never falls, health " + p.getHealth());
+            p.setHealth(20);
+            p.deathTime = 0;
+            mayDie = false;
         });
         // 体力が減っているほど斧の威力が上がる / 斧以外の武器では能力なし
         c("goety:zombie_vindicator", () -> {
@@ -575,16 +605,45 @@ class SpecGoety extends Spec {
             yes(n > 5.2 && arrow(t, 5, false) > n + 0.3, "10 blocks " + n + ", 18 blocks " + arrow(t, 5, false));
             rain();
         }).then(100, this::hurtByWater);
-        // 攻撃のあと、ときどき粘液が飛んで敵をその場にくっつける / くっついていない敵へのダメージ-10%。水が苦手
+        // 殴った敵と粘液でつながり、4秒間、敵は4マス以上離れられない / つながっている間は自分も離れられない。水が苦手
         c("goety:snareling", () -> {
-            eq(4.5, hit(5), "a free enemy");
-            for (int i = 0; i < 12; i++) {
-                again();
-                hit(1);
-            }
-        }).then(25, () -> {
-            yes(stuck(t), "not stuck");
-            eq(5, hit(5), "a stuck one");
+            t.setPos(at(3, 0, 0));
+            hit(0.1F);
+        }).then(1, () -> n = 0);
+        // the enemy runs for its life (one step takes two ticks: 3 of the 4 seconds)
+        c2("goety:snareling", 30, 1, () -> {
+            t.setDeltaMovement(0.5, t.getDeltaMovement().y, 0);
+            n = Math.max(n, dist());
+        }, () -> {
+            yes(n < 4.8, "the enemy got " + n + " away");
+            t.teleportTo(t.getX() + 9, t.getY(), t.getZ());
+        }).then(3, () -> yes(dist() < 5.6, "a warp breaks it: " + dist()));
+        c2("goety:snareling", 25, 1, () -> {}, () -> m = 0);
+        c2("goety:snareling", 30, 1, () -> {
+            t.setDeltaMovement(0.5, t.getDeltaMovement().y, 0);
+            m = Math.max(m, dist());
+        }, () -> {
+            yes(m > 6, "still bound after 4 s: " + m);
+            // now the player tries to leave
+            t.setDeltaMovement(0, 0, 0);
+            t.setPos(at(3, 0, 0));
+            hit(0.1F);
+            t.setDeltaMovement(0, 0, 0);
+            go(-0.8, 0, 0);
+            p.setDeltaMovement(-0.4, 0, 0);
+        }).then(2, () -> yes(p.getDeltaMovement().x > 0, "the player walks off with " + p.getDeltaMovement().x)).then(1, () -> {
+            t.setPos(at(3, 0, 0));
+            p.teleportTo(p.getX() - 5, p.getY(), p.getZ());
+        }).then(3, () -> {
+            yes(dist() < 5.8, "the player warps away: " + dist());
+            // someone else takes its place, bosses are too strong
+            a = foe(EntityType.WARDEN, 3, 3);
+            Probe.reset(p);
+            hit(a, 0.1F);
+            a.teleportTo(a.getX() + 9, a.getY(), a.getZ());
+        }).then(3, () -> {
+            yes(a.distanceTo(p) > 8, "holds a boss");
+            a.discard();
             rain();
         }).then(100, this::hurtByWater);
         // 逃げる敵を殴ると、足が止まる / 向かってくる敵には効かない。水が苦手
@@ -979,13 +1038,19 @@ class SpecGoety extends Spec {
             turn(t, 180);
             eq(6, hit(5), "its back");
         });
-        // ペットや味方と同じ敵を攻撃すると、ダメージ+20% / 1人だと能力なし
+        // 肉を食べると、自分と近くのペットの体力も回復する / 肉以外の食べ物の回復量が半分
         c("goety:ripper_servant", () -> {
-            eq(5, hit(5), "alone");
             a = friend(1, 2);
-            t.invulnerableTime = 0;
-            t.hurt(by(a), 1);
-            eq(6, hit(5), "together with the wolf");
+            a.setHealth(5);
+            p.setHealth(10);
+            eat(Items.BREAD);
+            eq(10, p.getHealth(), "the player after bread");
+            eq(5, a.getHealth(), "the pet after bread");
+            eat(Items.COOKED_BEEF);
+            yes(p.getHealth() > 12, "the player after a steak " + p.getHealth());
+            yes(a.getHealth() > 7, "the pet after a steak " + a.getHealth());
+            eq(0, extraFood(Items.COOKED_BEEF), "food of a steak");
+            between(-3, -2, extraFood(Items.BREAD), "food of bread (5)");
         });
         // ダッシュで敵にぶつかると、短く気絶させる / 走り出しが遅い
         c("goety:trampler", () -> {
@@ -1120,12 +1185,22 @@ class SpecGoety extends Spec {
             hit(1);
             yes(push(t) > 1.2 && push(t) > n * 2, "after 9 blocks " + push(t) + ", after 1 " + n);
         });
-        // 水中で攻撃がとても速くなる / 陸では能力なし
-        c("goety:snapper", () -> {
-            eq(1, attackSpeed(), "on land");
+        // 水中で敵を殴ると魚の影が噛みつく。敵の体力が減るほど数が増える（1〜3匹） / 陸では能力なし
+        c("goety:snapper", () -> hit(1)).then(30, () -> {
+            eq(1, missing(t), "on land");
             water();
-            yes(attackSpeed() >= 1.3, "in water");
-        });
+            t.setHealth(24);
+            more(t, 0.1F);
+        }).then(30, () -> {
+            n = missing(t);
+            yes(n > 1, "a healthy one lost " + n);
+            t.setHealth(12);
+            more(t, 0.1F);
+        }).then(30, () -> {
+            m = 12 - t.getHealth();
+            t.setHealth(7.9F);
+            more(t, 0.1F);
+        }).then(30, () -> yes(Math.abs(m - n * 2) < 0.3 && Math.abs(7.9 - t.getHealth() - n * 3) < 0.4, "bites: healthy " + n + ", half " + m + ", weak " + (7.9 - t.getHealth())));
         // 水中で殴った敵は、しばらく受けるダメージが2割増える / 陸では攻撃力-10%
         c("goety:gnasher", () -> {
             eq(4.5, hit(5), "on land");

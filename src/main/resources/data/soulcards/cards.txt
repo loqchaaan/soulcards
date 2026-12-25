@@ -95,7 +95,7 @@ goety:heresiarch | BOSS | cultist | BB5B86 | key/60s: me.might:20 me.swift:20 al
 goety:malghast | SERVANT | nether | C96520 | strong/5s: shot.hellfire:6 | res.fireball:-100
 goety:inferno | SERVANT | nether | CD311B | hit: hellburn:5 | res.frost:-30
 goety:damned | KILL | ghost | 748DBE | ram/6s: boom:6 me.pay:1 | -
-goety:vampire_bat | KILL | beast | AB6446 | drain:10 ?!sunlit | -
+goety:vampire_bat | KILL | beast | AB6446 | hit: me.bite:3 ?!sunlit ; airjump:1 ?bitten | -
 goety:hostile_black_wolf | KILL | beast | CEAB58 | unseen ?foenear,calm,!light ; hit/8s: wither:4 weak:4 ?t.first | -
 goety:black_wolf | SERVANT | beast | C4A652 | hit/2s: seek.wolf:3 ?t.same | -
 goety:skeleton_wolf | SERVANT | skeleton | D4D4BC | key/25s: me.might:5 allies.might:5 | res.smite:-20
@@ -105,7 +105,7 @@ goety:hellhound | SERVANT | beast | B57D4E | hit: fire:3 wither:2 ?!water | -
 goety:frayed | KILL | zombie | 4D9366 | hit/4s: stun:0.5 ; res.bolt:50 | res:-20 ?water
 goety:frayed_servant | SERVANT | zombie | 579E54 | struck/4s: stun:0.5 | struck/4s: me.slow:1 ?water
 goety:rattled_servant | SERVANT | skeleton | C7C7B1 | arrow/2s: chain:3x7 ?drawn,rain ; arrow/2s: chain:3x3 ?drawn,!rain | -
-goety:hostile_zombie_vindicator | KILL | zombie | 61A780 | atk:20 ?axe ; hit: shieldbreak ?axe | aspd:-10
+goety:hostile_zombie_vindicator | KILL | zombie | 61A780 | death/600s: me.laststand:3 ?axe | -
 goety:zombie_vindicator | SERVANT | zombie | 529051 | lowatk:50 ?axe | -
 goety:hostile_skeleton_pillager | KILL | skeleton | B0B19F | draw:40 ?xbow,!sunlit | -
 goety:skeleton_pillager | SERVANT | skeleton | BEBEAF | phasearrow ?xbow | -
@@ -144,14 +144,14 @@ goety:watchling | KILL | ender | A556E0 | swing/5s: tofront ?run | wet
 goety:watchling_servant | SERVANT | ender | B47EE7 | allyhurt/8s: tofront | wet
 goety:blastling | KILL | ender | A342C3 | swing/4s: shot.goo:3x3 | atk:-20 ?t.near ; wet
 goety:blastling_servant | SERVANT | ender | A572E4 | farshot:40 | wet
-goety:snareling | KILL | ender | 9766CE | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed ; wet
+goety:snareling | KILL | ender | 9766CE | hit: tether:4 | wet
 goety:snareling_servant | SERVANT | ender | A679D6 | hit/3s: stun:1 ?t.fleeing | wet
 goety:endersent | BOSS | ender | B16AC7 | res.shot:30 ?eye ; res.magic:30 ?eye | wet
 goety:ender_keeper | BOSS | ender | 8251BF | key/25s: foes.dmg:2 foes.pull me.heal:4 me.lateboom:10 | res.far:-25 ; wet
 goety:vex_servant | SERVANT | spirit | 80C3BC | hit/4s/50%: seek.sword:4 | health:-2
 goety:irk | KILL | spirit | 8BEFD1 | near.12/6s: seek.soul:4 ?!low | -
 goety:irk_servant | SERVANT | spirit | 87BCBF | allydeath/20s: me.heal:4 me.regen:8 | -
-goety:zombie_servant | SERVANT | zombie | 61A65E | eat.rotten: me.unhunger ; eat.rotten: me.heal:3 ?!sunlit | -
+goety:zombie_servant | SERVANT | zombie | 61A65E | deadsmell ?!sunlit | price:-10
 goety:zombie_villager_servant | SERVANT | zombie | 67A280 | break.crop: replant | -
 goety:husk_servant | SERVANT | zombie | 60A47D | hit: hunger:5 weak:4 ?!water | -
 goety:drowned_servant | SERVANT | zombie | 53A258 | gills ; atk:25 ?trident ; shot:25 ?trident | atk:-5 ?dry
@@ -189,7 +189,7 @@ goety:wind_caller_servant | SERVANT | illager | 99A6AA | key/12s: foes.launch:1.
 goety:storm_caster | KILL | illager | 859291 | res.bolt:100 ; bolted: me.swift:8 ; strong/4s: chain:4 ; strong/4s: me.pay:1 ?water | -
 goety:storm_caster_servant | SERVANT | illager | 98ABA7 | hit/1s: bolt:4 ?storm | -
 goety:ripper | KILL | beast | A77351 | atk:20 ?t.away | atk:-5 ?!t.away
-goety:ripper_servant | SERVANT | beast | A67043 | atk:20 ?t.friend | -
+goety:ripper_servant | SERVANT | beast | A67043 | eat.meat: me.heal:4 allies.petheal:4 | meal.plant:-50
 goety:trampler | KILL | beast | CCA970 | ram/5s: stun:1 | speed:-20 ?starting
 goety:trampler_servant | SERVANT | beast | AF904C | key/6s: me.root:1 me.latedash:1.8 ; ram/2s: dmg:5 knock:1.5 | -
 goety:ravaged | SERVANT | beast | B46844 | rage:2 | -
@@ -202,7 +202,7 @@ goety:heretic_servant | SERVANT | cultist | C5588C | every/2s: allies.heal:1 ?sn
 goety:maverick_servant | SERVANT | cultist | B7527E | low50/60s: me.regen:6 me.swift:6 | -
 goety:reprobate_servant | SERVANT | cultist | A05283 | buff:50 | debuff:20
 goety:twilight_goat | SERVANT | beast | A86A3C | dash: knock:3 ?ranfar | -
-goety:snapper | SERVANT | water | 5594D8 | aspd:40 ?water | -
+goety:snapper | SERVANT | water | 5594D8 | hit/1.5s: swarm:2 ?water | -
 goety:gnasher | SERVANT | water | 6395C2 | hit: mark:5 ?water | atk:-10 ?dry
 goety:guardian_servant | SERVANT | water | 3777D6 | gaze/5s: beam:6 | -
 goety:elder_guardian_servant | SERVANT | water | 57B1B8 | near.8/4s: foes.fatigue:5 ?water ; near.4/4s: foes.fatigue:5 ?dry | -

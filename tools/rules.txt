@@ -99,7 +99,7 @@ heresiarch | B | key/60s: me.might:20 me.swift:20 allies.might:20 allies.swift:2
 malghast | S | strong/5s: shot.hellfire:6 | res.fireball:-100
 inferno | S | hit: hellburn:5 | res.frost:-30
 damned | K | ram/6s: boom:6 me.pay:1 | -
-vampire_bat | K | drain:10 ?!sunlit | -
+vampire_bat | K | hit: me.bite:3 ?!sunlit ; airjump:1 ?bitten | -
 hostile_black_wolf | K | unseen ?foenear,calm,!light ; hit/8s: wither:4 weak:4 ?t.first | -
 black_wolf | S | hit/2s: seek.wolf:3 ?t.same | -
 skeleton_wolf | S | key/25s: me.might:5 allies.might:5 | res.smite:-20
@@ -109,7 +109,7 @@ hellhound | S | hit: fire:3 wither:2 ?!water | -
 frayed | K | hit/4s: stun:0.5 ; res.bolt:50 | res:-20 ?water
 frayed_servant | S | struck/4s: stun:0.5 | struck/4s: me.slow:1 ?water
 rattled_servant | S | arrow/2s: chain:3x7 ?drawn,rain ; arrow/2s: chain:3x3 ?drawn,!rain | -
-hostile_zombie_vindicator | K | atk:20 ?axe ; hit: shieldbreak ?axe | aspd:-10
+hostile_zombie_vindicator | K | death/600s: me.laststand:3 ?axe | -
 zombie_vindicator | S | lowatk:50 ?axe | -
 hostile_skeleton_pillager | K | draw:40 ?xbow,!sunlit | -
 skeleton_pillager | S | phasearrow ?xbow | -
@@ -148,14 +148,14 @@ watchling | K | swing/5s: tofront ?run | wet
 watchling_servant | S | allyhurt/8s: tofront | wet
 blastling | K | swing/4s: shot.goo:3x3 | atk:-20 ?t.near ; wet
 blastling_servant | S | farshot:40 | wet
-snareling | K | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed ; wet
+snareling | K | hit: tether:4 | wet
 snareling_servant | S | hit/3s: stun:1 ?t.fleeing | wet
 endersent | B | res.shot:30 ?eye ; res.magic:30 ?eye | wet
 ender_keeper | B | key/25s: foes.dmg:2 foes.pull me.heal:4 me.lateboom:10 | res.far:-25 ; wet
 vex_servant | S | hit/4s/50%: seek.sword:4 | health:-2
 irk | K | near.12/6s: seek.soul:4 ?!low | -
 irk_servant | S | allydeath/20s: me.heal:4 me.regen:8 | -
-zombie_servant | S | eat.rotten: me.unhunger ; eat.rotten: me.heal:3 ?!sunlit | -
+zombie_servant | S | deadsmell ?!sunlit | price:-10
 zombie_villager_servant | S | break.crop: replant | -
 husk_servant | S | hit: hunger:5 weak:4 ?!water | -
 drowned_servant | S | gills ; atk:25 ?trident ; shot:25 ?trident | atk:-5 ?dry
@@ -193,7 +193,7 @@ wind_caller_servant | S | key/12s: foes.launch:1.2 | kbres:-50
 storm_caster | K | res.bolt:100 ; bolted: me.swift:8 ; strong/4s: chain:4 ; strong/4s: me.pay:1 ?water | -
 storm_caster_servant | S | hit/1s: bolt:4 ?storm | -
 ripper | K | atk:20 ?t.away | atk:-5 ?!t.away
-ripper_servant | S | atk:20 ?t.friend | -
+ripper_servant | S | eat.meat: me.heal:4 allies.petheal:4 | meal.plant:-50
 trampler | K | ram/5s: stun:1 | speed:-20 ?starting
 trampler_servant | S | key/6s: me.root:1 me.latedash:1.8 ; ram/2s: dmg:5 knock:1.5 | -
 ravaged | S | rage:2 | -
@@ -206,7 +206,7 @@ heretic_servant | S | every/2s: allies.heal:1 ?sneak | -
 maverick_servant | S | low50/60s: me.regen:6 me.swift:6 | -
 reprobate_servant | S | buff:50 | debuff:20
 twilight_goat | S | dash: knock:3 ?ranfar | -
-snapper | S | aspd:40 ?water | -
+snapper | S | hit/1.5s: swarm:2 ?water | -
 gnasher | S | hit: mark:5 ?water | atk:-10 ?dry
 guardian_servant | S | gaze/5s: beam:6 | -
 elder_guardian_servant | S | near.8/4s: foes.fatigue:5 ?water ; near.4/4s: foes.fatigue:5 ?dry | -

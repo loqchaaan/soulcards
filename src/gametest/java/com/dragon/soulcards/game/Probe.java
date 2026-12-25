@@ -58,6 +58,9 @@ public final class Probe {
         v.held = null;
         forgetWaitingOnly(p);
         d.startCooldown("revive", p.level().getGameTime(), 0);
+        d.standing = 0;
+        d.standingFor = null;
+        d.biteUntil = 0;
         d.belly.clear();
         d.lastOre = null;
         d.lastX = p.getX();
@@ -73,6 +76,18 @@ public final class Probe {
         SoulData d = SoulStore.get(p);
         for (Rule r : Perks.rules(d)) if (r.trigger().equals(trigger) && Conds.all(r, p, d, t)) return r.chance();
         return 0;
+    }
+
+    public static int standing(ServerPlayer p) {
+        return SoulStore.get(p).standing;
+    }
+
+    public static void standNormally(ServerPlayer p) {
+        SoulStore.get(p).standing = 0;
+    }
+
+    public static boolean bitten(ServerPlayer p) {
+        return sum(p, "airjump") > 0;
     }
 
     /** One step of everything that flies, stands or waits. */

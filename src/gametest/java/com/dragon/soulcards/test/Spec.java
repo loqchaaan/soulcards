@@ -108,15 +108,18 @@ abstract class Spec {
         return c2(id, times, 5, what, then);
     }
 
+    /** The next stages expect the player to fall. */
+    boolean mayDie;
+
     /** Runs what is due. Returns true when all is done. */
     boolean tick() {
-        if (p.isRemoved() || !p.isAlive()) {
+        if (p.isRemoved() || !p.isAlive() && !mayDie) {
             bad("the player died (" + p.getLastDamageSource() + ") at " + p.position().subtract(Vec3.atLowerCornerOf(zero)) + ", water " + find(Blocks.WATER) + ", air " + p.getAirSupply() + ", ticks " + p.tickCount + ", block " + level.getBlockState(p.blockPosition().above()) + " loaded " + level.isLoaded(p.blockPosition()));
             return true;
         }
         // on its own the server lets a player without a client drift: cards may teleport, knockback may not move
         Vec3 before = p.position();
-        p.doTick();
+        if (p.isAlive()) p.doTick();
         if (p.position().distanceTo(before) < 1.5) {
             p.setPos(before);
             // just enough weight to notice the ground

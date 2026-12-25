@@ -23,6 +23,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -206,6 +207,18 @@ final class Acts {
             }
             case "dmg" -> Skills.freshDamage(p, t, (float) n);
             case "crush" -> Skills.freshDamage(p, t, (float) Math.min(8 * power, t.getMaxHealth() * n / 100));
+            case "swarm" -> {
+                // blood in the water: the weaker the prey, the more of them come
+                float life = t.getHealth() / t.getMaxHealth();
+                for (int i = 0; i < (life > 0.66F ? 1 : life > 0.33F ? 2 : 3); i++) {
+                    Vec3 from = t.position().add((p.getRandom().nextDouble() - 0.5) * 5, 0.3 + p.getRandom().nextDouble(), (p.getRandom().nextDouble() - 0.5) * 5);
+                    Things.add(new Things.Seek(p, from, t, "fish", (float) n, power));
+                }
+                p.level().playSound(null, t, SoundEvents.TROPICAL_FISH_FLOP, SoundSource.PLAYERS, 1, 0.7F);
+            }
+            case "tether" -> {
+                if (!boss) Things.tether(p, t, (int) (n * 20));
+            }
             case "doom" -> Things.add(new Things.Doom(p, t, (float) n));
             case "stun" -> Passives.stun(p, t, Math.min(30, (int) Math.round(n * 20)));
             case "knock" -> t.knockback(a.num() * 0.6, p.getX() - t.getX(), p.getZ() - t.getZ());
@@ -567,6 +580,11 @@ final class Acts {
                     e.heal((float) n);
                     hearts(e);
                 }
+                case "petheal" -> {
+                    if (e instanceof Player || e.getHealth() >= e.getMaxHealth()) continue;
+                    e.heal((float) n);
+                    hearts(e);
+                }
                 case "might" -> effect(p, e, MobEffects.DAMAGE_BOOST, n, 0);
                 case "swift" -> effect(p, e, MobEffects.MOVEMENT_SPEED, n, 0);
                 case "shield" -> {
@@ -627,6 +645,16 @@ final class Acts {
             }
             case "steady" -> v.set("steady", now, n);
             case "ghost" -> v.set("ghost", now, n);
+            case "bite" -> {
+                d.biteUntil = now + Math.round(n * 20);
+                Souls.syncState(p);
+            }
+            case "laststand" -> {
+                d.standing = (int) Math.round(n * 20);
+                p.setHealth(1);
+                level.playSound(null, p, SoundEvents.ZOMBIE_VILLAGER_CURE, SoundSource.PLAYERS, 0.8F, 0.6F);
+                Souls.tell(p, Component.translatable("message.soulcards.standing").withStyle(ChatFormatting.DARK_RED));
+            }
             case "mimic" -> {
                 double attack = t != null && t.getAttribute(Attributes.ATTACK_DAMAGE) != null ? t.getAttributeValue(Attributes.ATTACK_DAMAGE) : 2;
                 v.mimic = Math.min(8, attack * 0.6) * power;

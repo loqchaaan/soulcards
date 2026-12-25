@@ -120,6 +120,7 @@ final class Things {
             case "stone", "cube" -> new BlockParticleOption(ParticleTypes.BLOCK, kind.equals("cube") ? Blocks.REDSTONE_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState());
             case "mud" -> new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MUD.defaultBlockState());
             case "goo" -> dust(1, 0.5F, 0.15F);
+            case "fish" -> ParticleTypes.BUBBLE;
             case "void" -> ParticleTypes.PORTAL;
             case "wart" -> dust(0.6F, 0.15F, 0.25F);
             case "pollen" -> dust(1, 0.85F, 0.3F);
@@ -286,6 +287,65 @@ final class Things {
             }
             return true;
         }
+    }
+
+    // ---- bound to each other
+
+    /** Slime between the player and an enemy: neither gets further than four blocks from the other. */
+    static final class Tether extends Thing {
+        static final double LONG = 4;
+        private final LivingEntity t;
+        private Vec3 lastPlayer, lastEnemy;
+
+        Tether(ServerPlayer p, LivingEntity t, int ticks) {
+            super(p, ticks);
+            this.t = t;
+            lastPlayer = p.position();
+            lastEnemy = t.position();
+        }
+
+        @Override
+        boolean tick(ServerPlayer p) {
+            if (!p.isAlive() || !t.isAlive() || t.level() != level || Skills.isBoss(t)) return false;
+            double far = p.distanceTo(t);
+            if (far > LONG + 1.5) {
+                // one of them has jumped or warped away: back to where it was
+                if (p.position().distanceTo(lastPlayer) > t.position().distanceTo(lastEnemy)) {
+                    p.teleportTo(lastPlayer.x, lastPlayer.y, lastPlayer.z);
+                    p.resetFallDistance();
+                } else {
+                    t.teleportTo(lastEnemy.x, lastEnemy.y, lastEnemy.z);
+                }
+            } else if (far > LONG - 0.3) {
+                Vec3 way = p.position().subtract(t.position()).normalize();
+                double pull = 0.12 + (far - LONG + 0.3) * 0.5;
+                hold(t, way, pull);
+                hold(p, way.scale(-1), pull);
+            }
+            lastPlayer = p.position();
+            lastEnemy = t.position();
+            if (left % 2 == 0) {
+                Vec3 a = p.position().add(0, 0.9, 0), b = t.getBoundingBox().getCenter();
+                for (double f = 0; f <= 1; f += 0.12) puff(level, "goo", a.lerp(b, f), 1, 0.02);
+            }
+            return true;
+        }
+
+        /** Takes away what leads outwards and draws back a little. */
+        private static void hold(LivingEntity e, Vec3 way, double pull) {
+            Vec3 v = e.getDeltaMovement();
+            double out = v.dot(way);
+            if (out < 0) v = v.subtract(way.scale(out));
+            e.setDeltaMovement(v.add(way.x * pull, 0, way.z * pull));
+            e.hurtMarked = true;
+        }
+    }
+
+    /** One at a time: hitting the same enemy again makes it last longer, another one takes its place. */
+    static void tether(ServerPlayer p, LivingEntity t, int ticks) {
+        ALL.removeIf(o -> o instanceof Tether && o.owner.equals(p.getUUID()));
+        add(new Tether(p, t, ticks));
+        p.level().playSound(null, t, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 0.8F, 0.8F);
     }
 
     // ---- places

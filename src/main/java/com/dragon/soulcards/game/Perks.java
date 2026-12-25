@@ -287,12 +287,39 @@ public final class Perks {
         long now = p.level().getGameTime();
         moved(p, d, v, now);
         attributes(p, d);
+        standing(p, d);
         if (any(d)) {
             health(p, d, v, now);
             body(p, d, v, now);
             around(p, d, v, now);
         }
         remember(p, v, now);
+    }
+
+    /** Dead on its feet: three seconds to take someone along. Goes on whatever the player does with the cards. */
+    private static void standing(ServerPlayer p, SoulData d) {
+        if (d.standing <= 0) return;
+        d.standing--;
+        if (d.standing % 10 == 0) p.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR, p.getX(), p.getY() + 1.2, p.getZ(), 4, 0.3, 0.3, 0.3, 0);
+        if (d.standing > 0) {
+            if (d.standing % 20 == 0) Souls.tell(p, Component.translatable("message.soulcards.standing_left", d.standing / 20).withStyle(ChatFormatting.DARK_RED));
+            return;
+        }
+        var why = d.standingFor != null ? d.standingFor : p.damageSources().generic();
+        d.standingFor = null;
+        p.setHealth(0);
+        p.die(why);
+    }
+
+    /** Someone went down in time. */
+    static void saved(ServerPlayer p, SoulData d) {
+        if (d.standing <= 0) return;
+        d.standing = 0;
+        d.standingFor = null;
+        p.setHealth(Math.min(p.getMaxHealth(), 4));
+        p.invulnerableTime = 40;
+        p.level().playSound(null, p, SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.7F, 0.8F);
+        Souls.tell(p, Component.translatable("message.soulcards.standing_saved").withStyle(ChatFormatting.GREEN));
     }
 
     /** Where the player went since the last tick. */
@@ -404,6 +431,15 @@ public final class Perks {
             if (fish > 0 && p.fishing.timeUntilLured > 21 && p.getRandom().nextDouble() < fish / 100) p.fishing.timeUntilLured--;
         }
         if (p.isInLava()) fire(p, d, "burned", null);
+        // the wings of the vampire bat fold up in the sun
+        if (d.biteUntil > now && Skills.inDaylight(p)) {
+            d.biteUntil = 0;
+            Souls.syncState(p);
+        }
+        if (now % 10 == 0 && has(p, d, "deadsmell")) for (net.minecraft.world.entity.Mob m : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(24), m -> m.getTarget() == p && takesForDead(p, d, m))) {
+            m.setTarget(null);
+            m.getNavigation().stop();
+        }
     }
 
     /** Kept up without particles; renewed when it is about to end. */
@@ -494,6 +530,17 @@ public final class Perks {
         v.fell = p.fallDistance;
         v.health = p.getHealth();
         v.absorption = p.getAbsorptionAmount();
+    }
+
+    /** A zombie that takes the player for one of its own: until the player has hurt it. */
+    static boolean takesForDead(ServerPlayer p, SoulData d, LivingEntity e) {
+        return Conds.isZombie(e) && !PROVOKED.getOrDefault(e, java.util.Set.of()).contains(p.getUUID()) && has(p, d, "deadsmell");
+    }
+
+    private static final java.util.Map<LivingEntity, java.util.Set<UUID>> PROVOKED = new java.util.WeakHashMap<>();
+
+    static void provoke(ServerPlayer p, LivingEntity e) {
+        if (Conds.isZombie(e)) PROVOKED.computeIfAbsent(e, k -> new java.util.HashSet<>()).add(p.getUUID());
     }
 
     // ---- hits, called by PerkEvents

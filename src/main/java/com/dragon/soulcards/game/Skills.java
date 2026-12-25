@@ -400,7 +400,7 @@ public final class Skills {
 
     /** Leaves those alone who are peaceful until someone hurts them (endermen, zombified piglins). */
     static LivingEntity nearestFoe(ServerPlayer p, Vec3 at, double range) {
-        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && !(e instanceof NeutralMob n && n.getTarget() != p) && e.distanceToSqr(at) <= range * range && sees(p.level(), at, e))
+        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && !(e instanceof NeutralMob n && n.getTarget() != p) && !Perks.takesForDead(p, SoulStore.get(p), e) && e.distanceToSqr(at) <= range * range && sees(p.level(), at, e))
                 .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(at))).orElse(null);
     }
 

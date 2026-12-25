@@ -353,7 +353,7 @@ public class CardTests {
             test.accept("goety:wildfire burned", () -> p.hurt(sources.inFire(), 1));
             test.accept("goety:storm_caster bolted", () -> p.hurt(sources.lightningBolt(), 3));
             test.accept("goety:wartling cursed", () -> did.add("goety:wartling cursed")); // needs a tick, below
-            for (String[] eat : new String[][]{{"alexsmobs:grizzly_bear", "eat.honey", "honey_bottle"}, {"goety:zombie_servant", "eat.rotten", "rotten_flesh"}, {"alexsmobs:bunfungus", "eat.carrot", "carrot"},
+            for (String[] eat : new String[][]{{"alexsmobs:grizzly_bear", "eat.honey", "honey_bottle"}, {"alexsmobs:komodo_dragon", "eat.rotten", "rotten_flesh"}, {"alexsmobs:bunfungus", "eat.carrot", "carrot"},
                     {"aquaculture:red_shrooma", "eat.mushroom", "mushroom_stew"}, {"alexsmobs:enderiophage", "eat.chorus", "chorus_fruit"}})
                 test.accept(eat[0] + " " + eat[1], () -> ForgeEventFactory.onItemUseFinish(p, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation(eat[2]))), 0, ItemStack.EMPTY));
             for (String[] eat : new String[][]{{"alexsmobs:seal", "eat.fish", "cod"}, {"alexsmobs:toucan", "eat.fruit", "apple"}, {"alexsmobs:seagull", "eat.any", "bread"}})
@@ -824,11 +824,11 @@ public class CardTests {
         p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
         check(h, p.getEffect(MobEffects.WEAKNESS).getDuration() == 240, "bad effect: " + p.getEffect(MobEffects.WEAKNESS).getDuration());
         p.removeAllEffects();
-        wear(p, "iceandfire:dread_knight", "goety:zombie_servant");
+        wear(p, "iceandfire:dread_knight", "alexsmobs:komodo_dragon");
         p.setHealth(10);
         p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 200));
         ForgeEventFactory.onItemUseFinish(p, new ItemStack(Items.ROTTEN_FLESH), 0, ItemStack.EMPTY);
-        check(h, !p.hasEffect(MobEffects.HUNGER) && p.getHealth() == 13, "rotten flesh: " + p.getHealth());
+        check(h, !p.hasEffect(MobEffects.HUNGER), "hungry from rotten flesh");
         wear(p, "aquaculture:red_grouper");
         p.getFoodData().setFoodLevel(5);
         ForgeEventFactory.onItemUseFinish(p, new ItemStack(Items.COOKED_BEEF), 0, ItemStack.EMPTY);

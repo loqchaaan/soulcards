@@ -208,6 +208,7 @@ public final class SoulData {
         live.until.clear();
         live.counts.clear();
         live.loaded = 0;
+        biteUntil = 0;
         if (!has(Card.CREEPER)) fuse = 0;
         if (!has(Card.MOSQUITO)) blood = 0;
         if (!has(Card.QUEEN)) egg = false;
@@ -262,6 +263,7 @@ public final class SoulData {
         ListTag swallowed = new ListTag();
         for (ItemStack s : belly) swallowed.add(s.save(new CompoundTag()));
         t.put("belly", swallowed);
+        t.putInt("standing", standing);
         return t;
     }
 
@@ -275,12 +277,18 @@ public final class SoulData {
         t.putInt("loaded", live.loaded);
         t.putInt("belly", belly.size());
         t.putLong("fly", live.until.getOrDefault("fly", 0L));
+        t.putLong("bite", biteUntil);
         return t;
     }
 
     /** Client: how much there is of something the HUD shows. */
     public int plates, loaded, bellySize;
     public long flyUntil;
+    /** Vampire bat: the second jump works until then. On both sides. */
+    public long biteUntil;
+    /** Zombie vindicator: ticks it still stands although it should be dead, 0 = not at all. Saved: logging out is no way out. */
+    int standing;
+    net.minecraft.world.damagesource.DamageSource standingFor;
 
     public void loadState(CompoundTag t) {
         loadCooldowns(t);
@@ -290,6 +298,7 @@ public final class SoulData {
         loaded = t.getInt("loaded");
         bellySize = t.getInt("belly");
         flyUntil = t.getLong("fly");
+        biteUntil = t.getLong("bite");
     }
 
     private void cooldowns(CompoundTag t) {
@@ -330,6 +339,7 @@ public final class SoulData {
         enemyStarter = t.getBoolean("enemyStarter");
         animalStarter = t.getBoolean("animalStarter");
         fishStarter = t.getBoolean("fishStarter");
+        standing = t.getInt("standing");
         belly.clear();
         for (Tag s : t.getList("belly", Tag.TAG_COMPOUND)) belly.add(ItemStack.of((CompoundTag) s));
     }

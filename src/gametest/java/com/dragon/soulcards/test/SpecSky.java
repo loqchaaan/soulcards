@@ -234,17 +234,21 @@ class SpecSky extends Spec {
         }).then(15, () -> eq(1, speed(), "half a second later"));
 
         // ---- Goety
-        // 与えたダメージの1割だけ回復する / 昼の空の下では回復しない
+        // 敵を殴ってから3秒間、空中でもう一度ジャンプできる / 昼の空の下では使えない  (the jump itself: ClientSmoke)
         c("goety:vampire_bat", () -> {
             night();
-            p.setHealth(10);
-            hit(10);
-            eq(11, p.getHealth(), "at night");
+            no(Probe.bitten(p), "wings without a bite");
+            hit(1);
+            yes(Probe.bitten(p), "no wings after a bite");
+        }).then(55, () -> yes(Probe.bitten(p), "gone before 3 s")).then(8, () -> {
+            no(Probe.bitten(p), "still there after 3 s");
             day();
-            p.setHealth(10);
-            hit(10);
-            eq(10, p.getHealth(), "by day");
-        });
+            hit(1);
+            no(Probe.bitten(p), "wings by day");
+            night();
+            hit(1);
+            day();
+        }).then(2, () -> no(Probe.bitten(p), "the sun doesn't take them away"));
         // 狙った敵を追う間は姿が薄くなり、最初の一撃で呪いを与える / 光の強い場所では姿が消えない
         c("goety:hostile_black_wolf", this::night).then(10, () -> {
             yes(p.hasEffect(MobEffects.INVISIBILITY), "seen while hunting");
@@ -331,21 +335,37 @@ class SpecSky extends Spec {
             day();
             eq(0, reach(), "running in the light");
         });
-        // 腐った肉で空腹にならず、体力も回復する / 昼の空の下では回復なし
+        // ゾンビ系の敵が仲間だと思い、こちらから殴るまで襲ってこない / 昼の空の下では効かない。村人の取引が少し高くなる
         c("goety:zombie_servant", () -> {
             night();
-            p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 600));
-            p.setHealth(10);
-            eat(Items.ROTTEN_FLESH);
-            hasnt(p, MobEffects.HUNGER, "the player");
-            yes(p.getHealth() > 10, "no healing at night");
-            Probe.reset(p);
+            yes(Probe.sum(p, "price") < 0, "the villagers don't mind the smell");
+            for (EntityType<? extends Mob> k : java.util.List.of(EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIE_VILLAGER, EntityType.ZOMBIFIED_PIGLIN)) {
+                Mob z = foe(k, 2, 2);
+                z.setTarget(null);
+                z.setTarget(p);
+                yes(z.getTarget() != p, k.toShortString() + " attacks");
+                z.discard();
+            }
+            Mob s = foe(EntityType.SKELETON, 2, 2);
+            s.setTarget(null);
+            s.setTarget(p);
+            yes(s.getTarget() == p, "skeletons are fooled as well");
+            s.discard();
+            // two of them, one gets hit
+            a = foe(EntityType.ZOMBIE, 2, 2);
+            b = foe(EntityType.ZOMBIE, 2, -2);
+            hit(a, 1);
+            ((Mob) a).setTarget(p);
+            ((Mob) b).setTarget(p);
+            yes(((Mob) a).getTarget() == p, "forgives being hit");
+            yes(((Mob) b).getTarget() != p, "the other one is angry too");
             day();
-            p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 600));
-            p.setHealth(10);
-            eat(Items.ROTTEN_FLESH);
-            hasnt(p, MobEffects.HUNGER, "by day the player");
-            eq(10, p.getHealth(), "by day");
+            ((Mob) b).setTarget(p);
+            yes(((Mob) b).getTarget() == p, "fooled in the sun");
+            night();
+        }).then(15, () -> {
+            yes(((Mob) b).getTarget() == null, "goes on hunting after dark");
+            yes(((Mob) a).getTarget() == p, "the one that was hit gives up");
         });
         // 空中から落ちながら殴ると、高さに応じてダメージが増える / 昼の空の下では能力なし
         c("goety:phantom_servant", () -> {
