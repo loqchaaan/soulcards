@@ -34,6 +34,14 @@ public final class SoulData {
     /** Level 3 cards that use their second (B) upgrade instead of the first. */
     private final Set<Card> second = new HashSet<>();
     private final Set<Card> rainbow = new HashSet<>();
+    /** Marked with a star by the player; also cards still to be found. */
+    private final Set<Card> favourites = new HashSet<>();
+    /** Owned, but never looked at. */
+    private final Set<Card> unseen = new HashSet<>();
+    /** When the first one was gained (ms). Missing for cards from before 0.7.0. */
+    private final Map<Card, Long> since = new HashMap<>();
+    /** Client: goes up when the collection arrives anew. */
+    public int revision;
     /** Kills so far without having the card. */
     public final Map<Card, Integer> kills = new HashMap<>();
     public final Card[] slots = new Card[SLOTS];
@@ -172,6 +180,10 @@ public final class SoulData {
 
     public int add(Card c) {
         kills.remove(c);
+        if (!owns(c)) {
+            unseen.add(c);
+            since.put(c, System.currentTimeMillis());
+        }
         return copies.merge(c, 1, Integer::sum);
     }
 
@@ -182,6 +194,29 @@ public final class SoulData {
     /** Returns false if it already was one. */
     public boolean makeRainbow(Card c) {
         return rainbow.add(c);
+    }
+
+    public boolean isFavourite(Card c) {
+        return favourites.contains(c);
+    }
+
+    public void favourite(Card c, boolean on) {
+        if (on) favourites.add(c);
+        else favourites.remove(c);
+    }
+
+    public boolean isNew(Card c) {
+        return unseen.contains(c);
+    }
+
+    /** Returns false if it wasn't new. */
+    public boolean seen(Card c) {
+        return unseen.remove(c);
+    }
+
+    /** When the first one was gained (ms), 0 if nobody knows. */
+    public long since(Card c) {
+        return since.getOrDefault(c, 0L);
     }
 
     // ---- levels
@@ -320,6 +355,11 @@ public final class SoulData {
         t.put("kills", ints(kills));
         t.put("second", names(second));
         t.put("rainbow", names(rainbow));
+        t.put("favourites", names(favourites));
+        t.put("unseen", names(unseen));
+        CompoundTag gained = new CompoundTag();
+        since.forEach((c, at) -> gained.putLong(c.id, at));
+        t.put("since", gained);
         t.putInt("shards", shards);
         cooldowns(t);
         for (int i = 0; i < SLOTS; i++) if (slots[i] != null) t.putString("slot" + i, slots[i].id);
@@ -405,6 +445,12 @@ public final class SoulData {
         read(t.getCompound("kills"), kills);
         read(t.getList("second", Tag.TAG_STRING), second);
         read(t.getList("rainbow", Tag.TAG_STRING), rainbow);
+        read(t.getList("favourites", Tag.TAG_STRING), favourites);
+        read(t.getList("unseen", Tag.TAG_STRING), unseen);
+        since.clear();
+        CompoundTag gained = t.getCompound("since");
+        for (String k : gained.getAllKeys()) if (Card.byId(k) != null) since.put(Card.byId(k), gained.getLong(k));
+        revision++;
         shards = t.getInt("shards");
         loadCooldowns(t);
         for (int i = 0; i < SLOTS; i++) {

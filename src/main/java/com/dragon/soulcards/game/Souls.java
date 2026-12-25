@@ -161,12 +161,24 @@ public final class Souls {
     /** The upgrade buttons of the card screen. */
     public static void act(ServerPlayer p, Card c, CardActionPacket.Action what) {
         SoulData d = SoulStore.get(p);
+        // the client has already done these itself
+        switch (what) {
+            case FAVOURITE, NO_FAVOURITE -> {
+                d.favourite(c, what == CardActionPacket.Action.FAVOURITE);
+                return;
+            }
+            case SEEN -> {
+                d.seen(c);
+                return;
+            }
+        }
         boolean done = switch (what) {
             case UPGRADE -> d.upgrade(c, false);
             case UPGRADE_SHARDS -> d.upgrade(c, true);
             case DISMANTLE -> d.dismantle(c);
             case CHOOSE_A -> d.choose(c, false);
             case CHOOSE_B -> d.choose(c, true);
+            default -> false;
         };
         if (!done) return;
         d.blood = Math.min(d.blood, d.bloodMax());

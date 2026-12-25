@@ -86,10 +86,20 @@ public final class InventoryCards {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }
 
+    /** Sorted like the codex. Made once per frame, so that a click hits what was drawn. */
+    private static List<Card> owned = List.of();
+
     private static List<Card> owned() {
-        List<Card> out = new ArrayList<>();
-        for (Card c : Card.available()) if (ClientSoul.DATA.owns(c)) out.add(c);
-        return out;
+        return owned;
+    }
+
+    private static List<Card> sorted() {
+        Codex like = Codex.get(), mine = new Codex();
+        mine.order = like.order;
+        mine.reverse = like.reverse;
+        mine.equippedFirst = like.equippedFirst;
+        mine.filters.add(Codex.OWNED);
+        return mine.arrange(ClientSoul.DATA).cards();
     }
 
     private static int lastRow(int cards) {
@@ -141,12 +151,14 @@ public final class InventoryCards {
 
         Card inList = null;
         if (open >= 0) {
+            owned = sorted();
             // above item tooltips and the item held by the mouse
             g.pose().pushPose();
             g.pose().translate(0, 0, 500);
             inList = list(g, s, mx, my);
             g.pose().popPose();
         }
+        if (inList != null) SoulScreen.see(inList);
         List<Component> lines = inList != null ? describe(inList, open >= 0 && d.slots[open] == inList ? "remove" : "equip")
                 : open >= 0 || hover < 0 ? List.of()
                 : hover == BOOK ? List.of(Component.translatable("inventory.soulcards.codex"))
@@ -180,6 +192,7 @@ public final class InventoryCards {
             Card c = cards.get(i + scroll * COLUMNS);
             int cx = x + 4 + i % COLUMNS * STEP, cy = y + 4 + i / COLUMNS * STEP;
             cell(g, cx, cy, c, c == hover ? 0xFFFFFFFF : ClientSoul.DATA.has(c) ? 0xFFFFC83D : 0xFF3A3650);
+            SoulScreen.marks(g, c, cx, cy, SIZE);
         }
         return hover;
     }
@@ -275,6 +288,7 @@ public final class InventoryCards {
         } else {
             sound();
             open = open == i ? -1 : i;
+            owned = sorted();
         }
         return true;
     }

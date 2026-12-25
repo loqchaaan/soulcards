@@ -37,6 +37,7 @@ minecraft {
             if (project.hasProperty('smoke')) property 'soulcards.smoke', 'true'
             if (project.hasProperty('only')) property 'soulcards.only', project.property('only')
             if (project.hasProperty('movesonly')) property 'soulcards.movesonly', 'true'
+            if (project.hasProperty('codexonly')) property 'soulcards.codexonly', 'true'
         }
         server { args '--nogui' }
         gameTestServer {

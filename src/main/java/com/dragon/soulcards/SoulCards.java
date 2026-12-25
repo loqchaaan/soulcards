@@ -1,5 +1,6 @@
 package com.dragon.soulcards;
 
+import com.dragon.soulcards.client.Codex;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.network.Net;
@@ -19,6 +20,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Mod(SoulCards.MODID)
@@ -45,7 +47,11 @@ public class SoulCards {
     public static final ForgeConfigSpec.BooleanValue ANNOUNCE_COMBO, ANNOUNCE_RAINBOW;
     /** config/soulcards-client.toml */
     public static final ForgeConfigSpec.BooleanValue SHOW_HUD, INVENTORY_CARDS;
-    private static final ForgeConfigSpec COMMON, CLIENT;
+    /** How the codex was left. */
+    public static final ForgeConfigSpec.EnumValue<Codex.Order> CODEX_ORDER;
+    public static final ForgeConfigSpec.BooleanValue CODEX_REVERSE, CODEX_OWNED_FIRST, CODEX_EQUIPPED_FIRST;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> CODEX_FILTERS, CODEX_FOLDED;
+    public static final ForgeConfigSpec COMMON, CLIENT;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -55,6 +61,14 @@ public class SoulCards {
         b = new ForgeConfigSpec.Builder();
         SHOW_HUD = b.comment("Show the three equipped cards in the bottom left corner").define("showHud", true);
         INVENTORY_CARDS = b.comment("Show the card slots next to the inventory").define("inventoryCards", true);
+        b.comment("How the codex was left. The game writes this itself.").push("codex");
+        CODEX_ORDER = b.defineEnum("order", Codex.Order.MOD);
+        CODEX_REVERSE = b.define("reverse", false);
+        CODEX_OWNED_FIRST = b.define("ownedFirst", false);
+        CODEX_EQUIPPED_FIRST = b.define("equippedFirst", false);
+        CODEX_FILTERS = b.defineListAllowEmpty(List.of("filters"), List::of, o -> o instanceof String);
+        CODEX_FOLDED = b.defineListAllowEmpty(List.of("folded"), List::of, o -> o instanceof String);
+        b.pop();
         CLIENT = b.build();
     }
 

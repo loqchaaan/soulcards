@@ -58,6 +58,7 @@ public class Cards {
                 else name += p[1].equals("S") ? "（従者）" : "（野生）";
             }
             put(ja, key, name);
+            if (name.codePoints().anyMatch(Character::isIdeographic)) put(ja, key + ".yomi", yomi(name));
             put(ja, key + ".skill", get(mob, "ability"));
             put(ja, key + ".personality", get(mob, "personality"));
             put(ja, key + ".ability", get(mob, "effect"));
@@ -80,6 +81,17 @@ public class Cards {
         return get(mob, "ja").replace("（仮）", "").replace("（従者）", "の従者");
     }
 
+    /** The name without kanji (tools/yomi.txt). */
+    static String yomi(String name) throws Exception {
+        List<String[]> words = new ArrayList<>();
+        for (String l : Files.readAllLines(Path.of("tools/yomi.txt"))) if (l.contains("=")) words.add(l.strip().split("="));
+        words.sort(Comparator.comparingInt(w -> -w[0].length()));
+        String out = name;
+        for (String[] w : words) out = out.replace(w[0], w[1]);
+        if (out.codePoints().anyMatch(Character::isIdeographic)) throw new IllegalStateException("tools/yomi.txt doesn't know all of " + name + ": " + out);
+        return out;
+    }
+
     static void put(List<String> out, String key, String text) {
         out.add("  \"" + key + "\": \"" + text.replace("%", "%%") + "\"");
     }
@@ -90,7 +102,7 @@ public class Cards {
         List<String> keep = new ArrayList<>();
         for (String l : Files.readString(f).replace("\r\n", "\n").split("\n")) {
             String t = l.strip();
-            if (t.equals("{") || t.equals("}") || t.matches("\"card\\.soulcards\\.[a-z]+\\.[a-z_]+(\\.(skill|personality|ability|weakness))?\".*") && isListed(t)) continue;
+            if (t.equals("{") || t.equals("}") || t.matches("\"card\\.soulcards\\.[a-z]+\\.[a-z_]+(\\.(yomi|skill|personality|ability|weakness))?\".*") && isListed(t)) continue;
             keep.add(l.endsWith(",") ? l.substring(0, l.length() - 1) : l);
         }
         StringBuilder b = new StringBuilder("{\n");

@@ -873,6 +873,7 @@ class SpecVanilla extends Spec {
             if (level.getGameTime() % 60 == 0) tick(40);
         }, () -> yes(targets(a, p), "endermen don't care"));
         // 体力が満タンの時の回復が、追加の体力としてたまる（ハート3個まで） / 火のダメージを受けると全部溶ける
+        long[] since = new long[1];
         c("minecraft:slime", () -> {
             p.setHealth(18);
             p.heal(1);
@@ -886,8 +887,12 @@ class SpecVanilla extends Spec {
             eq(0, p.getAbsorptionAmount(), "after fire");
             p.setHealth(20);
             p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 110));
+            since[0] = level.getGameTime();
         }).then(105, () -> {
-            eq(2, p.getAbsorptionAmount(), "from regeneration");
+            // one each time the clock passes a multiple of 50: two or three, depending on when it began
+            long now = level.getGameTime(), least = (now - 1) / 50 - since[0] / 50, most = now / 50 - (since[0] - 1) / 50;
+            float got = p.getAbsorptionAmount();
+            yes(got >= least && got <= most && got >= 2, "from regeneration: wanted " + least + " to " + most + ", got " + got);
             Probe.takeOff(p);
             eq(0, p.getAbsorptionAmount(), "without the card");
         });

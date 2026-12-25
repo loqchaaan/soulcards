@@ -8,9 +8,9 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Client -> server: an upgrade button of the card screen. */
+/** Client -> server: an upgrade button of the card screen, a star, or a new card was looked at. */
 public record CardActionPacket(int card, Action action) {
-    public enum Action { UPGRADE, UPGRADE_SHARDS, DISMANTLE, CHOOSE_A, CHOOSE_B }
+    public enum Action { UPGRADE, UPGRADE_SHARDS, DISMANTLE, CHOOSE_A, CHOOSE_B, FAVOURITE, NO_FAVOURITE, SEEN }
 
     CardActionPacket(FriendlyByteBuf b) {
         this(b.readVarInt(), b.readEnum(Action.class));

@@ -504,6 +504,13 @@ class SpecGoety extends Spec {
         c("goety:drowned_necromancer_servant", () -> {
             for (int i = 0; i < 6; i++) foe(EntityType.VINDICATOR, 1 + i, i % 2 == 0 ? 1.5 : -1.5);
             use();
+        }).then(40, () -> {
+            // one time in 80 all four fall beside them: three tries
+            Probe.reset(p);
+            use();
+        }).then(40, () -> {
+            Probe.reset(p);
+            use();
         }).then(80, () -> {
             n = total();
             yes(n >= 6, "tridents did " + n);

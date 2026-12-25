@@ -643,4 +643,34 @@ public class SoulTests {
         check(h, d.isRainbow(Card.CREEPER) && d.spare(Card.CREEPER) == 1, "rainbow copy");
         done(h, p);
     }
+
+    @GameTest(template = "empty")
+    public static void marksOnCards(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        SoulData d = SoulStore.get(p);
+        long before = System.currentTimeMillis();
+        Souls.grant(p, Card.WOLF, false);
+        long gained = d.since(Card.WOLF);
+        check(h, d.isNew(Card.WOLF) && gained >= before && gained <= System.currentTimeMillis(), "a new card is new and has a date");
+        Souls.act(p, Card.WOLF, com.dragon.soulcards.network.CardActionPacket.Action.SEEN);
+        check(h, !d.isNew(Card.WOLF), "looked at");
+        Souls.grant(p, Card.WOLF, false);
+        check(h, !d.isNew(Card.WOLF) && d.since(Card.WOLF) == gained && d.copies(Card.WOLF) == 2, "a second one isn't new");
+        // stars work on missing cards too, and twice is no harm
+        for (int i = 0; i < 2; i++) Souls.act(p, Card.BAT, com.dragon.soulcards.network.CardActionPacket.Action.FAVOURITE);
+        Souls.act(p, Card.WOLF, com.dragon.soulcards.network.CardActionPacket.Action.FAVOURITE);
+        Souls.act(p, Card.WOLF, com.dragon.soulcards.network.CardActionPacket.Action.NO_FAVOURITE);
+        Souls.grant(p, Card.CREEPER, false);
+        SoulData copy = new SoulData();
+        copy.load(d.save());
+        check(h, copy.isFavourite(Card.BAT) && !copy.isFavourite(Card.WOLF) && !copy.owns(Card.BAT), "stars are saved");
+        check(h, copy.isNew(Card.CREEPER) && !copy.isNew(Card.WOLF) && copy.since(Card.WOLF) == gained, "new and dates are saved");
+        // a world from before 0.7.0
+        CompoundTag old = d.save();
+        for (String k : List.of("favourites", "unseen", "since")) old.remove(k);
+        copy.load(old);
+        check(h, copy.owns(Card.WOLF) && !copy.isNew(Card.CREEPER) && copy.since(Card.WOLF) == 0 && !copy.isFavourite(Card.BAT), "old worlds: nothing is new, no dates");
+        done(h, p);
+        h.succeed();
+    }
 }

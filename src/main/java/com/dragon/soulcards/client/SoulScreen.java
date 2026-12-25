@@ -20,34 +20,36 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /** Left: the three slots, all cards, found combos. Right: the chosen card and its upgrades. */
 public class SoulScreen extends Screen {
     private static final int W = 312, H = 232;
-    private static final int SLOT_W = 47, SLOT_H = 40, CELL = 24, COLUMNS = 6, ROWS = 4;
+    private static final int SLOT_W = 47, SLOT_H = 40, CELL = 24, COLUMNS = 6;
+    /** The part with all cards: headings and rows of cards, scrolled by pixels. */
+    private static final int GRID_X = 8, GRID_Y = 76, GRID_W = COLUMNS * (CELL + 1) - 1, GRID_H = 4 * (CELL + 1), HEAD = 12;
     private static final int TEXT = 0xE8E6F0, DIM = 0x9A96AC, WEAK = 0xF0A090, GOLD = 0xFFC83D, LEVEL = 0x8FE0F0;
 
     private static Card chosen = Card.CREEPER;
-    /** What the codex shows: a mod or "" for all, only owned cards, names with this text. Kept while the game runs. */
-    private static String mod = "";
-    private static boolean onlyOwned;
-    private static String search = "";
     private static int scroll;
+    private enum Window { NONE, SORT, FILTER }
+    private Window window = Window.NONE;
+    private final Codex codex = Codex.get();
     private EditBox searchBox;
 
     /** Where closing leads back to: the inventory, or null for the game. */
     private final Screen parent;
     private final Map<Card, LivingEntity> mobs = new java.util.HashMap<>();
-    private List<Card> cards = Card.available();
-    private final List<String> mods = new ArrayList<>(List.of(""));
+    private Codex.Page page = codex.arrange(ClientSoul.DATA);
+    /** One line of the grid: a heading, up to six cards, or only a note. */
+    private record Row(int y, int h, Codex.Section head, List<Card> cards, Component note) {}
+    private final List<Row> rows = new ArrayList<>();
+    private int content, revision;
     private int left, top;
 
     /** A button of the right side; rebuilt every frame, clicks go to what was drawn last. */
@@ -57,31 +59,43 @@ public class SoulScreen extends Screen {
     public SoulScreen(Screen parent) {
         super(Component.translatable("screen.soulcards.title"));
         this.parent = parent;
-        for (Card c : Card.available()) if (!mods.contains(c.mobId.getNamespace())) mods.add(c.mobId.getNamespace());
-        if (!mods.contains(mod)) mod = "";
     }
 
-    /** Applies the filters. */
-    private void filter() {
-        String s = search.toLowerCase(Locale.ROOT).strip();
-        cards = Card.available().stream().filter(c -> (mod.isEmpty() || c.mobId.getNamespace().equals(mod)) && (!onlyOwned || ClientSoul.DATA.owns(c)) && (s.isEmpty() || matches(c, s))).toList();
-        scroll = Mth.clamp(scroll, 0, lastRow());
+    /** Applies the order and the filters. */
+    private void arrange() {
+        revision = ClientSoul.DATA.revision;
+        page = codex.arrange(ClientSoul.DATA);
+        rows.clear();
+        content = 0;
+        for (Codex.Section s : page.sections()) {
+            row(HEAD, s, List.of(), null);
+            if (codex.isFolded(s)) continue;
+            for (int i = 0; i < s.cards().size(); i += COLUMNS) row(CELL + 1, null, s.cards().subList(i, Math.min(i + COLUMNS, s.cards().size())), null);
+        }
+        if (page.hidden() > 0) row(HEAD, null, List.of(), Component.translatable("screen.soulcards.hidden", page.hidden()));
+        else if (page.total() == 0) row(HEAD, null, List.of(), Component.translatable("screen.soulcards.nothing"));
+        scroll = Mth.clamp(scroll, 0, maxScroll());
     }
 
-    /** Unknown cards are only found by the name of the mob, so that searching doesn't give their skills away. */
-    private static boolean matches(Card c, String s) {
-        if (c.title().getString().toLowerCase(Locale.ROOT).contains(s)) return true;
-        if (!ClientSoul.DATA.owns(c)) return false;
-        for (String part : List.of("skill", "ability", "weakness")) if (I18n.exists(c.key() + "." + part) && c.text(part).getString().toLowerCase(Locale.ROOT).contains(s)) return true;
-        return false;
+    private void row(int h, Codex.Section head, List<Card> cards, Component note) {
+        rows.add(new Row(content, h, head, cards, note));
+        content += h;
     }
 
-    private int lastRow() {
-        return Math.max(0, (cards.size() + COLUMNS - 1) / COLUMNS - ROWS);
+    /** After a click on an order or a filter. */
+    private void changed() {
+        scroll = 0;
+        arrange();
     }
 
-    private static Component modName(String id) {
-        return id.isEmpty() ? Component.translatable("screen.soulcards.filter.all") : Component.literal(ModList.get().getModContainerById(id).map(m -> m.getModInfo().getDisplayName()).orElse(id));
+    private int maxScroll() {
+        return Math.max(0, content - GRID_H);
+    }
+
+    /** Chooses a card and scrolls to it. */
+    void show(Card c) {
+        chosen = c;
+        for (Row r : rows) if (r.cards.contains(c)) scroll = Mth.clamp(r.y - HEAD, 0, maxScroll());
     }
 
     @Override
@@ -96,14 +110,13 @@ public class SoulScreen extends Screen {
         searchBox = new EditBox(font, left + 52, top + 5, 60, 11, Component.translatable("screen.soulcards.search"));
         searchBox.setHint(Component.translatable("screen.soulcards.search").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
         searchBox.setMaxLength(30);
-        searchBox.setValue(search);
+        searchBox.setValue(codex.search);
         searchBox.setResponder(s -> {
-            search = s;
-            scroll = 0;
-            filter();
+            codex.search = s;
+            changed();
         });
         addRenderableWidget(searchBox);
-        filter();
+        arrange();
     }
 
     @Override
@@ -126,8 +139,7 @@ public class SoulScreen extends Screen {
 
     private int slotX(int i) { return left + 8 + i * (SLOT_W + 4); }
     private int slotY() { return top + 20; }
-    private int cellX(int i) { return left + 8 + i % COLUMNS * (CELL + 1); }
-    private int cellY(int i) { return top + 76 + i / COLUMNS * (CELL + 1); }
+    private int gridY() { return top + GRID_Y; }
     private int detailX() { return left + 164; }
     private int detailW() { return W - 8 - 164; }
 
@@ -158,37 +170,42 @@ public class SoulScreen extends Screen {
             }
         }
 
-        int owned = 0;
-        for (Card c : cards) if (d.owns(c)) owned++;
-        fit(g, List.of(Component.translatable("screen.soulcards.codex", owned, cards.size())), new int[]{DIM}, left + 8, top + 65, 62, 10);
-        buttons.add(new Button(left + 72, top + 62, 50, 12, modName(mod), Component.translatable("screen.soulcards.filter.tip"), true, !mod.isEmpty(), () -> turn(1)));
-        buttons.add(new Button(left + 124, top + 62, 34, 12, Component.translatable("screen.soulcards.filter.owned"), null, true, onlyOwned, () -> {
-            onlyOwned = !onlyOwned;
-            scroll = 0;
-            filter();
-        }));
-        if (lastRow() > 0) {
-            int h = ROWS * (CELL + 1) - 1, bar = Math.max(8, h * ROWS / (lastRow() + ROWS));
-            g.fill(left + 159, top + 76, left + 161, top + 76 + h, 0xFF26222F);
-            g.fill(left + 159, top + 76 + (h - bar) * scroll / lastRow(), left + 161, top + 76 + (h - bar) * scroll / lastRow() + bar, 0xFF8A84A8);
-        }
-        for (int i = 0; i < Math.min(COLUMNS * ROWS, cards.size() - scroll * COLUMNS); i++) {
-            Card c = cards.get(i + scroll * COLUMNS);
-            int x = cellX(i), y = cellY(i);
-            boolean hover = in(mx, my, x, y, CELL, CELL);
-            box(g, x, y, CELL, CELL, d.has(c) ? 0xFF3A3458 : 0xFF1E1B2A, c == chosen ? 0xFFFFFFFF : hover ? 0xFF8A84A8 : d.owns(c) ? SoulHud.frame(c) : 0xFF3A3650);
-            mob(g, c, x + CELL / 2, y + CELL - 3, CELL - 6, CELL - 6, !d.owns(c));
-            // a dot per level above the first
-            for (int l = 1; l < d.level(c); l++) g.fill(x + 2, y + 1 + l * 3, x + 4, y + 3 + l * 3, 0xFF000000 | LEVEL);
-        }
+        fit(g, List.of(Component.translatable("screen.soulcards.codex", page.owned(), page.total())), new int[]{DIM}, left + 8, top + 65, 44, 10);
+        Component arrow = Component.literal(codex.reverse ? " ▲" : " ▼");
+        buttons.add(new Button(left + 54, top + 62, 56, 12, codex.order.title().copy().append(arrow), Component.translatable("screen.soulcards.sort.tip"), true, window == Window.SORT, () -> window = Window.SORT));
+        int filters = codex.filters.size();
+        buttons.add(new Button(left + 112, top + 62, 46, 12, filters == 0 ? Component.translatable("screen.soulcards.filter") : Component.translatable("screen.soulcards.filter.some", filters),
+                Component.translatable("screen.soulcards.filter.tip"), true, filters > 0, () -> window = Window.FILTER));
+        // what lies under a window doesn't light up
+        grid(g, d, window == Window.NONE ? mx : -1, my);
         combos(g, d);
-        detail(g, d);
+        // the window to sort takes the place of the chosen card, so that the cards stay in view
+        if (window != Window.SORT) detail(g, d);
+        Button hovered = draw(g, buttons, window == Window.NONE ? mx : -1, my);
+        super.render(g, mx, my, partial);
+        if (window != Window.NONE) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 500);
+            inWindow.clear();
+            if (window == Window.SORT) sortWindow(g);
+            else filterWindow(g);
+            hovered = draw(g, inWindow, mx, my);
+            g.pose().popPose();
+        }
+        if (hovered == null || hovered.tip == null) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 600);
+        g.renderTooltip(font, font.split(hovered.tip, 180), mx, my);
+        g.pose().popPose();
+    }
 
+    /** Returns the one under the mouse. */
+    private Button draw(GuiGraphics g, List<Button> list, int mx, int my) {
         Button hovered = null;
-        for (Button b : buttons) {
+        for (Button b : list) {
             boolean hover = in(mx, my, b.x, b.y, b.w, b.h);
             if (hover) hovered = b;
-            box(g, b.x, b.y, b.w, b.h, b.marked ? 0xFF2F6070 : !b.enabled ? 0xFF201D2C : hover ? 0xFF4A4468 : 0xFF332F48, b.marked ? 0xFF8FE0F0 : b.enabled ? 0xFF6A6488 : 0xFF3A3650);
+            box(g, b.x, b.y, b.w, b.h, b.marked ? 0xFF2F6070 : !b.enabled ? 0xFF201D2C : hover ? 0xFF4A4468 : 0xFF332F48, b.marked ? hover ? 0xFFFFFFFF : 0xFF8FE0F0 : b.enabled ? 0xFF6A6488 : 0xFF3A3650);
             float scale = Math.min(1, (b.w - 6F) / font.width(b.label));
             g.pose().pushPose();
             g.pose().translate(b.x + b.w / 2F, b.y + b.h / 2F - 4 * scale, 0);
@@ -196,8 +213,164 @@ public class SoulScreen extends Screen {
             g.drawCenteredString(font, b.label, 0, 0, b.enabled || b.marked ? TEXT : 0x6A667C);
             g.pose().popPose();
         }
-        super.render(g, mx, my, partial);
-        if (hovered != null && hovered.tip != null) g.renderTooltip(font, font.split(hovered.tip, 180), mx, my);
+        return hovered;
+    }
+
+    private void grid(GuiGraphics g, SoulData d, int mx, int my) {
+        int x = left + GRID_X, y = gridY();
+        if (maxScroll() > 0) {
+            int bar = Math.max(8, GRID_H * GRID_H / content);
+            g.fill(left + 159, y, left + 161, y + GRID_H, 0xFF26222F);
+            g.fill(left + 159, y + (GRID_H - bar) * scroll / maxScroll(), left + 161, y + (GRID_H - bar) * scroll / maxScroll() + bar, 0xFF8A84A8);
+        }
+        boolean inside = in(mx, my, x, y, GRID_W, GRID_H);
+        g.enableScissor(x, y, x + GRID_W, y + GRID_H);
+        for (Row r : rows) {
+            int ry = y + r.y - scroll;
+            if (ry + r.h <= y || ry >= y + GRID_H) continue;
+            if (r.head != null) {
+                boolean hover = inside && my >= ry && my < ry + r.h;
+                g.fill(x, ry, x + GRID_W, ry + HEAD - 1, hover ? 0xFF3A3458 : 0xFF26222F);
+                Component count = Component.literal(r.head.owned() + "/" + r.head.total());
+                int w = font.width(count);
+                g.drawString(font, count, x + GRID_W - w - 2, ry + 2, r.head.owned() == r.head.total() ? GOLD : DIM);
+                line(g, Component.literal(codex.isFolded(r.head) ? "▶ " : "▼ ").append(r.head.title()), x + 2, ry + 2, GRID_W - w - 8, TEXT);
+            } else if (r.note != null) {
+                line(g, r.note, x + 2, ry + 2, GRID_W - 4, DIM);
+            }
+            for (int i = 0; i < r.cards.size(); i++) {
+                Card c = r.cards.get(i);
+                int cx = x + i * (CELL + 1);
+                boolean hover = inside && in(mx, my, cx, ry, CELL, CELL);
+                box(g, cx, ry, CELL, CELL, d.has(c) ? 0xFF3A3458 : 0xFF1E1B2A, c == chosen ? 0xFFFFFFFF : hover ? 0xFF8A84A8 : d.owns(c) ? SoulHud.frame(c) : 0xFF3A3650);
+                mob(g, c, cx + CELL / 2, ry + CELL - 3, CELL - 6, CELL - 6, !d.owns(c));
+                marks(g, c, cx, ry, CELL);
+                int kills = d.kills.getOrDefault(c, 0);
+                String number = codex.order == Codex.Order.COPIES && d.spare(c) > 0 ? "+" + d.spare(c) : codex.order == Codex.Order.KILLS && !d.owns(c) && kills > 0 ? kills + "/20" : "";
+                small(g, number, cx + CELL - 1 - font.width(number) * 0.5F, ry + CELL - 6, TEXT);
+            }
+        }
+        g.disableScissor();
+    }
+
+    /** The signs on a card: a dot per level above the first, the star, and that it is new. Above the mob. */
+    static void marks(GuiGraphics g, Card c, int x, int y, int size) {
+        SoulData d = ClientSoul.DATA;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        for (int l = 1; l < d.level(c); l++) g.fill(x + 2, y + 1 + l * 3, x + 4, y + 3 + l * 3, 0xFF000000 | LEVEL);
+        g.pose().popPose();
+        if (d.isFavourite(c)) small(g, "★", x + size - 6, y + 1, GOLD);
+        if (d.isNew(c)) small(g, "NEW", x + 2, y + size - 6, 0xFF7A7A);
+    }
+
+    /** Half as large, above the mobs. */
+    private static void small(GuiGraphics g, String s, float x, float y, int color) {
+        if (s.isEmpty()) return;
+        g.pose().pushPose();
+        g.pose().translate(x, y, 300);
+        g.pose().scale(0.5F, 0.5F, 1);
+        g.drawString(Minecraft.getInstance().font, s, 0, 0, color);
+        g.pose().popPose();
+    }
+
+    /** One line, smaller if it is too long. */
+    private void line(GuiGraphics g, Component text, int x, int y, int w, int color) {
+        float scale = Math.min(1, (float) w / font.width(text));
+        g.pose().pushPose();
+        g.pose().translate(x, y + 4 - 4 * scale, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(font, text, 0, 0, color);
+        g.pose().popPose();
+    }
+
+    // ---- the windows
+
+    private final List<Button> inWindow = new ArrayList<>();
+    private static final int SORT_H = 134, FILTER_Y = 18;
+
+    private int windowX() { return window == Window.SORT ? detailX() : left; }
+    private int windowY() { return top + (window == Window.SORT ? GRID_Y - 14 : FILTER_Y); }
+    private int windowW() { return window == Window.SORT ? detailW() : W; }
+    private int windowH() { return window == Window.SORT ? SORT_H : H - FILTER_Y; }
+
+    private void chip(int x, int y, int w, Component label, Component tip, boolean marked, Runnable action) {
+        // a name that had to shrink can be read in the tooltip
+        if (tip == null && font.width(label) > (w - 6) * 1.4F) tip = label;
+        inWindow.add(new Button(x, y, w, 12, label, tip, true, marked, action));
+    }
+
+    private void sortWindow(GuiGraphics g) {
+        int x = windowX(), y = windowY(), w = windowW(), half = (w - 11) / 2;
+        box(g, x, y, w, SORT_H, 0xFF161420, 0xFF8A84A8);
+        g.drawString(font, Component.translatable("screen.soulcards.sort"), x + 5, y + 4, TEXT);
+        y += 16;
+        Codex.Order[] orders = Codex.Order.values();
+        for (int i = 0; i < orders.length; i++) {
+            Codex.Order o = orders[i];
+            boolean on = o == codex.order;
+            chip(x + 4 + i % 2 * (half + 3), y + i / 2 * 14, half, on ? o.title().copy().append(codex.reverse ? " ▲" : " ▼") : o.title(), Component.translatable("screen.soulcards.order." + o.id() + ".tip"), on, () -> {
+                codex.sort(o);
+                changed();
+            });
+        }
+        y += 60;
+        chip(x + 4, y, w - 8, Component.translatable("screen.soulcards.owned_first"), null, codex.ownedFirst, () -> {
+            codex.ownedFirst = !codex.ownedFirst;
+            changed();
+        });
+        chip(x + 4, y + 14, w - 8, Component.translatable("screen.soulcards.equipped_first"), null, codex.equippedFirst, () -> {
+            codex.equippedFirst = !codex.equippedFirst;
+            changed();
+        });
+        chip(x + 4, y + 32, half, Component.translatable("screen.soulcards.fold_all"), null, false, () -> {
+            for (Codex.Section s : page.sections()) codex.folded.add(s.id());
+            changed();
+        });
+        chip(x + 7 + half, y + 32, half, Component.translatable("screen.soulcards.unfold_all"), null, false, () -> {
+            for (Codex.Section s : page.sections()) codex.folded.remove(s.id());
+            changed();
+        });
+    }
+
+    private void filterWindow(GuiGraphics g) {
+        int x = left, y = windowY();
+        box(g, x, y, W, windowH(), 0xFF161420, 0xFF8A84A8);
+        y += 4;
+        Map<String, Component> state = new java.util.LinkedHashMap<>(), skill = new java.util.LinkedHashMap<>(), source = new java.util.LinkedHashMap<>(), group = new java.util.LinkedHashMap<>(), mod = new java.util.LinkedHashMap<>();
+        for (String s : List.of(Codex.OWNED, Codex.MISSING, Codex.UPGRADE, Codex.RAINBOW, Codex.STAR)) state.put(s, Component.translatable("screen.soulcards.filter." + s));
+        for (String s : List.of(Codex.KEY, Codex.ALWAYS)) skill.put(s, Component.translatable("screen.soulcards.filter." + s));
+        for (Card.Source s : Codex.SOURCES) source.put(Codex.source(s), Codex.sourceName(s));
+        for (Codex.Group k : Codex.Group.values()) group.put(Codex.group(k), k.title());
+        for (String m : Codex.mods(Card.available())) mod.put("mod:" + m, Codex.modName(m));
+        y = chips(g, "state", state, y, 5);
+        y = chips(g, "skill", skill, y, 5);
+        y = chips(g, "source", source, y, 6);
+        y = chips(g, "group", group, y, 5);
+        chips(g, "mod", mod, y, 5);
+        int by = top + H - 17;
+        Component count = page.hidden() > 0 ? Component.translatable("screen.soulcards.filter.count_hidden", page.total(), page.hidden()) : Component.translatable("screen.soulcards.filter.count", page.total());
+        line(g, count, x + 8, by + 3, 160, LEVEL);
+        inWindow.add(new Button(x + W - 134, by, 62, 13, Component.translatable("screen.soulcards.filter.clear"), null, !codex.filters.isEmpty(), false, () -> {
+            codex.filters.clear();
+            changed();
+        }));
+        inWindow.add(new Button(x + W - 70, by, 62, 13, Component.translatable("screen.soulcards.close"), null, true, false, () -> window = Window.NONE));
+    }
+
+    /** A heading and its filters; returns where the next one starts. */
+    private int chips(GuiGraphics g, String title, Map<String, Component> filters, int y, int columns) {
+        g.drawString(font, Component.translatable("screen.soulcards.filter.by." + title), left + 8, y, DIM);
+        y += 10;
+        int step = (W - 14) / columns, i = 0;
+        for (var f : filters.entrySet()) {
+            chip(left + 8 + i % columns * step, y + i / columns * 13, step - 2, f.getValue(), null, codex.filters.contains(f.getKey()), () -> {
+                codex.toggle(f.getKey());
+                changed();
+            });
+            i++;
+        }
+        return y + (i + columns - 1) / columns * 13 + 2;
     }
 
     private void combos(GuiGraphics g, SoulData d) {
@@ -265,13 +438,6 @@ public class SoulScreen extends Screen {
         Component text = c.text("ability");
         if (!I18n.exists(c.key() + ".skill")) return text;
         return Component.translatable(c.active() ? "screen.soulcards.skill.key" : "screen.soulcards.skill", c.text("skill"), text);
-    }
-
-    /** The next or last mod in the filter. */
-    private void turn(int by) {
-        mod = mods.get(Math.floorMod(mods.indexOf(mod) + by, mods.size()));
-        scroll = 0;
-        filter();
     }
 
     /** Writes paragraphs into a box, as large as they fit. */
@@ -355,36 +521,51 @@ public class SoulScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        // right-click on the mod filter goes back
-        if (button == 1 && in(mx, my, left + 72, top + 62, 50, 12)) {
-            turn(-1);
+        if (window != Window.NONE) {
+            if (button == 0) {
+                if (press(inWindow, mx, my)) sound();
+                else if (!in(mx, my, windowX(), windowY(), windowW(), windowH())) window = Window.NONE;
+            }
+            return true;
+        }
+        Card star = button == 1 ? cardAt(mx, my) : null;
+        if (star != null) {
+            SoulData d = ClientSoul.DATA;
+            d.favourite(star, !d.isFavourite(star));
+            act(star, d.isFavourite(star) ? Action.FAVOURITE : Action.NO_FAVOURITE);
+            if (codex.filters.contains(Codex.STAR)) arrange();
+            sound();
             return true;
         }
         if (button == 0 && click(mx, my)) {
             setFocused(null);
             searchBox.setFocused(false);
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+            sound();
             return true;
         }
         return super.mouseClicked(mx, my, button);
     }
 
-    private boolean click(double mx, double my) {
-        SoulData d = ClientSoul.DATA;
-        for (int i = 0; i < Math.min(COLUMNS * ROWS, cards.size() - scroll * COLUMNS); i++) {
-            if (in(mx, my, cellX(i), cellY(i), CELL, CELL)) {
-                chosen = cards.get(i + scroll * COLUMNS);
-                return true;
-            }
-        }
-        for (int i = 0; i < SoulData.SLOTS; i++) {
-            if (!in(mx, my, slotX(i), slotY(), SLOT_W, SLOT_H)) continue;
-            // an owned card that isn't in use goes into the clicked slot; otherwise the slot's card is shown
-            if (d.owns(chosen) && !d.has(chosen)) send(i, chosen);
-            else if (d.slots[i] != null) chosen = d.slots[i];
-            return true;
-        }
-        for (Button b : buttons) {
+    private static void sound() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+    }
+
+    private Row rowAt(double mx, double my) {
+        if (!in(mx, my, left + GRID_X, gridY(), GRID_W, GRID_H)) return null;
+        double y = my - gridY() + scroll;
+        for (Row r : rows) if (y >= r.y && y < r.y + r.h) return r;
+        return null;
+    }
+
+    private Card cardAt(double mx, double my) {
+        Row r = rowAt(mx, my);
+        if (r == null || my - gridY() + scroll - r.y >= CELL) return null;
+        for (int i = 0; i < r.cards.size(); i++) if (in(mx, my, left + GRID_X + i * (CELL + 1), gridY(), CELL, GRID_H)) return r.cards.get(i);
+        return null;
+    }
+
+    private static boolean press(List<Button> list, double mx, double my) {
+        for (Button b : list) {
             if (b.enabled && in(mx, my, b.x, b.y, b.w, b.h)) {
                 b.action.run();
                 return true;
@@ -393,20 +574,60 @@ public class SoulScreen extends Screen {
         return false;
     }
 
+    private boolean click(double mx, double my) {
+        SoulData d = ClientSoul.DATA;
+        Card c = cardAt(mx, my);
+        if (c != null) {
+            chosen = c;
+            return true;
+        }
+        Row r = rowAt(mx, my);
+        if (r != null && r.head != null) {
+            if (!codex.search.isBlank()) return false;
+            if (!codex.folded.remove(r.head.id())) codex.folded.add(r.head.id());
+            arrange();
+            return true;
+        }
+        for (int i = 0; i < SoulData.SLOTS; i++) {
+            if (!in(mx, my, slotX(i), slotY(), SLOT_W, SLOT_H)) continue;
+            // an owned card that isn't in use goes into the clicked slot; otherwise the slot's card is shown
+            if (d.owns(chosen) && !d.has(chosen)) send(i, chosen);
+            else if (d.slots[i] != null) chosen = d.slots[i];
+            return true;
+        }
+        return press(buttons, mx, my);
+    }
+
     @Override
     public boolean mouseScrolled(double mx, double my, double by) {
-        if (mx >= left + 164 || lastRow() == 0) return super.mouseScrolled(mx, my, by);
-        scroll = Mth.clamp(scroll - (int) Math.signum(by) * (hasShiftDown() ? ROWS : 1), 0, lastRow());
+        if (window == Window.FILTER || mx >= left + 164 || maxScroll() == 0) return super.mouseScrolled(mx, my, by);
+        scroll = Mth.clamp(scroll - (int) Math.signum(by) * (hasShiftDown() ? GRID_H : CELL + 1), 0, maxScroll());
         return true;
     }
 
     @Override
     public void tick() {
         searchBox.tick();
+        if (revision != ClientSoul.DATA.revision) arrange();
+        // it is on the right now: no longer new
+        if (window == Window.NONE) see(chosen);
+    }
+
+    static void see(Card c) {
+        if (ClientSoul.DATA.seen(c)) act(c, Action.SEEN);
+    }
+
+    @Override
+    public void removed() {
+        codex.save();
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && window != Window.NONE) {
+            window = Window.NONE;
+            return true;
+        }
         if (!searchBox.isFocused() && ClientEvents.OPEN.matches(key, scan)) {
             onClose();
             return true;
