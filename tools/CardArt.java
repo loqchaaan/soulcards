@@ -81,7 +81,101 @@ public class CardArt {
          ".##...##...##.", "#.x#.#x.#.#x.#", "#...#...#.#..#", ".#..#..#..#.#.", "..#..#.#.#..#.", "....######....", "..##++++++##..",
          ".#++oooooo++#.", "##+oooxxooo+##", ".#+oooxxooo+#.", "..#+ooxxoo+#..", "...##++++##...", ".....####.....", ".............."}};
 
-    public static void main(String[] a) throws Exception {
+/** Pictures for the cards without one of their own, by family. A name instead of a picture = take that card's. */
+static final String[][] FAMILY = {
+    {"beast", "wolf"}, {"bird", "chicken"}, {"fish", "minnow"}, {"water", "hippocampus"}, {"ender", "enderman"}, {"zombie", "zombie"},
+    {"slime", "crypt_slime"}, {"monster", "gorgon"}, {"frog", "toad"}, {"creeper", "creeper"}, {"myth", "bluejay"},
+    {"bug", "", // a beetle
+     "...#......#...", "....#....#....", ".....####.....", "....#x##x#....", "#...######...#", ".#.+##--##+.#.", "..#+##--##+#..",
+     "...###--####..", "####+#--#+####", "...###--###...", "..####--####..", ".#..##--##..#.", "#....####....#", ".............."},
+    {"ghost", "", // a wisp with eyes
+     ".....####.....", "...########...", "..+#########..", "..+#########..", ".++##xx#xx##..", ".++##xx#xx##..", ".+##########..",
+     ".+####xx####..", ".#####xx####..", ".###########..", ".###########..", ".##.###.###...", ".#...#...#....", ".............."},
+    {"illager", "", // an axe
+     "..............", "...##.....--..", "..####...--...", ".#####+.--....", ".######--.....", ".#####--......", "..###--.......",
+     "...#--##......", "....--.##.....", "...--.........", "..--..........", ".--...........", "--............", ".............."},
+    {"skeleton", "", // a skull
+     "..............", "...########...", "..##++++####..", ".##+++++#####.", ".#++++++#####.", ".#xxx##xxx##..", ".#xxx##xxx##..",
+     ".#xx####xx##..", ".####xx####...", "..########....", "..#x#x#x#.....", "..#######.....", "...#.#.#......", ".............."},
+    {"cultist", "", // a mask with horns
+     "#............#", "##..........##", ".##.######.##.", "..##########..", "..###++++###..", "..#oo#++#oo#..", "..#xo#++#ox#..",
+     "..##########..", "..####--####..", "...###--###...", "...###--###...", "....######....", ".....####.....", "......##......"},
+    {"golem", "", // a face of stone
+     ".############.", ".#++++++++++#.", ".#+########-#.", ".#+########-#.", ".#+#yy##yy#-#.", ".#+#yy##yy#-#.", ".#+########-#.",
+     ".#+###--###-#.", ".#+###--###-#.", ".#+########-#.", ".#+#------#-#.", ".#+########-#.", ".#-----------.", ".############."},
+    {"reptile", "", // a snake
+     "....#####.....", "...#+++###....", "..#x+++x##....", "..########....", "...####.......", ".r..###.......", "r...+###......",
+     ".r...+####....", "......+####...", "..###..+###...", ".#####..+###..", "###.########..", "##...######...", "#............."},
+    {"plant", "", // a sprout
+     "..............", ".###......###.", ".#+##....##+#.", ".#++##..##++#.", "..#++#..#++#..", "...#++##++#...", "....##++##....",
+     "......--......", "......--......", "......--......", "......--......", "....------....", "..----------..", ".............."},
+    {"phoenix", "", // a burning bird
+     "......yy......", ".....yy.......", "#....##.....#.", "##..####...##.", "###.#x##..###.", "+###y###.###+.", "++#########++.",
+     ".++#######++..", "..++#####++...", "....#####.....", "....yy#yy.....", "...yy.y.yy....", "..y...y...y...", "......y......."},
+    {"nether", "", // a flame
+     "......#.......", "......##......", ".....###......", "....####..#...", "..#.####.##...", "..##########..", ".####yy######.",
+     ".###yyyy#####.", ".###yyyyy####.", ".##yyyooy####.", "..#yyooooy##..", "..##yoooy##...", "....#ooy##....", ".............."},
+    {"magic", "", // a star
+     "......##......", "......##......", ".....#++#.....", ".....#++#.....", "...##++++##...", "###++++++++###", "#+++++oo++++##",
+     "###++++++++###", "...##++++##...", ".....#++#.....", ".....#++#.....", "......##......", "......##......", ".............."},
+    {"spirit", "", // a little light with wings
+     "..............", ".##........##.", "#++#......#++#", "#+++#....#+++#", "#++++#oo#++++#", ".#+++oooo+++#.", "..##oooooo##..",
+     "..##oooooo##..", ".#+++oooo+++#.", "#+++##oo##+++#", "#++#..##..#++#", ".##...##...##.", "......##......", ".............."},
+    {"dragon", "", // a head with horns
+     "..........##..", "........##+...", "..##...##+....", "...##.###.....", "..#########...", ".####y######..", "######x######.",
+     "##+++######+#.", "#+++++#####.##", ".o.o.o####..##", "....######...#", ".o.o#####.....", ".#######......", "..#####......."},
+    {"folk", "", // a coin
+     "....######....", "..##++++++##..", ".#++######-##.", ".#+###yy##-##.", "#+###yyyy##-##", "#+##yy##yy#-##", "#+##yy#####-##",
+     "#+##yy#####-##", "#+##yy##yy#-##", "#+###yyyy##-##", ".#+###yy##-##.", ".#+#######-##.", "..##------##..", "....######...."},
+    {"weird", "", // too many eyes
+     "..............", "....#####.....", "..#########...", ".##oo######...", "###ox###oo##..", "########xo###.", "##oo#########.",
+     "##xo##ooo####.", "#####oxxo####.", ".####oxxo###..", ".##o#.ooo##...", "..#x####o#....", "...#####......", ".............."},
+    {"giant", "", // a fist
+     "..............", "..##.###.##...", ".#+##+##+###..", ".#+##+##+##+#.", ".#+##+##+##+#.", ".##########+#.", ".-####-###-##.",
+     "##-##-##-####.", "+############.", "+###########..", ".#########-#..", "..########-...", "...#######-...", "...######-...."}};
+
+/** The same card twice: what takes on the colour of the card, and what keeps its own. */
+static BufferedImage[] family(String[] art) {
+    BufferedImage tinted = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB), fixed = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+    BufferedImage white = card(art, 0xE0E0E0);
+    for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+        int c = white.getRGB(x, y);
+        if (c >>> 24 == 0) continue;
+        boolean frame = Math.min(Math.min(x - 5, 26 - x), Math.min(y - 1, 30 - y)) < 3;
+        char a = x >= 9 && x < 23 && y >= 7 && y < 21 ? art[2 + y - 7].charAt(x - 9) : '.';
+        if (frame || a == '#' || a == '+' || a == '-') tinted.setRGB(x, y, c);
+        else fixed.setRGB(x, y, c);
+    }
+    return new BufferedImage[]{tinted, fixed};
+}
+
+static String[] art(String id) {
+    for (String[] a : ART) if (a[0].equals(id)) return a;
+    throw new IllegalArgumentException(id);
+}
+
+static void families(Path assets, String sheet) throws Exception {
+    StringBuilder all = new StringBuilder("{\n  \"parent\": \"minecraft:item/generated\",\n  \"textures\": { \"layer0\": \"soulcards:item/family_beast\", \"layer1\": \"soulcards:item/family_beast_top\" },\n  \"overrides\": [\n");
+    BufferedImage out = new BufferedImage(9 * 72, 3 * 72, BufferedImage.TYPE_INT_ARGB);
+    for (int i = 0; i < FAMILY.length; i++) {
+        String id = FAMILY[i][0];
+        BufferedImage[] img = family(FAMILY[i].length == 2 ? art(FAMILY[i][1]) : FAMILY[i]);
+        ImageIO.write(img[0], "png", assets.resolve("textures/item/family_" + id + ".png").toFile());
+        ImageIO.write(img[1], "png", assets.resolve("textures/item/family_" + id + "_top.png").toFile());
+        Files.writeString(assets.resolve("models/item/family_" + id + ".json"), "{\n  \"parent\": \"minecraft:item/generated\",\n  \"textures\": {\n    \"layer0\": \"soulcards:item/family_" + id + "\",\n    \"layer1\": \"soulcards:item/family_" + id + "_top\"\n  }\n}\n");
+        all.append("    { \"predicate\": { \"soulcards:family\": ").append(i).append(" }, \"model\": \"soulcards:item/family_").append(id).append("\" }").append(i < FAMILY.length - 1 ? ",\n" : "\n");
+        Color tint = Color.getHSBColor(i * 0.137F % 1, 0.55F, 0.9F);
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+            int a = img[0].getRGB(x / 2, y / 2), b = img[1].getRGB(x / 2, y / 2);
+            if (a >>> 24 != 0) out.setRGB(i % 9 * 72 + x, i / 9 * 72 + y, new Color((a >> 16 & 255) * tint.getRed() / 255, (a >> 8 & 255) * tint.getGreen() / 255, (a & 255) * tint.getBlue() / 255).getRGB());
+            if (b >>> 24 != 0) out.setRGB(i % 9 * 72 + x, i / 9 * 72 + y, b);
+        }
+    }
+    Files.writeString(assets.resolve("models/item/card.json"), all.append("  ]\n}\n").toString());
+    if (sheet != null) ImageIO.write(out, "png", new File(sheet.replace(".png", "_families.png")));
+}
+
+public static void main(String[] a) throws Exception {
         Path assets = Path.of("src/main/resources/assets/soulcards");
         BufferedImage sheet = new BufferedImage(7 * 136, (ART.length + 6) / 7 * 136, BufferedImage.TYPE_INT_ARGB);
         for (int n = 0; n < ART.length; n++) {
@@ -93,10 +187,15 @@ public class CardArt {
             sheet.getGraphics().drawImage(img.getScaledInstance(128, 128, java.awt.Image.SCALE_REPLICATE), n % 7 * 136 + 4, n / 7 * 136 + 4, null);
         }
         if (a.length > 0) ImageIO.write(sheet, "png", new File(a[0]));
+        families(assets, a.length > 0 ? a[0] : null);
     }
 
     static BufferedImage card(String[] art) {
-        Color main = new Color(Integer.parseInt(art[1], 16));
+        return card(art, Integer.parseInt(art[1], 16));
+    }
+
+    static BufferedImage card(String[] art, int color) {
+        Color main = new Color(color);
         BufferedImage img = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         int x0 = 5, y0 = 1, w = 22, h = 30;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {

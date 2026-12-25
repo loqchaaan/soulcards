@@ -10,30 +10,44 @@ import com.dragon.soulcards.network.EquipPacket;
 import com.dragon.soulcards.network.Net;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** Left: the three slots, all cards, found combos. Right: the chosen card and its upgrades. */
 public class SoulScreen extends Screen {
     private static final int W = 312, H = 232;
-    private static final int SLOT_W = 47, SLOT_H = 40, CELL = 24, COLUMNS = 6;
+    private static final int SLOT_W = 47, SLOT_H = 40, CELL = 24, COLUMNS = 6, ROWS = 4;
     private static final int TEXT = 0xE8E6F0, DIM = 0x9A96AC, WEAK = 0xF0A090, GOLD = 0xFFC83D, LEVEL = 0x8FE0F0;
 
     private static Card chosen = Card.CREEPER;
+    /** What the codex shows: a mod or "" for all, only owned cards, names with this text. Kept while the game runs. */
+    private static String mod = "";
+    private static boolean onlyOwned;
+    private static String search = "";
+    private static int scroll;
+    private EditBox searchBox;
 
     /** Where closing leads back to: the inventory, or null for the game. */
     private final Screen parent;
     private final Map<Card, LivingEntity> mobs = new java.util.HashMap<>();
-    private final List<Card> cards = Card.available();
+    private List<Card> cards = Card.available();
+    private final List<String> mods = new ArrayList<>(List.of(""));
     private int left, top;
 
     /** A button of the right side; rebuilt every frame, clicks go to what was drawn last. */
@@ -43,6 +57,31 @@ public class SoulScreen extends Screen {
     public SoulScreen(Screen parent) {
         super(Component.translatable("screen.soulcards.title"));
         this.parent = parent;
+        for (Card c : Card.available()) if (!mods.contains(c.mobId.getNamespace())) mods.add(c.mobId.getNamespace());
+        if (!mods.contains(mod)) mod = "";
+    }
+
+    /** Applies the filters. */
+    private void filter() {
+        String s = search.toLowerCase(Locale.ROOT).strip();
+        cards = Card.available().stream().filter(c -> (mod.isEmpty() || c.mobId.getNamespace().equals(mod)) && (!onlyOwned || ClientSoul.DATA.owns(c)) && (s.isEmpty() || matches(c, s))).toList();
+        scroll = Mth.clamp(scroll, 0, lastRow());
+    }
+
+    /** Unknown cards are only found by the name of the mob, so that searching doesn't give their skills away. */
+    private static boolean matches(Card c, String s) {
+        if (c.title().getString().toLowerCase(Locale.ROOT).contains(s)) return true;
+        if (!ClientSoul.DATA.owns(c)) return false;
+        for (String part : List.of("skill", "ability", "weakness")) if (I18n.exists(c.key() + "." + part) && c.text(part).getString().toLowerCase(Locale.ROOT).contains(s)) return true;
+        return false;
+    }
+
+    private int lastRow() {
+        return Math.max(0, (cards.size() + COLUMNS - 1) / COLUMNS - ROWS);
+    }
+
+    private static Component modName(String id) {
+        return id.isEmpty() ? Component.translatable("screen.soulcards.filter.all") : Component.literal(ModList.get().getModContainerById(id).map(m -> m.getModInfo().getDisplayName()).orElse(id));
     }
 
     @Override
@@ -54,6 +93,17 @@ public class SoulScreen extends Screen {
     protected void init() {
         left = (width - W) / 2;
         top = (height - H) / 2;
+        searchBox = new EditBox(font, left + 52, top + 5, 60, 11, Component.translatable("screen.soulcards.search"));
+        searchBox.setHint(Component.translatable("screen.soulcards.search").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        searchBox.setMaxLength(30);
+        searchBox.setValue(search);
+        searchBox.setResponder(s -> {
+            search = s;
+            scroll = 0;
+            filter();
+        });
+        addRenderableWidget(searchBox);
+        filter();
     }
 
     @Override
@@ -65,6 +115,8 @@ public class SoulScreen extends Screen {
     static List<Component> upgrades(Card c) {
         List<Component> out = new ArrayList<>();
         int level = ClientSoul.DATA.level(c);
+        if (level >= 2 && !c.byHand()) out.add(Component.translatable(level >= 3 ? "screen.soulcards.lv3.any" : "screen.soulcards.lv2.any"));
+        if (!c.byHand()) return out;
         if (level >= 2) out.add(c.text("lv2"));
         if (level >= 3) out.add(c.hasChoice() ? c.text(ClientSoul.DATA.usesSecond(c) ? "b.text" : "a.text") : c.text("lv3"));
         return out;
@@ -108,9 +160,20 @@ public class SoulScreen extends Screen {
 
         int owned = 0;
         for (Card c : cards) if (d.owns(c)) owned++;
-        g.drawString(font, Component.translatable("screen.soulcards.codex", owned, cards.size()), left + 8, top + 65, DIM);
-        for (int i = 0; i < cards.size(); i++) {
-            Card c = cards.get(i);
+        fit(g, List.of(Component.translatable("screen.soulcards.codex", owned, cards.size())), new int[]{DIM}, left + 8, top + 65, 62, 10);
+        buttons.add(new Button(left + 72, top + 62, 50, 12, modName(mod), Component.translatable("screen.soulcards.filter.tip"), true, !mod.isEmpty(), () -> turn(1)));
+        buttons.add(new Button(left + 124, top + 62, 34, 12, Component.translatable("screen.soulcards.filter.owned"), null, true, onlyOwned, () -> {
+            onlyOwned = !onlyOwned;
+            scroll = 0;
+            filter();
+        }));
+        if (lastRow() > 0) {
+            int h = ROWS * (CELL + 1) - 1, bar = Math.max(8, h * ROWS / (lastRow() + ROWS));
+            g.fill(left + 159, top + 76, left + 161, top + 76 + h, 0xFF26222F);
+            g.fill(left + 159, top + 76 + (h - bar) * scroll / lastRow(), left + 161, top + 76 + (h - bar) * scroll / lastRow() + bar, 0xFF8A84A8);
+        }
+        for (int i = 0; i < Math.min(COLUMNS * ROWS, cards.size() - scroll * COLUMNS); i++) {
+            Card c = cards.get(i + scroll * COLUMNS);
             int x = cellX(i), y = cellY(i);
             boolean hover = in(mx, my, x, y, CELL, CELL);
             box(g, x, y, CELL, CELL, d.has(c) ? 0xFF3A3458 : 0xFF1E1B2A, c == chosen ? 0xFFFFFFFF : hover ? 0xFF8A84A8 : d.owns(c) ? SoulHud.frame(c) : 0xFF3A3650);
@@ -188,13 +251,27 @@ public class SoulScreen extends Screen {
             buttons.add(new Button(x + w - half, by, half, 14, c.text("b"), c.text("b.text"), true, b, () -> act(c, Action.CHOOSE_B)));
         }
 
-        List<Component> lines = new ArrayList<>(List.of(c.text("personality"), c.text("ability"), c.text("weakness")));
+        List<Component> lines = new ArrayList<>(List.of(c.text("personality"), ability(c), c.text("weakness")));
         int[] colors = {DIM, TEXT, WEAK, 0, 0};
-        lines.add(Component.translatable("screen.soulcards.level", 2, c.text("lv2")));
-        lines.add(Component.translatable("screen.soulcards.level", 3, c.hasChoice() ? Component.translatable("screen.soulcards.or", c.text("a"), c.text("b")) : c.text("lv3")));
+        lines.add(Component.translatable("screen.soulcards.level", 2, c.byHand() ? c.text("lv2") : Component.translatable("screen.soulcards.lv2.any")));
+        lines.add(Component.translatable("screen.soulcards.level", 3, !c.byHand() ? Component.translatable("screen.soulcards.lv3.any") : c.hasChoice() ? Component.translatable("screen.soulcards.or", c.text("a"), c.text("b")) : c.text("lv3")));
         colors[3] = level >= 2 ? LEVEL : 0x5F6A78;
         colors[4] = level >= 3 ? LEVEL : 0x5F6A78;
         fit(g, lines, colors, x, y + 13, w, by - y - 16);
+    }
+
+    /** The skill with its name, if it has one. */
+    static Component ability(Card c) {
+        Component text = c.text("ability");
+        if (!I18n.exists(c.key() + ".skill")) return text;
+        return Component.translatable(c.active() ? "screen.soulcards.skill.key" : "screen.soulcards.skill", c.text("skill"), text);
+    }
+
+    /** The next or last mod in the filter. */
+    private void turn(int by) {
+        mod = mods.get(Math.floorMod(mods.indexOf(mod) + by, mods.size()));
+        scroll = 0;
+        filter();
     }
 
     /** Writes paragraphs into a box, as large as they fit. */
@@ -229,15 +306,31 @@ public class SoulScreen extends Screen {
         g.renderOutline(x, y, w, h, border);
     }
 
+    private static final Set<Card> BROKEN = new HashSet<>();
+
     /** Draws the mob itself, or only its shadow while the card is unknown. */
     private void mob(GuiGraphics g, Card c, int x, int bottom, int maxW, int maxH, boolean shadow) {
         LivingEntity e = mobs.computeIfAbsent(c, k -> k.mob() != null && k.mob().create(minecraft.level) instanceof LivingEntity made ? made : null);
-        if (e == null) return;
+        if (e == null || BROKEN.contains(c)) {
+            g.renderItem(SoulHud.stack(c), x - 8, bottom - maxH / 2 - 8);
+            return;
+        }
         e.tickCount = minecraft.player.tickCount;
-        int scale = (int) Math.max(4, Math.min(maxH / Math.max(0.5F, e.getBbHeight()), maxW / Math.max(0.5F, e.getBbWidth() * 1.2F)));
+        int scale = (int) Math.max(1, Math.min(maxH / Math.max(0.5F, e.getBbHeight()), maxW / Math.max(0.5F, e.getBbWidth() * 1.2F)));
+        // the long ones (serpents, dragons) must not reach into the cells next to theirs
+        g.enableScissor(x - maxW / 2 - 2, bottom - maxH - 2, x + maxW / 2 + 2, bottom + 2);
         if (shadow) g.setColor(0.05F, 0.05F, 0.08F, 1);
-        InventoryScreen.renderEntityInInventoryFollowsAngle(g, x, bottom, scale, 0.5F, 0, e);
+        g.pose().pushPose();
+        try {
+            InventoryScreen.renderEntityInInventoryFollowsAngle(g, x, bottom, scale, 0.5F, 0, e);
+        } catch (RuntimeException broken) {
+            // a mob that can't be drawn outside of the world: its picture instead, for good
+            BROKEN.add(c);
+            com.mojang.logging.LogUtils.getLogger().warn("Soul Cards can't draw {}", c.mobId, broken);
+        }
+        g.pose().popPose();
         if (shadow) g.setColor(1, 1, 1, 1);
+        g.disableScissor();
     }
 
     // ---- input
@@ -262,7 +355,14 @@ public class SoulScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        // right-click on the mod filter goes back
+        if (button == 1 && in(mx, my, left + 72, top + 62, 50, 12)) {
+            turn(-1);
+            return true;
+        }
         if (button == 0 && click(mx, my)) {
+            setFocused(null);
+            searchBox.setFocused(false);
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
             return true;
         }
@@ -271,9 +371,9 @@ public class SoulScreen extends Screen {
 
     private boolean click(double mx, double my) {
         SoulData d = ClientSoul.DATA;
-        for (int i = 0; i < cards.size(); i++) {
+        for (int i = 0; i < Math.min(COLUMNS * ROWS, cards.size() - scroll * COLUMNS); i++) {
             if (in(mx, my, cellX(i), cellY(i), CELL, CELL)) {
-                chosen = cards.get(i);
+                chosen = cards.get(i + scroll * COLUMNS);
                 return true;
             }
         }
@@ -294,8 +394,20 @@ public class SoulScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mx, double my, double by) {
+        if (mx >= left + 164 || lastRow() == 0) return super.mouseScrolled(mx, my, by);
+        scroll = Mth.clamp(scroll - (int) Math.signum(by) * (hasShiftDown() ? ROWS : 1), 0, lastRow());
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        searchBox.tick();
+    }
+
+    @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (ClientEvents.OPEN.matches(key, scan)) {
+        if (!searchBox.isFocused() && ClientEvents.OPEN.matches(key, scan)) {
             onClose();
             return true;
         }

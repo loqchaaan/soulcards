@@ -240,6 +240,7 @@ public final class Events {
         // otherwise the first hit would protect it until it moves again
         if (m.invulnerableTime > 0) m.invulnerableTime--;
         if (m.hurtTime > 0) m.hurtTime--;
+        Passives.holdStill(m);
         e.setCanceled(true);
     }
 

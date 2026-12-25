@@ -83,7 +83,7 @@ final class Acts {
     private static boolean one(Rule r, Rule.Act a, ServerPlayer p, SoulData d, LivingEntity t, double power) {
         switch (a.scope()) {
             case "me" -> {
-                return self(r, a, p, d, power);
+                return self(r, a, p, d, t, power);
             }
             case "foes" -> {
                 boolean any = false;
@@ -560,7 +560,7 @@ final class Acts {
 
     // ---- to the player
 
-    private static boolean self(Rule r, Rule.Act a, ServerPlayer p, SoulData d, double power) {
+    private static boolean self(Rule r, Rule.Act a, ServerPlayer p, SoulData d, LivingEntity t, double power) {
         Live v = d.live;
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
@@ -586,8 +586,7 @@ final class Acts {
             case "steady" -> v.set("steady", now, n);
             case "ghost" -> v.set("ghost", now, n);
             case "mimic" -> {
-                LivingEntity from = p.getLastHurtByMob();
-                double attack = from != null && from.getAttribute(Attributes.ATTACK_DAMAGE) != null ? from.getAttributeValue(Attributes.ATTACK_DAMAGE) : 2;
+                double attack = t != null && t.getAttribute(Attributes.ATTACK_DAMAGE) != null ? t.getAttributeValue(Attributes.ATTACK_DAMAGE) : 2;
                 v.mimic = Math.min(8, attack * 0.6) * power;
                 v.set("mimic", now, a.num());
             }

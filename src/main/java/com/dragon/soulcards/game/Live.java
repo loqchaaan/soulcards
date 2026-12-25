@@ -11,7 +11,7 @@ final class Live {
     static final long NEVER = -100000;
 
     /** Ticks without moving, sneaking, running; blocks run without a stop. */
-    int still, sneak, run;
+    int still, sneak, run, beat;
     double ran, dx, dy, dz;
     float yaw;
     long hurt = NEVER, attacked = NEVER, killed = NEVER, fightStart = NEVER, unaware = NEVER, spared = NEVER, surfed = NEVER, dashed = NEVER,

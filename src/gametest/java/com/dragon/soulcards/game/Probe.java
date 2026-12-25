@@ -19,6 +19,19 @@ public final class Probe {
         }
     }
 
+    public static String state(ServerPlayer p) {
+        Live v = live(p);
+        return "sneak " + v.sneak + " breath " + v.breath + " stare " + v.stare + " water " + p.isInWater() + " alive " + p.isAlive() + " rules " + Perks.rules(SoulStore.get(p)).size();
+    }
+
+    public static double mimic(ServerPlayer p) {
+        return live(p).mimic;
+    }
+
+    public static void watch(java.util.function.Consumer<Rule> who) {
+        Perks.watcher = who;
+    }
+
     public static boolean condition(ServerPlayer p, Card c, String name, LivingEntity t) {
         return Conds.check(name, c, p, SoulStore.get(p), t);
     }

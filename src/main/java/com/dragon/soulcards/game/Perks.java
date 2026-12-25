@@ -39,6 +39,8 @@ public final class Perks {
 
     /** More than 0 while a card is doing something. */
     static int acting;
+    /** For the tests: hears of every rule that did something. */
+    static java.util.function.Consumer<Rule> watcher = r -> {};
 
     /** The data of this player on either side; on the client only the own player has any. */
     static SoulData data(Player p) {
@@ -236,6 +238,7 @@ public final class Perks {
         acting++;
         try {
             boolean done = Acts.run(r, p, d, t);
+            if (done) watcher.accept(r);
             if (done && r.conds().stream().anyMatch(c -> c.name().equals("loaded"))) PerkEvents.thrown(d);
             return done;
         } finally {
@@ -424,7 +427,7 @@ public final class Perks {
                 default -> {}
             }
         }
-        if (near && now % 5 == 0) {
+        if (near && ++v.beat % 5 == 0) {
             LivingEntity foe = Skills.nearestFoe(p, p.position(), 16);
             if (foe != null) for (Rule r : rules(d)) if (r.trigger().equals("near") && foe.distanceTo(p) <= r.arg()) once(r, p, d, foe);
         }

@@ -30,6 +30,9 @@ public final class Card {
     /** ACTIVE = used with the skill key. ACTIVE and CHOICE cards made by hand choose one of two upgrades at level 3. */
     public enum Kind { ACTIVE, CHOICE, SIMPLE }
 
+    /** In the order of the pictures of the card item (tools/CardArt.java). */
+    public static final List<String> FAMILIES = List.of("beast", "bird", "fish", "water", "ender", "zombie", "slime", "monster", "frog", "creeper", "myth", "bug", "ghost", "illager", "skeleton", "cultist", "golem", "reptile", "plant", "phoenix", "nether", "magic", "spirit", "dragon", "folk", "weird", "giant");
+
     private static final List<Card> ALL = new ArrayList<>();
     private static final Map<String, Card> BY_ID = new HashMap<>();
 
@@ -131,6 +134,11 @@ public final class Card {
     /** Does something when the player swings at nothing. */
     public boolean swings() {
         return rules.stream().anyMatch(r -> r.trigger().equals("swing"));
+    }
+
+    /** Has a rule with this value or action. */
+    public boolean does(String what) {
+        return rules.stream().anyMatch(r -> r.stats().stream().anyMatch(s -> s.name().equals(what)) || r.acts().stream().anyMatch(a -> a.verb().equals(what)));
     }
 
     public boolean active() {

@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "soulcards:item/family_beast", "layer1": "soulcards:item/family_beast_top" },
+  "overrides": [
+    { "predicate": { "soulcards:family": 0 }, "model": "soulcards:item/family_beast" },
+    { "predicate": { "soulcards:family": 1 }, "model": "soulcards:item/family_bird" },
+    { "predicate": { "soulcards:family": 2 }, "model": "soulcards:item/family_fish" },
+    { "predicate": { "soulcards:family": 3 }, "model": "soulcards:item/family_water" },
+    { "predicate": { "soulcards:family": 4 }, "model": "soulcards:item/family_ender" },
+    { "predicate": { "soulcards:family": 5 }, "model": "soulcards:item/family_zombie" },
+    { "predicate": { "soulcards:family": 6 }, "model": "soulcards:item/family_slime" },
+    { "predicate": { "soulcards:family": 7 }, "model": "soulcards:item/family_monster" },
+    { "predicate": { "soulcards:family": 8 }, "model": "soulcards:item/family_frog" },
+    { "predicate": { "soulcards:family": 9 }, "model": "soulcards:item/family_creeper" },
+    { "predicate": { "soulcards:family": 10 }, "model": "soulcards:item/family_myth" },
+    { "predicate": { "soulcards:family": 11 }, "model": "soulcards:item/family_bug" },
+    { "predicate": { "soulcards:family": 12 }, "model": "soulcards:item/family_ghost" },
+    { "predicate": { "soulcards:family": 13 }, "model": "soulcards:item/family_illager" },
+    { "predicate": { "soulcards:family": 14 }, "model": "soulcards:item/family_skeleton" },
+    { "predicate": { "soulcards:family": 15 }, "model": "soulcards:item/family_cultist" },
+    { "predicate": { "soulcards:family": 16 }, "model": "soulcards:item/family_golem" },
+    { "predicate": { "soulcards:family": 17 }, "model": "soulcards:item/family_reptile" },
+    { "predicate": { "soulcards:family": 18 }, "model": "soulcards:item/family_plant" },
+    { "predicate": { "soulcards:family": 19 }, "model": "soulcards:item/family_phoenix" },
+    { "predicate": { "soulcards:family": 20 }, "model": "soulcards:item/family_nether" },
+    { "predicate": { "soulcards:family": 21 }, "model": "soulcards:item/family_magic" },
+    { "predicate": { "soulcards:family": 22 }, "model": "soulcards:item/family_spirit" },
+    { "predicate": { "soulcards:family": 23 }, "model": "soulcards:item/family_dragon" },
+    { "predicate": { "soulcards:family": 24 }, "model": "soulcards:item/family_folk" },
+    { "predicate": { "soulcards:family": 25 }, "model": "soulcards:item/family_weird" },
+    { "predicate": { "soulcards:family": 26 }, "model": "soulcards:item/family_giant" }
+  ]
+}

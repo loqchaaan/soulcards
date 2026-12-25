@@ -63,6 +63,11 @@ public class Cards {
             put(ja, key + ".ability", get(mob, "effect"));
             put(ja, key + ".weakness", "弱点：" + get(mob, "weakness"));
             put(en, key, get(mob, "en"));
+            // the list is Japanese only: better to read that than nothing
+            put(en, key + ".skill", get(mob, "ability"));
+            put(en, key + ".personality", get(mob, "personality"));
+            put(en, key + ".ability", get(mob, "effect"));
+            put(en, key + ".weakness", "弱点：" + get(mob, "weakness"));
             n++;
         }
         Files.writeString(Path.of("src/main/resources/data/soulcards/cards.txt"), cards);

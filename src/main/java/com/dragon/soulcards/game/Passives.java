@@ -315,6 +315,14 @@ final class Passives {
 
     private static final Map<LivingEntity, Long> STUNNED = new WeakHashMap<>(), STUN_OVER = new WeakHashMap<>();
 
+    private static final Map<LivingEntity, Vec3> STONE_AT = new WeakHashMap<>();
+
+    /** Some mobs of other mods teleport in code of their own that still runs: back to where they turned to stone. */
+    static void holdStill(LivingEntity e) {
+        Vec3 at = STONE_AT.get(e);
+        if (at != null && e.position().distanceToSqr(at) > 0.01) e.teleportTo(at.x, at.y, at.z);
+    }
+
     static boolean isStunned(LivingEntity e) {
         if (STUNNED.isEmpty()) return false;
         Long until = STUNNED.get(e);
@@ -331,7 +339,10 @@ final class Passives {
         boolean boss = Skills.isBoss(e);
         STUN_OVER.put(e, now + (boss ? Balance.GAZE_BOSS_SLOW : ticks) + Balance.STUN_IMMUNE);
         if (boss) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Balance.GAZE_BOSS_SLOW, 1), p);
-        else STUNNED.put(e, now + ticks);
+        else {
+            STUNNED.put(e, now + ticks);
+            STONE_AT.put(e, e.position());
+        }
         return true;
     }
 

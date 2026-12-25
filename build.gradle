@@ -32,7 +32,10 @@ minecraft {
                 }
             }
         }
-        client {}
+        client {
+            // dev only: goes through all cards by itself and quits (gradlew runClient -Pgametest -Psmoke)
+            if (project.hasProperty('smoke')) property 'soulcards.smoke', 'true'
+        }
         server { args '--nogui' }
         gameTestServer {
             property 'forge.enabledGameTestNamespaces', mod_id

@@ -5,6 +5,7 @@ import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.Perks;
 import com.dragon.soulcards.game.Skills;
+import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.network.Net;
 import com.dragon.soulcards.network.SwingPacket;
@@ -13,6 +14,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -23,6 +26,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
@@ -31,6 +35,7 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +63,23 @@ public final class ClientEvents {
         public static void keys(RegisterKeyMappingsEvent e) {
             e.register(OPEN);
             e.register(SKILL);
+        }
+
+        /** One item for hundreds of cards: which picture, in which colour. */
+        @SubscribeEvent
+        public static void pictures(FMLClientSetupEvent e) {
+            e.enqueueWork(() -> ItemProperties.register(SoulCards.ANY_CARD.get(), new ResourceLocation(SoulCards.MODID, "family"), (stack, level, who, seed) -> {
+                Card c = SoulCardItem.of(stack);
+                return c == null ? 0 : Math.max(0, Card.FAMILIES.indexOf(c.family));
+            }));
+        }
+
+        @SubscribeEvent
+        public static void colours(RegisterColorHandlersEvent.Item e) {
+            e.register((stack, layer) -> {
+                Card c = layer == 0 ? SoulCardItem.of(stack) : null;
+                return c == null ? -1 : c.color;
+            }, SoulCards.ANY_CARD.get());
         }
 
         @SubscribeEvent
@@ -231,7 +253,8 @@ public final class ClientEvents {
     /** Walking on water or lava, unless sneaking or diving. */
     private static void surface(LocalPlayer p, SoulData d) {
         Vec3 v = p.getDeltaMovement();
-        if (p.isShiftKeyDown() || v.y > 0) return;
+        // from high up it is still better to fall into the water than onto it
+        if (p.isShiftKeyDown() || v.y > 0 || v.y < -0.6) return;
         BlockPos at = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
         if (p.level().getFluidState(at).isEmpty()) at = at.below();
         FluidState f = p.level().getFluidState(at);

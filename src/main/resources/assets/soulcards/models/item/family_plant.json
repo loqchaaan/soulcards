@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulcards:item/family_plant",
+    "layer1": "soulcards:item/family_plant_top"
+  }
+}

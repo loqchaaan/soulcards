@@ -28,7 +28,7 @@ public record Rule(Card card, int index, boolean weak, String trigger, double ar
 
     /** The cooldown everyone sees on the card: the skill key's, or that of a rare big effect. */
     boolean isMain() {
-        return trigger.equals("key") || cooldown >= 400;
+        return trigger.equals("key") || cooldown >= 400 && !card.active();
     }
 
     /** Name of the cooldown in SoulData. */

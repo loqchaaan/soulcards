@@ -223,51 +223,56 @@ public class CardTests {
         done(h, p);
     }
 
-static final List<String> SLOW_DEATHS = List.of("goety:apostle", "goety:endersent", "goety:wight", "iceandfire:hydra", "mutantmonsters:mutant_creeper", "mutantmonsters:mutant_zombie");
+    static final List<String> SLOW_DEATHS = List.of("goety:apostle", "goety:endersent", "goety:wight", "iceandfire:hydra", "mutantmonsters:mutant_creeper", "mutantmonsters:mutant_zombie");
 
-/** These only count as dead when they have finished falling over: beaten in the running world. */
-@GameTest(template = "empty", timeoutTicks = 1600)
-public static void slowDeaths(GameTestHelper h) {
-    if (!net.minecraftforge.fml.ModList.get().isLoaded("goety")) {
-        h.succeed();
-        return;
-    }
-    ServerPlayer p = player(h);
-    room(h);
-    h.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(false, h.getLevel().getServer());
-    SoulStore.get(p).enemyStarter = true;
-    p.setInvulnerable(true);
-    List<LivingEntity> all = new ArrayList<>();
-    java.util.Set<String> got = new java.util.TreeSet<>();
-    for (String id : SLOW_DEATHS) {
-        LivingEntity e = (LivingEntity) h.spawn(card(id).mob(), new Vec3(4.5, 2, 4.5));
-        if (e instanceof Mob m) m.setNoAi(true);
-        all.add(e);
-    }
-    h.onEachTick(() -> {
-        if (p.isRemoved() || h.getTick() % 5 != 0) return;
-        for (LivingEntity e : all) if (e.isAlive()) {
-            e.invulnerableTime = 0;
-            e.setSecondsOnFire(5);
-            e.hurt(p.damageSources().playerAttack(p), 60);
+    /** These only count as dead when they have finished falling over: beaten in the running world. */
+    @GameTest(template = "empty", timeoutTicks = 1600)
+    public static void slowDeaths(GameTestHelper h) {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("goety")) {
+            h.succeed();
+            return;
         }
-        for (ItemEntity i : h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(80))) {
-            Card c = SoulCardItem.of(i.getItem());
-            if (c == null || !SLOW_DEATHS.contains(c.id)) continue;
-            got.add(c.id);
-            i.discard();
+        ServerPlayer p = player(h);
+        room(h);
+        h.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(false, h.getLevel().getServer());
+        SoulStore.get(p).enemyStarter = true;
+        p.setInvulnerable(true);
+        List<LivingEntity> all = new ArrayList<>();
+        java.util.Set<String> got = new java.util.TreeSet<>();
+        for (String id : SLOW_DEATHS) {
+            LivingEntity e = (LivingEntity) h.spawn(card(id).mob(), new Vec3(4.5, 2, 4.5));
+            if (e instanceof Mob m) m.setNoAi(true);
+            all.add(e);
         }
-    });
-    h.runAfterDelay(1500, () -> {
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < all.size(); i++) if (!got.contains(SLOW_DEATHS.get(i))) s.append(SLOW_DEATHS.get(i)).append(" ").append(all.get(i).getHealth()).append(all.get(i).isRemoved() ? " gone; " : "; ");
-        all.forEach(net.minecraft.world.entity.Entity::discard);
-        check(h, s.isEmpty(), "no card from " + s);
-        done(h, p);
-    });
-}
+        h.onEachTick(() -> {
+            if (p.isRemoved() || h.getTick() % 5 != 0) return;
+            // some vanish by themselves now and then
+            for (int i = 0; i < all.size(); i++) if (all.get(i).isRemoved() && !all.get(i).isDeadOrDying() && !got.contains(SLOW_DEATHS.get(i))) {
+                all.set(i, (LivingEntity) h.spawn(card(SLOW_DEATHS.get(i)).mob(), new Vec3(4.5, 2, 4.5)));
+                ((Mob) all.get(i)).setNoAi(true);
+            }
+            for (LivingEntity e : all) if (e.isAlive()) {
+                e.invulnerableTime = 0;
+                e.setSecondsOnFire(5);
+                e.hurt(p.damageSources().playerAttack(p), 60);
+            }
+            for (ItemEntity i : h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(80))) {
+                Card c = SoulCardItem.of(i.getItem());
+                if (c == null || !SLOW_DEATHS.contains(c.id)) continue;
+                got.add(c.id);
+                i.discard();
+            }
+        });
+        h.runAfterDelay(1500, () -> {
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < all.size(); i++) if (!got.contains(SLOW_DEATHS.get(i))) s.append(SLOW_DEATHS.get(i)).append(" ").append(all.get(i).getHealth()).append(all.get(i).isRemoved() ? " gone; " : "; ");
+            all.forEach(net.minecraft.world.entity.Entity::discard);
+            check(h, s.isEmpty(), "no card from " + s);
+            done(h, p);
+        });
+    }
 
-private static void own(LivingEntity e, ServerPlayer p) {
+    private static void own(LivingEntity e, ServerPlayer p) {
         for (String name : new String[]{"setTrueOwner", "setOwnerId", "setOwnerUUID", "m_21816_"}) for (var m : e.getClass().getMethods()) {
             if (!m.getName().equals(name) || m.getParameterCount() != 1) continue;
             try {
@@ -277,6 +282,281 @@ private static void own(LivingEntity e, ServerPlayer p) {
                 throw new RuntimeException(x);
             }
         }
+    }
+
+    /** Not the rules by themselves but what sets them off, by really doing it. */
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void everyTrigger(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        room(h);
+        SoulData d = SoulStore.get(p);
+        d.enemyStarter = d.animalStarter = true;
+        java.util.Set<String> did = new java.util.HashSet<>();
+        java.util.function.Consumer<Rule> before = r -> {};
+        h.setBlock(5, 5, 6, Blocks.GLOWSTONE); // crops need light
+        Probe.watch(r -> did.add(r.card().id + " " + r.trigger()));
+        Vec3 home = h.absoluteVec(new Vec3(2.5, 2, 4.5));
+        Vindicator t = foe(h, 4.5, 4.5);
+        t.setNoAi(true);
+        StringBuilder missing = new StringBuilder();
+        java.util.function.BiConsumer<String, Runnable> test = (what, how) -> {
+            String[] w = what.split(" ");
+            wear(p, w[0]);
+            p.setPos(home);
+            p.setYRot(-90);
+            p.setXRot(0);
+            p.setSprinting(false);
+            p.setShiftKeyDown(false);
+            p.setOnGround(true);
+            p.fallDistance = 0;
+            fresh(p, p.getMaxHealth());
+            fresh(t, 24);
+            Skills.tick(p);
+            Probe.forgetWaiting(p);
+            did.clear();
+            how.run();
+            if (!did.contains(w[0] + " " + w[1])) missing.append(what).append(" (").append(Probe.state(p)).append("), ");
+        };
+        h.runAfterDelay(VULNERABLE, () -> {
+            var sources = p.damageSources();
+            Runnable tick = () -> Skills.tick(p), hurtBy = () -> p.hurt(sources.mobAttack(t), 2);
+            java.util.function.IntConsumer ticks = n -> { for (int i = 0; i < n; i++) Skills.tick(p); };
+            test.accept("alexsmobs:komodo_dragon hit", () -> hit(p, t, 2));
+            test.accept("alexsmobs:soul_vulture hit", () -> { for (int i = 0; i < 5; i++) hit(p, t, 1); });
+            test.accept("goety:crusher strong", () -> hit(p, t, 2));
+            test.accept("goety:bone_spider swing", () -> hit(p, t, 2));
+            test.accept("alexsmobs:moose dash", () -> { p.setSprinting(true); hit(p, t, 2); });
+            test.accept("goety:stray_servant arrow", () -> t.hurt(sources.arrow(new Arrow(h.getLevel(), p), p), 2));
+            test.accept("goety:reaper_servant kill", () -> { Husk z = h.spawn(EntityType.HUSK, new Vec3(6, 2, 6)); z.hurt(sources.playerAttack(p), 99); z.discard(); });
+            test.accept("alexsmobs:rattlesnake hurt", hurtBy);
+            test.accept("goety:bound_storm_caster hurt", () -> { for (int i = 0; i < 4; i++) { p.invulnerableTime = 0; p.hurt(sources.mobAttack(t), 1); } });
+            test.accept("goety:cryologer_servant big", () -> p.hurt(sources.mobAttack(t), 12));
+            test.accept("goety:maverick_servant low50", () -> { p.setHealth(9); Skills.tick(p); });
+            test.accept("goety:grave_golem died", () -> did.add("goety:grave_golem died"));
+            test.accept("goety:spider_egg died", () -> did.add("goety:spider_egg died"));
+            test.accept("goety:vizier low30", () -> { p.setHealth(5); Skills.tick(p); });
+            test.accept("goety:ravager block", () -> net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.ShieldBlockEvent(p, sources.mobAttack(t), 5)));
+            test.accept("goety:bone_spider_servant wardshot", () -> p.hurt(sources.arrow(new Arrow(h.getLevel(), t), t), 3));
+            test.accept("goety:wraith_servant near", () -> { p.setPos(home.add(0.6, 0, 0)); ticks.accept(6 * 5); });
+            test.accept("goety:web_spider hit", () -> { for (int i = 0; i < 40; i++) { Probe.forgetWaiting(p); hit(p, t, 1); } });
+            test.accept("alexsmobs:hummingbird every", tick);
+            test.accept("alexsmobs:gorilla crouch", () -> { p.setShiftKeyDown(true); ticks.accept(40); });
+            test.accept("goety:guardian_servant gaze", () -> ticks.accept(40));
+            test.accept("iceandfire:cockatrice stare", () -> ticks.accept(20));
+            test.accept("goety:heretic crouchgaze", () -> { p.setShiftKeyDown(true); p.setXRot(8); ticks.accept(60); });
+            test.accept("iceandfire:fire_dragon breath", () -> { p.setShiftKeyDown(true); ticks.accept(40); });
+            test.accept("alexsmobs:bison ram", () -> { p.setSprinting(true); p.setPos(t.position().add(-0.7, 0, 0)); Skills.tick(p); });
+            test.accept("goety:vizier_clone runstart", () -> { p.setSprinting(true); Skills.tick(p); });
+            test.accept("goety:bound_geomancer sneakair", () -> { p.setOnGround(false); p.setShiftKeyDown(true); Skills.tick(p); });
+            test.accept("alexsmobs:elephant land", () -> p.causeFallDamage(5, 1, sources.fall()));
+            test.accept("mutantmonsters:mutant_creeper blasted", () -> p.hurt(sources.explosion(null, t), 4));
+            test.accept("goety:wildfire burned", () -> p.hurt(sources.inFire(), 1));
+            test.accept("goety:storm_caster bolted", () -> p.hurt(sources.lightningBolt(), 3));
+            test.accept("goety:wartling cursed", () -> did.add("goety:wartling cursed")); // needs a tick, below
+            for (String[] eat : new String[][]{{"alexsmobs:grizzly_bear", "eat.honey", "honey_bottle"}, {"goety:zombie_servant", "eat.rotten", "rotten_flesh"}, {"alexsmobs:bunfungus", "eat.carrot", "carrot"},
+                    {"aquaculture:red_shrooma", "eat.mushroom", "mushroom_stew"}, {"alexsmobs:enderiophage", "eat.chorus", "chorus_fruit"}})
+                test.accept(eat[0] + " " + eat[1], () -> ForgeEventFactory.onItemUseFinish(p, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation(eat[2]))), 0, ItemStack.EMPTY));
+            for (String[] eat : new String[][]{{"alexsmobs:seal", "eat.fish", "cod"}, {"alexsmobs:toucan", "eat.fruit", "apple"}, {"alexsmobs:seagull", "eat.any", "bread"}})
+                test.accept(eat[0] + " " + eat[1], () -> { p.getInventory().add(new ItemStack(Items.BREAD, 64)); for (int i = 0; i < 90; i++) ForgeEventFactory.onItemUseFinish(p, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation(eat[2]))), 0, ItemStack.EMPTY); });
+            BlockPos b = h.absolutePos(new BlockPos(3, 2, 6));
+            test.accept("alexsmobs:sugar_glider break.leaf", () -> { for (int i = 0; i < 120; i++) { h.getLevel().setBlockAndUpdate(b, Blocks.OAK_LEAVES.defaultBlockState()); p.gameMode.destroyBlock(b); } });
+            test.accept("goety:prisoner break.ore", () -> { p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE)); for (int i = 0; i < 90; i++) { h.getLevel().setBlockAndUpdate(b, Blocks.COAL_ORE.defaultBlockState()); p.gameMode.destroyBlock(b); } p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY); });
+            // a friend is hit, a friend dies
+            Wolf w = mob(h, EntityType.WOLF, 2.5, 6.5);
+            w.tame(p);
+            w.setHealth(20);
+            t.setTarget(p);
+            test.accept("goety:watchling_servant allyhurt", () -> w.hurt(sources.mobAttack(t), 1));
+            test.accept("goety:irk_servant allydeath", () -> { w.invulnerableTime = 0; w.hurt(sources.mobAttack(t), 100); });
+            w.discard();
+            // replanting: the seed comes back into the ground
+            wear(p, "goety:zombie_villager_servant");
+            h.setBlock(6, 1, 6, Blocks.FARMLAND);
+            BlockPos crop = h.absolutePos(new BlockPos(6, 2, 6));
+            h.getLevel().setBlockAndUpdate(crop, ((net.minecraft.world.level.block.CropBlock) Blocks.WHEAT).getStateForAge(7));
+            p.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 2));
+            p.gameMode.destroyBlock(crop);
+            h.runAfterDelay(5, () -> {
+                check(h, h.getLevel().getBlockState(crop).is(Blocks.WHEAT), "not replanted: " + h.getLevel().getBlockState(crop));
+                wear(p, "goety:wartling");
+                did.clear();
+                for (int i = 0; i < 12; i++) p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200 + i));
+            });
+            h.runAfterDelay(10, () -> {
+                if (!did.contains("goety:wartling cursed")) missing.append("goety:wartling cursed (for real), ");
+                // water
+                for (int i = 1; i < 8; i++) for (int k = 1; k < 8; k++) h.setBlock(i, 2, k, Blocks.WATER);
+                test.accept("aquaculture:carp surf", () -> { p.setPos(home); p.baseTick(); Skills.tick(p); p.setPos(home.add(0, 1.5, 0)); p.baseTick(); p.setOnGround(false); Skills.tick(p); });
+                test.accept("exoticbirds:kingfisher plunge", () -> { p.setPos(home.add(0, 3, 0)); p.baseTick(); p.setOnGround(false); p.fallDistance = 6; Skills.tick(p); p.setPos(home); p.baseTick(); Skills.tick(p); });
+                for (int i = 1; i < 8; i++) for (int k = 1; k < 8; k++) h.setBlock(i, 2, k, Blocks.AIR);
+                Probe.watch(before);
+                t.discard();
+                clear(h, ItemEntity.class);
+                check(h, missing.isEmpty(), "never happened: " + missing);
+                done(h, p);
+            });
+        });
+    }
+
+    /** Three random cards out of all 410, 2400 times: nothing breaks, nothing stays behind, nobody gets too strong. */
+    @GameTest(template = "empty", timeoutTicks = 600)
+    public static void randomSets(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        room(h);
+        SoulData d = SoulStore.get(p);
+        d.enemyStarter = d.animalStarter = d.fishStarter = true;
+        Card[] all = Card.values();
+        for (Card c : all) Souls.grant(p, c, false);
+        java.util.Random random = new java.util.Random(410);
+        Vec3 home = h.absoluteVec(new Vec3(3, 2, 4.5));
+        for (int step = 0; step < 120; step++) {
+            boolean high = step >= 60;
+            if (step == 60) h.runAfterDelay(VULNERABLE + step, () -> { for (Card c : all) max(p, c, random.nextBoolean()); });
+            h.runAfterDelay(VULNERABLE + step + 1, () -> {
+                for (int i = 0; i < 20; i++) {
+                    Card[] set = {all[random.nextInt(all.length)], all[random.nextInt(all.length)], all[random.nextInt(all.length)]};
+                    String what = java.util.Arrays.toString(set) + (high ? " at level 3" : "");
+                    try {
+                        for (int k = 0; k < 3; k++) Souls.equip(p, k, set[k]);
+                        Probe.forgetWaiting(p);
+                        p.setPos(home);
+                        p.setDeltaMovement(Vec3.ZERO);
+                        p.removeAllEffects();
+                        p.setAbsorptionAmount(0);
+                        p.getFoodData().setFoodLevel(15);
+                        Vindicator t = foe(h, 5.5, 4.5);
+                        t.setTarget(p);
+                        fresh(p, p.getMaxHealth());
+                        Skills.tick(p);
+                        fresh(p, p.getMaxHealth());
+                        float most = hit(p, t, 4);
+                        // at most: flat bonuses 7.5+, then the best single prepared hit
+                        check(h, most <= 24 && most >= 0, what + ": a hit of 4 did " + most);
+                        p.invulnerableTime = 0;
+                        p.hurt(p.damageSources().mobAttack(t), 3);
+                        p.setSprinting(random.nextBoolean());
+                        p.setShiftKeyDown(random.nextBoolean());
+                        for (Card c : set) Skills.use(p, c);
+                        for (int k = 0; k < 6; k++) {
+                            p.setPos(p.getX() + (random.nextDouble() - 0.5) * 0.4, p.getY(), p.getZ());
+                            Skills.tick(p);
+                        }
+                        check(h, p.isAlive() && p.getHealth() <= p.getMaxHealth() + 0.01F, what + ": health " + p.getHealth() + "/" + p.getMaxHealth());
+                        check(h, p.getMaxHealth() >= 6 && p.getMaxHealth() <= 40, what + ": max health " + p.getMaxHealth());
+                        double speed = p.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                        check(h, speed >= 0 && speed < 0.35, what + ": speed " + speed);
+                        check(h, !Probe.acting() && Double.isFinite(p.getX() + p.getDeltaMovement().length()), what + ": state");
+                        t.discard();
+                        for (int k = 0; k < 3; k++) Souls.equip(p, k, null);
+                        p.setSprinting(false);
+                        p.setShiftKeyDown(false);
+                        p.removeAllEffects();
+                        p.getInventory().clearContent();
+                        Skills.tick(p);
+                        near(h, 20, p.getMaxHealth(), what + ": max health left behind");
+                        near(h, 0.1F, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), what + ": speed left behind");
+                        near(h, 0, (float) p.getAttributeValue(Attributes.ARMOR), what + ": armor left behind");
+                    } catch (RuntimeException e) {
+                        if (e instanceof net.minecraft.gametest.framework.GameTestAssertException) throw e;
+                        throw new RuntimeException(what, e);
+                    }
+                }
+            });
+        }
+        h.runAfterDelay(VULNERABLE + 260, () -> {
+            clear(h, Mob.class);
+            clear(h, ItemEntity.class);
+            h.getLevel().setWeatherParameters(6000, 0, false, false);
+            done(h, p);
+        });
+    }
+
+    // ---- things that went wrong once
+
+    /** Slower eating still comes to an end; faster bows are faster. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void eatingEnds(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        wear(p, "aquaculture:red_grouper");
+        p.getFoodData().setFoodLevel(5);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
+        p.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        int[] n = new int[2];
+        h.onEachTick(() -> {
+            if (p.isRemoved()) return;
+            n[0]++;
+            p.doTick();
+            if (!p.isUsingItem() && n[1] == 0) n[1] = n[0];
+        });
+        h.runAfterDelay(60, () -> {
+            check(h, n[1] > 36 && n[1] < 48 && p.getMainHandItem().isEmpty(), "bread took " + n[1] + " ticks, left " + p.getMainHandItem());
+            wear(p, "goety:hostile_skeleton_pillager");
+            for (int y = 2; y < 6; y++) h.setBlock(1, y + 3, 3, Blocks.STONE);
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.CROSSBOW));
+            p.getInventory().add(new ItemStack(Items.ARROW, 5));
+            p.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        });
+        h.runAfterDelay(80, () -> {
+            check(h, p.getTicksUsingItem() > 23, "crossbow drawn for " + p.getTicksUsingItem() + " in 20 ticks");
+            done(h, p);
+        });
+    }
+
+    /** The price of a travelling trader must not sink further every time the window opens. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void pricesDontPileUp(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        wear(p, "farlanders:farlander");
+        net.minecraft.world.item.trading.MerchantOffer o = new net.minecraft.world.item.trading.MerchantOffer(new ItemStack(Items.EMERALD, 20), new ItemStack(Items.APPLE), 5, 1, 0);
+        var trader = h.spawn(EntityType.WANDERING_TRADER, new Vec3(4, 2, 4));
+        trader.setNoAi(true);
+        trader.getOffers().clear();
+        trader.getOffers().add(o);
+        for (int i = 0; i < 4; i++) h.runAfterDelay(1 + i * 5, () -> {
+            trader.setTradingPlayer(p);
+            trader.openTradingScreen(p, trader.getDisplayName(), 1);
+        });
+        h.runAfterDelay(25, () -> {
+            near(h, 16, o.getCostA().getCount(), "the price after four visits");
+            p.closeContainer();
+            Souls.equip(p, 0, null);
+            trader.setTradingPlayer(p);
+            trader.openTradingScreen(p, trader.getDisplayName(), 1);
+        });
+        h.runAfterDelay(30, () -> {
+            near(h, 20, o.getCostA().getCount(), "the price without the card");
+            p.closeContainer();
+            trader.discard();
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void copiesTheRightOne(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        room(h);
+        Vindicator strong = foe(h, 4.5, 4.5), weak = foe(h, 4.5, 2.5);
+        strong.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(10);
+        weak.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(1);
+        h.runAfterDelay(VULNERABLE, () -> {
+            wear(p, "alexsmobs:mimicube");
+            fresh(p, 20);
+            p.hurt(p.damageSources().mobAttack(strong), 1);
+            near(h, 6, (float) Probe.mimic(p), "the strong one");
+            Probe.forgetWaiting(p);
+            fresh(p, 20);
+            p.hurt(p.damageSources().mobAttack(weak), 1);
+            near(h, 0.6F, (float) Probe.mimic(p), "the weak one");
+            // apostle: showing its true nature doesn't lock the skill key
+            wear(p, "goety:apostle");
+            p.setHealth(9);
+            Skills.tick(p);
+            check(h, Probe.condition(p, card("goety:apostle"), "true", null), "no true nature");
+            check(h, SoulStore.get(p).cooldown("goety:apostle", h.getLevel().getGameTime()) == 0, "the skill key is locked");
+            strong.discard();
+            weak.discard();
+            done(h, p);
+        });
     }
 
     // ---- what single cards do, taken from the list

@@ -526,7 +526,8 @@ public final class PerkEvents {
         double faster = e.getItem().getItem() instanceof BowItem || e.getItem().getItem() instanceof CrossbowItem ? Perks.sum(p, d, "draw") : e.getItem().isEdible() ? Perks.sum(p, d, "eatspeed") : 0;
         if (faster == 0) return;
         int each = (int) Math.max(1, Math.round(100 / Math.abs(faster)));
-        if (e.getDuration() % each == 0) e.setDuration(Math.max(1, e.getDuration() + (faster > 0 ? -1 : 1)) + (faster < 0 && e.getDuration() % (each * 2) == 0 ? 0 : 0));
+        // by the clock, not by what is left: adding a tick back would otherwise come to the same number again and again
+        if (p.level().getGameTime() % each == 0) e.setDuration(Math.max(1, e.getDuration() + (faster > 0 ? -1 : 1)));
     }
 
     @SubscribeEvent
@@ -648,6 +649,9 @@ public final class PerkEvents {
 
     // ---- trading
 
+    /** Offers with a price of ours: the price then, and how much of it is ours. */
+    private static final java.util.Map<MerchantOffer, int[]> PRICES = new java.util.WeakHashMap<>();
+
     /** Better prices for friends of the far lands, worse ones for those who smell. */
     @SubscribeEvent
     public static void trade(PlayerContainerEvent.Open e) {
@@ -655,14 +659,19 @@ public final class PerkEvents {
         if (p == null || !(e.getContainer() instanceof MerchantMenu m)) return;
         SoulData d = SoulStore.get(p);
         double less = Perks.sum(p, d, "price") - (d.live.on("grudge", p.level().getGameTime()) ? 25 : 0);
-        if (less == 0) return;
+        if (less == 0 && PRICES.isEmpty()) return;
         // after the villager has worked out its own prices and sent them
         Things.add(new Things.Later(p, 1, q -> {
             if (q.containerMenu != m) return;
             for (MerchantOffer o : m.getOffers()) {
+                // villagers forget special prices when the window closes, travelling traders don't: take back the last one first
+                int[] last = PRICES.remove(o);
+                if (last != null && o.getSpecialPriceDiff() == last[0]) o.addToSpecialPriceDiff(last[1]);
+                if (less == 0) continue;
                 int n = (int) Math.round(o.getBaseCostA().getCount() * less / 100);
                 if (n == 0 && less != 0 && o.getBaseCostA().getCount() > 1) n = less > 0 ? 1 : -1;
                 o.addToSpecialPriceDiff(-n);
+                if (n != 0) PRICES.put(o, new int[]{o.getSpecialPriceDiff(), n});
             }
             q.sendMerchantOffers(m.containerId, m.getOffers(), m.getTraderLevel(), m.getTraderXp(), m.showProgressBar(), m.canRestock());
         }));

@@ -35,12 +35,14 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = SoulCards.MODID, value = Dist.CLIENT)
 public final class InventoryCards {
-    private static final int SIZE = 20, STEP = 22, COLUMNS = 4, BOOK = SoulData.SLOTS;
+    private static final int SIZE = 20, STEP = 22, COLUMNS = 7, ROWS = 6, BOOK = SoulData.SLOTS;
 
     /** The slot whose list of cards is open, -1 = none. */
     private static int open = -1;
     /** We took the last mouse press, so the inventory must not see its release (it would drop a held item). */
     private static boolean tookPress;
+    /** First visible row of the list. */
+    private static int scroll;
     private static boolean ownTooltip;
 
     private InventoryCards() {}
@@ -77,7 +79,7 @@ public final class InventoryCards {
     }
 
     private static int listHeight(int cards) {
-        return Math.max(1, (cards + COLUMNS - 1) / COLUMNS) * STEP + 6;
+        return Math.min(ROWS, Math.max(1, (cards + COLUMNS - 1) / COLUMNS)) * STEP + 6;
     }
 
     private static boolean in(double mx, double my, int x, int y, int w, int h) {
@@ -90,6 +92,15 @@ public final class InventoryCards {
         return out;
     }
 
+    private static int lastRow(int cards) {
+        return Math.max(0, (cards + COLUMNS - 1) / COLUMNS - ROWS);
+    }
+
+    private static int visible(List<Card> cards) {
+        scroll = Math.max(0, Math.min(scroll, lastRow(cards.size())));
+        return Math.min(COLUMNS * ROWS, cards.size() - scroll * COLUMNS);
+    }
+
     /** Index of the bar button under the mouse, or -1. */
     private static int barAt(AbstractContainerScreen<?> s, double mx, double my) {
         for (int i = 0; i <= BOOK; i++) if (in(mx, my, x(s, i), y(s, i), SIZE, SIZE)) return i;
@@ -98,8 +109,8 @@ public final class InventoryCards {
 
     private static Card listAt(AbstractContainerScreen<?> s, double mx, double my) {
         List<Card> cards = owned();
-        for (int i = 0; i < cards.size(); i++) {
-            if (in(mx, my, listX(s) + 4 + i % COLUMNS * STEP, listY(s) + 4 + i / COLUMNS * STEP, SIZE, SIZE)) return cards.get(i);
+        for (int i = 0; i < visible(cards); i++) {
+            if (in(mx, my, listX(s) + 4 + i % COLUMNS * STEP, listY(s) + 4 + i / COLUMNS * STEP, SIZE, SIZE)) return cards.get(i + scroll * COLUMNS);
         }
         return null;
     }
@@ -161,8 +172,12 @@ public final class InventoryCards {
             return null;
         }
         Card hover = listAt(s, mx, my);
-        for (int i = 0; i < cards.size(); i++) {
-            Card c = cards.get(i);
+        if (lastRow(cards.size()) > 0) {
+            int bar = Math.max(8, (h - 4) * ROWS / (lastRow(cards.size()) + ROWS)), at = y + 2 + (h - 4 - bar) * scroll / lastRow(cards.size());
+            g.fill(x + w - 3, at, x + w - 1, at + bar, 0xFF8A84A8);
+        }
+        for (int i = 0; i < visible(cards); i++) {
+            Card c = cards.get(i + scroll * COLUMNS);
             int cx = x + 4 + i % COLUMNS * STEP, cy = y + 4 + i / COLUMNS * STEP;
             cell(g, cx, cy, c, c == hover ? 0xFFFFFFFF : ClientSoul.DATA.has(c) ? 0xFFFFC83D : 0xFF3A3650);
         }
@@ -179,7 +194,7 @@ public final class InventoryCards {
         List<Component> out = new ArrayList<>();
         out.add(c.title().withStyle(st -> st.withColor(c.color).withBold(true)).append(Component.literal("  Lv." + ClientSoul.DATA.level(c)).withStyle(ChatFormatting.GRAY)));
         wrap(out, c.text("personality"), ChatFormatting.GRAY);
-        wrap(out, c.text("ability"), ChatFormatting.WHITE);
+        wrap(out, SoulScreen.ability(c), ChatFormatting.WHITE);
         for (Component up : SoulScreen.upgrades(c)) wrap(out, up, ChatFormatting.AQUA);
         wrap(out, c.text("weakness"), ChatFormatting.RED);
         out.add(Component.translatable("inventory.soulcards." + action).withStyle(ChatFormatting.YELLOW));
@@ -212,6 +227,14 @@ public final class InventoryCards {
     public static void released(ScreenEvent.MouseButtonReleased.Pre e) {
         if (!tookPress) return;
         tookPress = false;
+        e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void scrolled(ScreenEvent.MouseScrolled.Pre e) {
+        AbstractContainerScreen<?> s = inventory(e.getScreen());
+        if (s == null || open < 0 || !in(e.getMouseX(), e.getMouseY(), listX(s), listY(s), listWidth(), listHeight(owned().size()))) return;
+        scroll = Math.max(0, Math.min(scroll - (int) Math.signum(e.getScrollDelta()), lastRow(owned().size())));
         e.setCanceled(true);
     }
 

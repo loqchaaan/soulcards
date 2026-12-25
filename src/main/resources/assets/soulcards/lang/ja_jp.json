@@ -278,6 +278,8 @@
   "screen.soulcards.filter.owned": "持っている",
   "screen.soulcards.filter.tip": "クリックで切り替え（右クリックで前へ）",
   "screen.soulcards.search": "名前や効果で探す",
+  "screen.soulcards.skill": "【%s】%s",
+  "screen.soulcards.skill.key": "【%s・技キー】%s",
   "card.soulcards.alexsmobs.grizzly_bear": "グリズリー",
   "card.soulcards.alexsmobs.grizzly_bear.skill": "蜂蜜の怒り",
   "card.soulcards.alexsmobs.grizzly_bear.personality": "縄張りに厳しい蜂蜜好き。心を許すと戦友になる",
