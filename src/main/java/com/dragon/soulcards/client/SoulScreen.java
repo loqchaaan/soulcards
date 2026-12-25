@@ -337,17 +337,24 @@ public class SoulScreen extends Screen {
         int x = left, y = windowY();
         box(g, x, y, W, windowH(), 0xFF161420, 0xFF8A84A8);
         y += 4;
-        Map<String, Component> state = new java.util.LinkedHashMap<>(), skill = new java.util.LinkedHashMap<>(), source = new java.util.LinkedHashMap<>(), group = new java.util.LinkedHashMap<>(), mod = new java.util.LinkedHashMap<>();
+        Map<String, Component> state = new java.util.LinkedHashMap<>(), skill = new java.util.LinkedHashMap<>(), role = new java.util.LinkedHashMap<>(), attack = new java.util.LinkedHashMap<>(), source = new java.util.LinkedHashMap<>(), group = new java.util.LinkedHashMap<>(), mod = new java.util.LinkedHashMap<>();
         for (String s : List.of(Codex.OWNED, Codex.MISSING, Codex.UPGRADE, Codex.RAINBOW, Codex.STAR)) state.put(s, Component.translatable("screen.soulcards.filter." + s));
         for (String s : List.of(Codex.KEY, Codex.ALWAYS)) skill.put(s, Component.translatable("screen.soulcards.filter." + s));
+        for (Codex.Role r : Codex.Role.values()) role.put(Codex.role(r), r.title());
+        for (Codex.Attack k : Codex.Attack.values()) attack.put(Codex.attack(k), k.title());
         for (Card.Source s : Codex.SOURCES) source.put(Codex.source(s), Codex.sourceName(s));
         for (Codex.Group k : Codex.Group.values()) group.put(Codex.group(k), k.title());
         for (String m : Codex.mods(Card.available())) mod.put("mod:" + m, Codex.modName(m));
-        y = chips(g, "state", state, y, 5);
-        y = chips(g, "skill", skill, y, 5);
-        y = chips(g, "source", source, y, 6);
-        y = chips(g, "group", group, y, 5);
-        chips(g, "mod", mod, y, 5);
+        // state and skill share a line
+        chips(g, "state", state, left + 8, y, 205, 5);
+        y = chips(g, "skill", skill, left + 217, y, 89, 2);
+        y = chips(g, "role", role, left + 8, y, W - 14, 7);
+        // what kind of attack: right below, no heading of its own
+        line(g, Component.literal("└"), left + 11, y, 10, DIM);
+        y = chips(g, null, attack, left + 22, y - 2, W - 28, 6);
+        y = chips(g, "source", source, left + 8, y, W - 14, 6);
+        y = chips(g, "group", group, left + 8, y, W - 14, 5);
+        chips(g, "mod", mod, left + 8, y, W - 14, 5);
         int by = top + H - 17;
         Component count = page.hidden() > 0 ? Component.translatable("screen.soulcards.filter.count_hidden", page.total(), page.hidden()) : Component.translatable("screen.soulcards.filter.count", page.total());
         line(g, count, x + 8, by + 3, 160, LEVEL);
@@ -359,12 +366,14 @@ public class SoulScreen extends Screen {
     }
 
     /** A heading and its filters; returns where the next one starts. */
-    private int chips(GuiGraphics g, String title, Map<String, Component> filters, int y, int columns) {
-        g.drawString(font, Component.translatable("screen.soulcards.filter.by." + title), left + 8, y, DIM);
-        y += 10;
-        int step = (W - 14) / columns, i = 0;
+    private int chips(GuiGraphics g, String title, Map<String, Component> filters, int x, int y, int w, int columns) {
+        if (title != null) {
+            line(g, Component.translatable("screen.soulcards.filter.by." + title), x, y, w, DIM);
+            y += 10;
+        }
+        int step = w / columns, i = 0;
         for (var f : filters.entrySet()) {
-            chip(left + 8 + i % columns * step, y + i / columns * 13, step - 2, f.getValue(), null, codex.filters.contains(f.getKey()), () -> {
+            chip(x + i % columns * step, y + i / columns * 13, step - 2, f.getValue(), null, codex.filters.contains(f.getKey()), () -> {
                 codex.toggle(f.getKey());
                 changed();
             });

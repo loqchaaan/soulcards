@@ -179,6 +179,17 @@ final class ClientCodex {
         });
         steps.add(() -> {});
         steps.add(() -> press(true, text("filter.clear")));
+        // attacks, then only those with a bow, then only the ones with a key as well
+        steps.add(() -> press(true, text("role.attack")));
+        steps.add(() -> {
+            yes(page().total() == 221, "attacks: " + page().total());
+            press(true, text("attack.bow"));
+        });
+        steps.add(() -> {
+            yes(page().total() == 20 && page().cards().stream().allMatch(c -> Codex.attacks(c).contains(Codex.Attack.BOW)), "with a bow: " + page().total());
+            layout(true, "filter with roles");
+            press(true, text("filter.clear"));
+        });
         steps.add(() -> {
             yes(page().total() == all && Codex.get().filters.isEmpty(), "cleared");
             // next to the window: only closes it

@@ -72,6 +72,8 @@ public class Cards {
             n++;
         }
         Files.writeString(Path.of("src/main/resources/data/soulcards/cards.txt"), cards);
+        Path data = Path.of(a[0]).resolveSibling("data");
+        Files.writeString(Path.of("src/main/resources/data/soulcards/roles.txt"), roles(data.resolve("roles.tsv"), data.resolve("attacks.tsv")));
         lang("ja_jp", ja);
         lang("en_us", en);
         System.out.println(n + " cards");
@@ -79,6 +81,30 @@ public class Cards {
 
     static String name(String mob) {
         return get(mob, "ja").replace("（仮）", "").replace("（従者）", "の従者");
+    }
+
+    static final Map<String, String> ROLE = Map.of("攻撃", "ATTACK", "守り", "GUARD", "回復", "HEAL", "移動", "MOVE", "足止め", "HOLD", "仲間の強化", "ALLIES", "暮らし", "LIFE"),
+        ATTACK = Map.of("殴る", "MELEE", "技の攻撃", "SKILL", "毒・炎", "POISON", "弓・投げ物", "BOW", "反撃", "COUNTER", "影・手下", "MINION");
+
+    /** What each card is for, as decided in the list (mob-traits/役割の振り分け案.md): card | roles | kinds of attack. */
+    static String roles(Path roles, Path attacks) throws Exception {
+        Map<String, String> kinds = new HashMap<>();
+        for (String l : Files.readAllLines(attacks)) kinds.put(l.split("\t")[0], translate(l.split("\t")[1], ATTACK));
+        StringBuilder b = new StringBuilder("# Made by tools/Cards.java from the list of mobs: don't edit.\n");
+        for (String l : Files.readAllLines(roles)) {
+            String[] p = l.split("\t");
+            String mine = translate(p[1], ROLE), kind = kinds.remove(p[0]);
+            if (Arrays.asList(mine.split(",")).contains("ATTACK") != (kind != null)) throw new IllegalStateException("attack or not: " + p[0]);
+            b.append(String.join(" | ", p[0], mine, kind == null ? "-" : kind)).append("\n");
+        }
+        if (!kinds.isEmpty()) throw new IllegalStateException("no such cards: " + kinds.keySet());
+        return b.toString();
+    }
+
+    static String translate(String names, Map<String, String> to) {
+        List<String> out = new ArrayList<>();
+        for (String n : names.split(",")) out.add(Objects.requireNonNull(to.get(n), n));
+        return String.join(",", out);
     }
 
     /** The name without kanji (tools/yomi.txt). */

@@ -175,6 +175,33 @@ public class CodexTests {
         h.succeed();
     }
 
+    /** The numbers of the list the player agreed to (mob-traits), and some cards of it. */
+    @GameTest(template = "empty")
+    public static void codexRoles(GameTestHelper h) {
+        SoulData d = new SoulData();
+        for (Card c : ALL) d.add(c);
+        for (Card c : ALL) check(!Codex.roles(c).isEmpty() && Codex.roles(c).contains(Codex.Role.ATTACK) == !Codex.attacks(c).isEmpty(), c.id + " has no role, or an odd one");
+        int[] roles = {221, 109, 45, 88, 82, 18, 73}, attacks = {82, 72, 40, 20, 16, 15};
+        for (Codex.Role r : Codex.Role.values()) check(only(d, Codex.role(r)).size() == roles[r.ordinal()], r + ": " + only(d, Codex.role(r)).size());
+        for (Codex.Attack k : Codex.Attack.values()) check(only(d, Codex.attack(k)).size() == attacks[k.ordinal()], k + ": " + only(d, Codex.attack(k)).size());
+        // any attack is an attack, so both together show the same
+        check(only(d, "role:ATTACK", "attack:BOW").equals(only(d, "attack:BOW")), "attack, narrowed down to bows");
+        check(only(d, "attack:BOW", "attack:COUNTER").size() == 35, "bows or counters");
+        String[][] some = {{"minecraft:cat", "GUARD", ""}, {"minecraft:parrot", "HOLD,ATTACK", "MINION"}, {"exoticbirds:macaw", "LIFE", ""}, {"minecraft:bee", "ATTACK", "MELEE,POISON"}, {"farlanders:titan", "ATTACK,GUARD,HEAL,MOVE", "MELEE"},
+                {"creeper", "ATTACK,HOLD", "SKILL"}, {"lobster", "ATTACK", "COUNTER"}, {"goety:necromancer", "ATTACK", "MINION"}, {"minecraft:shulker", "ATTACK,HOLD", "BOW"}, {"minecraft:trader_llama", "ALLIES", ""}, {"minecraft:evoker", "GUARD,ATTACK", "MELEE"}};
+        for (String[] s : some) {
+            String is = String.join(",", Codex.roles(card(s[0])).stream().map(Enum::name).toList()), kind = String.join(",", Codex.attacks(card(s[0])).stream().map(Enum::name).toList());
+            check(is.equals(s[1]) && kind.equals(s[2]), s[0] + " is " + is + " / " + kind);
+        }
+        h.succeed();
+    }
+
+    private static List<Card> only(SoulData d, String... filters) {
+        Codex x = new Codex();
+        for (String f : filters) x.toggle(f);
+        return page(x, d).cards();
+    }
+
     private static String name(String key) {
         return Language.getInstance().getOrDefault(key + ".yomi", Language.getInstance().getOrDefault(key));
     }
@@ -198,12 +225,16 @@ public class CodexTests {
             each.put("mod:goety", c -> c.mobId.getNamespace().equals("goety"));
             each.put("group:BIRDS", c -> c.family.equals("bird") || c.family.equals("phoenix"));
             each.put("source:FISH", c -> c.source == Card.Source.FISH);
+            each.put("role:GUARD", c -> d.owns(c) && Codex.roles(c).contains(Codex.Role.GUARD));
+            each.put("role:ATTACK", c -> d.owns(c) && Codex.roles(c).contains(Codex.Role.ATTACK));
+            each.put("attack:BOW", c -> d.owns(c) && Codex.attacks(c).contains(Codex.Attack.BOW));
             // alone, and every two together
             for (String a : each.keySet()) for (String b : each.keySet()) {
                 Codex x = new Codex();
                 x.toggle(a);
                 if (!b.equals(a)) x.toggle(b);
-                Predicate<Card> want = x.filters.contains(a) ? each.get(a).and(each.get(b)) : each.get(b);
+                // two of a kind: either of them
+                Predicate<Card> want = !x.filters.contains(a) ? each.get(b) : a.startsWith("role:") && b.startsWith("role:") ? each.get(a).or(each.get(b)) : each.get(a).and(each.get(b));
                 List<Card> cards = page(x, d).cards();
                 check(new HashSet<>(cards).equals(new HashSet<>(ALL.stream().filter(want).toList())), a + " + " + b + " shows " + cards.size());
             }
@@ -224,14 +255,15 @@ public class CodexTests {
             check(page(x, d).total() == ALL.stream().filter(c -> d.owns(c) && d.level(c) < 3).count(), "with five shards every owned card can level up");
 
             // a kind of skill must not say anything about a missing card
-            int[] hidden = new int[2];
-            for (int i = 0; i < 2; i++) {
+            List<String> telling = new ArrayList<>(List.of(Codex.KEY, Codex.ALWAYS));
+            for (Codex.Role r : Codex.Role.values()) telling.add(Codex.role(r));
+            for (Codex.Attack k : Codex.Attack.values()) telling.add(Codex.attack(k));
+            for (String f : telling) {
                 x.filters.clear();
-                x.toggle(i == 0 ? Codex.KEY : Codex.ALWAYS);
+                x.toggle(f);
                 check(page(x, d).cards().stream().allMatch(d::owns), "only owned cards");
-                hidden[i] = page(x, d).hidden();
+                check(page(x, d).hidden() == ALL.stream().filter(c -> !d.owns(c)).count(), f + ": the hidden ones are all missing ones: " + page(x, d).hidden());
             }
-            check(hidden[0] == hidden[1] && hidden[0] == ALL.stream().filter(c -> !d.owns(c)).count(), "the hidden ones are all missing ones: " + hidden[0] + " " + hidden[1]);
             x.filters.clear();
             check(page(x, d).hidden() == 0, "nothing hidden");
 

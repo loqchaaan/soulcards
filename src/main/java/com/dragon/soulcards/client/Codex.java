@@ -8,11 +8,17 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.fml.ModList;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -74,6 +80,51 @@ public final class Codex {
         }
     }
 
+    /** What a card is good for. Decided card by card, see roles.txt. */
+    public enum Role {
+        ATTACK, GUARD, HEAL, MOVE, HOLD, ALLIES, LIFE;
+
+        Component title() {
+            return Component.translatable("screen.soulcards.role." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /** The cards with the role ATTACK are almost half of all. */
+    public enum Attack {
+        MELEE, SKILL, POISON, BOW, MINION, COUNTER;
+
+        Component title() {
+            return Component.translatable("screen.soulcards.attack." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /** The first one is the main one. */
+    private static final Map<Card, List<Role>> ROLES = new HashMap<>();
+    private static final Map<Card, List<Attack>> ATTACKS = new HashMap<>();
+
+    static {
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(Codex.class.getResourceAsStream("/data/soulcards/roles.txt"), StandardCharsets.UTF_8))) {
+            for (String line; (line = in.readLine()) != null; ) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] p = line.split("\\s*\\|\\s*");
+                Card c = Card.byId(p[0]);
+                if (c == null) throw new IllegalStateException("roles.txt: no card " + p[0]);
+                ROLES.put(c, Arrays.stream(p[1].split(",")).map(Role::valueOf).toList());
+                ATTACKS.put(c, p[2].equals("-") ? List.of() : Arrays.stream(p[2].split(",")).map(Attack::valueOf).toList());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public static List<Role> roles(Card c) {
+        return ROLES.getOrDefault(c, List.of());
+    }
+
+    public static List<Attack> attacks(Card c) {
+        return ATTACKS.getOrDefault(c, List.of());
+    }
+
     /** From the most to the least common way. */
     static final List<Card.Source> SOURCES = List.of(Card.Source.WATCH, Card.Source.SERVANT, Card.Source.KILL, Card.Source.FISH, Card.Source.BOSS, Card.Source.TALK);
     static final String OWNED = "owned", MISSING = "missing", UPGRADE = "upgrade", RAINBOW = "rainbow", STAR = "star", KEY = "key", ALWAYS = "always";
@@ -83,7 +134,7 @@ public final class Codex {
     public Order order = Order.MOD;
     public boolean reverse, ownedFirst, equippedFirst;
     public String search = "";
-    /** The names above, "mod:ID", "group:NAME" and "source:NAME". Of the last three kinds one of each is enough, all others have to fit. */
+    /** The names above, "mod:ID", "group:NAME", "source:NAME", "role:NAME" and "attack:NAME". Of the last five kinds one of each is enough, all others have to fit. */
     public final Set<String> filters = new HashSet<>();
     /** The headings whose cards are folded away: ORDER/KEY. */
     public final Set<String> folded = new HashSet<>();
@@ -130,19 +181,34 @@ public final class Codex {
         return "source:" + s.name();
     }
 
+    static String role(Role r) {
+        return "role:" + r.name();
+    }
+
+    static String attack(Attack a) {
+        return "attack:" + a.name();
+    }
+
     private boolean any(String kind, String mine) {
         return filters.contains(mine) || filters.stream().noneMatch(f -> f.startsWith(kind));
     }
 
+    /** Is there a filter that would tell what a missing card does? */
     private boolean skills() {
-        return filters.contains(KEY) || filters.contains(ALWAYS);
+        return filters.contains(KEY) || filters.contains(ALWAYS) || filters.stream().anyMatch(f -> f.startsWith("role:") || f.startsWith("attack:"));
+    }
+
+    private boolean skillFits(Card c) {
+        return !filters.contains(c.active() ? ALWAYS : KEY)
+                && (roles(c).stream().anyMatch(r -> any("role:", role(r))) || filters.stream().noneMatch(f -> f.startsWith("role:")))
+                && (attacks(c).stream().anyMatch(k -> any("attack:", attack(k))) || filters.stream().noneMatch(f -> f.startsWith("attack:")));
     }
 
     static boolean canUpgrade(SoulData d, Card c) {
         return d.owns(c) && d.level(c) < Balance.MAX_LEVEL && (d.spare(c) > 0 || d.shards >= Balance.SHARDS_PER_LEVEL);
     }
 
-    /** All but the kind of skill. */
+    /** All but what the skill is like. */
     private boolean fits(SoulData d, Card c) {
         return any("mod:", mod(c)) && any("group:", group(Group.of(c))) && any("source:", source(c.source))
                 && (!filters.contains(OWNED) || d.owns(c)) && (!filters.contains(MISSING) || !d.owns(c))
@@ -289,7 +355,7 @@ public final class Codex {
                     hidden++;
                     continue;
                 }
-                if (c.active() != filters.contains(KEY)) continue;
+                if (!skillFits(c)) continue;
             }
             total++;
             if (d.owns(c)) owned++;
@@ -306,7 +372,7 @@ public final class Codex {
         });
         // in the order of the slots
         if (!equipped.isEmpty()) {
-            List<Card> slots = java.util.Arrays.stream(d.slots).filter(equipped::contains).toList();
+            List<Card> slots = Arrays.stream(d.slots).filter(equipped::contains).toList();
             out.add(0, new Section("equipped", text("equipped"), slots, slots.size(), slots.size()));
         }
         return new Page(out, owned, total, hidden);
@@ -342,6 +408,8 @@ public final class Codex {
             Set<String> known = new HashSet<>(List.of(OWNED, MISSING, UPGRADE, RAINBOW, STAR, KEY, ALWAYS));
             for (Group g : EnumSet.allOf(Group.class)) known.add(group(g));
             for (Card.Source s : SOURCES) known.add(source(s));
+            for (Role r : Role.values()) known.add(role(r));
+            for (Attack k : Attack.values()) known.add(attack(k));
             kept.filters.removeIf(f -> !known.contains(f) && !mods.contains(f));
         }
         return kept;
