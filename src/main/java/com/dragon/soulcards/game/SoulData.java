@@ -1,18 +1,24 @@
 package com.dragon.soulcards.game;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -62,6 +68,19 @@ public final class SoulData {
     int swim, still, tired;
     /** The fishing hook with an electric float. */
     int floatHook = -1;
+    /** Mosquito: hits stored, and spider queen: an egg is ready. The client gets these two as well. */
+    public int blood;
+    public boolean egg;
+    int eggRest, back, eggTarget = -1;
+    /** Gorgon: who the player is looking at, and for how long. */
+    int gazeId = -1, gaze;
+    /** Toad + kiwi: the block with something in it, its open side, and until when. */
+    BlockPos treasure;
+    Direction treasureSide;
+    ResourceKey<Level> treasureLevel;
+    long treasureUntil;
+    /** Things of this player's cards that are flying right now. */
+    final List<Shot> shots = new ArrayList<>();
     private record Heal(long time, float amount) {}
     private final Deque<Heal> heals = new ArrayDeque<>();
 
@@ -167,6 +186,22 @@ public final class SoulData {
         return true;
     }
 
+    /** How much blood fits in. */
+    public int bloodMax() {
+        return hasB(Card.MOSQUITO) ? Balance.BLOOD_SHOT * 2 : Balance.BLOOD_SHOT;
+    }
+
+    public boolean bloodFull() {
+        return has(Card.MOSQUITO) && blood >= bloodMax();
+    }
+
+    /** What a card has stored is lost when it is taken off. */
+    void unequipped() {
+        if (!has(Card.CREEPER)) fuse = 0;
+        if (!has(Card.MOSQUITO)) blood = 0;
+        if (!has(Card.QUEEN)) egg = false;
+    }
+
     // ---- limits
 
     public int cooldown(String skill, long now) {
@@ -221,7 +256,17 @@ public final class SoulData {
         return t;
     }
 
+    /** The saved data and what the HUD shows besides. */
+    public CompoundTag forClient() {
+        CompoundTag t = save();
+        t.putInt("blood", blood);
+        t.putBoolean("egg", egg);
+        return t;
+    }
+
     public void load(CompoundTag t) {
+        blood = t.getInt("blood");
+        egg = t.getBoolean("egg");
         read(t.getCompound("copies"), copies);
         read(t.getCompound("levels"), levels);
         read(t.getCompound("kills"), kills);

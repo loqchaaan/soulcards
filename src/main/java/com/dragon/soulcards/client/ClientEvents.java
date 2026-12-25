@@ -106,6 +106,7 @@ public final class ClientEvents {
             return;
         }
         if (skills.size() == 1) {
+            held = 0;
             if (tapped) use(skills.get(0));
             return;
         }

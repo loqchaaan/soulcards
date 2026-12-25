@@ -6,7 +6,9 @@ import net.minecraft.network.chat.MutableComponent;
 /** Hidden combos: two cards that make a new skill together. */
 public enum Combo {
     BOMB_EGG("bomb_egg", Card.CREEPER, Card.CHICKEN),
-    ELECTRIC_FLOAT("electric_float", Card.PLATYPUS, Card.MINNOW);
+    ELECTRIC_FLOAT("electric_float", Card.PLATYPUS, Card.MINNOW),
+    TREASURE_TONGUE("treasure_tongue", Card.TOAD, Card.KIWI),
+    BLOOD_CRADLE("blood_cradle", Card.MOSQUITO, Card.QUEEN);
 
     public final String id;
     public final Card a, b;

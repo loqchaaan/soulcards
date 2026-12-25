@@ -3,6 +3,8 @@ package com.dragon.soulcards.game;
 import com.dragon.soulcards.SoulCards;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -11,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -19,10 +22,11 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionUtils;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -30,6 +34,8 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -40,10 +46,13 @@ final class Passives {
 
     static void tick(ServerPlayer p, SoulData d) {
         swimming(p, d);
+        gaze(p, d);
         attributes(p, d);
         slide(p, d);
         fishing(p, d);
         echo(p, d);
+        brood(p, d);
+        treasure(p, d);
         if (d.has(Card.ICY_SPIDER) && p.getTicksFrozen() > 0) p.setTicksFrozen(0);
         if (d.horn != null && (d.hornHits <= 0 || p.level().getGameTime() > d.hornDry || !d.has(Card.RHINO))) d.horn = null;
         d.lastX = p.getX();
@@ -54,6 +63,7 @@ final class Passives {
 
     private static final UUID HEALTH = UUID.fromString("5b0c1b5e-6e1c-4b53-9d0a-8a8a3f1c0001");
     private static final UUID SPEED = UUID.fromString("5b0c1b5e-6e1c-4b53-9d0a-8a8a3f1c0002");
+    private static final UUID STARE = UUID.fromString("5b0c1b5e-6e1c-4b53-9d0a-8a8a3f1c0004");
     private static final UUID SWIM = UUID.fromString("5b0c1b5e-6e1c-4b53-9d0a-8a8a3f1c0003");
 
     static void attributes(ServerPlayer p, SoulData d) {
@@ -62,6 +72,8 @@ final class Passives {
         if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());
         boolean land = d.has(Card.HIPPOCAMPUS) && !p.isInWater();
         set(p, Attributes.MOVEMENT_SPEED, SPEED, land ? Balance.HIPPO_LAND : 0, AttributeModifier.Operation.MULTIPLY_TOTAL);
+        // gorgon: no running while staring
+        set(p, Attributes.MOVEMENT_SPEED, STARE, d.gaze >= Balance.GAZE_START && p.isSprinting() ? Balance.GAZE_SPEED : 0, AttributeModifier.Operation.MULTIPLY_TOTAL);
         double swim = 0;
         if (d.has(Card.HIPPOCAMPUS)) swim += d.at(Card.HIPPOCAMPUS, Balance.HIPPO_SWIM);
         if (d.has(Card.TUNA)) swim += d.tired > 0 ? Balance.TUNA_TIRED_SWIM
@@ -196,19 +208,161 @@ final class Passives {
 
     // ---- kiwi
 
-    private static final ResourceLocation DIG = ResourceLocation.tryParse(SoulCards.MODID + ":gameplay/kiwi_dig");
+    private static final ResourceLocation DIG = new ResourceLocation(SoulCards.MODID, "gameplay/kiwi_dig"), TREASURE = new ResourceLocation(SoulCards.MODID, "gameplay/kiwi_treasure");
 
     static void dug(ServerPlayer p, BlockState state, BlockPos pos) {
         SoulData d = SoulStore.get(p);
         if (!d.has(Card.KIWI) || p.getAbilities().instabuild) return;
+        if (pos.equals(d.treasure) && p.level().dimension() == d.treasureLevel) {
+            d.treasure = null;
+            find(p, pos, TREASURE, false);
+            return;
+        }
         if (!state.is(BlockTags.DIRT) && !state.is(Blocks.GRASS) && !state.is(Blocks.TALL_GRASS) && !state.is(Blocks.FERN)) return;
         if (p.getRandom().nextDouble() >= d.at(Card.KIWI, Balance.KIWI_CHANCE)) return;
-        ServerLevel level = p.serverLevel();
-        for (ItemStack s : level.getServer().getLootData().getLootTable(DIG).getRandomItems(new LootParams.Builder(level).create(LootContextParamSets.EMPTY))) {
-            Block.popResource(level, pos, s);
-        }
-        level.playSound(null, pos, SoundEvents.CHICKEN_EGG, SoundSource.PLAYERS, 0.6F, 1.5F);
+        find(p, pos, DIG, true);
     }
+
+    private static void find(ServerPlayer p, BlockPos pos, ResourceLocation loot, boolean mark) {
+        ServerLevel level = p.serverLevel();
+        if (!level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
+        for (ItemStack s : level.getServer().getLootData().getLootTable(loot).getRandomItems(new LootParams.Builder(level).create(LootContextParamSets.EMPTY))) {
+            ItemEntity e = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, s, 0, 0.1, 0);
+            e.setDefaultPickUpDelay();
+            if (mark) e.getPersistentData().putUUID(Skills.DUG, p.getUUID());
+            level.addFreshEntity(e);
+        }
+        level.playSound(null, pos, mark ? SoundEvents.CHICKEN_EGG : SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6F, 1.5F);
+    }
+
+    /** Toad + kiwi: the next find is somewhere in the ground nearby. Returns false if there is no ground. */
+    static boolean hideTreasure(ServerPlayer p, SoulData d) {
+        int r = Balance.TREASURE_RANGE;
+        List<BlockPos> places = new ArrayList<>();
+        for (BlockPos b : BlockPos.betweenClosed(p.blockPosition().offset(-r, -r, -r), p.blockPosition().offset(r, r, r))) {
+            if (p.level().getBlockState(b).is(BlockTags.DIRT) && openSide(p, b) != null) places.add(b.immutable());
+        }
+        if (places.isEmpty()) return false;
+        d.treasure = places.get(p.getRandom().nextInt(places.size()));
+        d.treasureSide = openSide(p, d.treasure);
+        d.treasureLevel = p.level().dimension();
+        d.treasureUntil = p.level().getGameTime() + Balance.TREASURE_TIME;
+        Souls.tell(p, Component.translatable("message.soulcards.treasure").withStyle(ChatFormatting.YELLOW));
+        p.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1, 1.3F);
+        return true;
+    }
+
+    /** The side the sparkles are seen on, best the top; null if the block is buried. */
+    private static Direction openSide(ServerPlayer p, BlockPos b) {
+        for (Direction s : new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            if (p.level().getBlockState(b.relative(s)).getCollisionShape(p.level(), b.relative(s)).isEmpty()) return s;
+        }
+        return null;
+    }
+
+    /** Only this player sees the sparkles. */
+    private static void treasure(ServerPlayer p, SoulData d) {
+        if (d.treasure == null || p.tickCount % 5 != 0) return;
+        if (p.level().getGameTime() > d.treasureUntil || p.level().dimension() != d.treasureLevel || !d.has(Combo.TREASURE_TONGUE)
+                || !p.level().isLoaded(d.treasure) || !p.level().getBlockState(d.treasure).is(BlockTags.DIRT)) {
+            d.treasure = null;
+            return;
+        }
+        Vec3 v = Vec3.atCenterOf(d.treasure).relative(d.treasureSide, 0.65);
+        p.serverLevel().sendParticles(p, ParticleTypes.WAX_ON, true, v.x, v.y, v.z, 3, 0.2, 0.2, 0.2, 0.5);
+        p.serverLevel().sendParticles(p, ParticleTypes.END_ROD, true, v.x, v.y, v.z, 1, 0.1, 0.1, 0.1, 0.02);
+    }
+
+    // ---- spider queen
+
+    /** Hit by someone: an egg, if there is none yet. */
+    static void layEgg(ServerPlayer p, SoulData d, LivingEntity attacker) {
+        if (!d.has(Card.QUEEN)) return;
+        d.eggRest = Balance.EGG_REST;
+        d.back = 0;
+        d.eggTarget = attacker.getId();
+        long now = p.level().getGameTime();
+        if (d.egg || d.cooldown(Card.QUEEN.id, now) > 0 || !p.isAlive()) return;
+        d.egg = true;
+        d.startCooldown(Card.QUEEN.id, now, Balance.EGG_COOLDOWN);
+        Souls.sync(p);
+        Souls.tell(p, Component.translatable("message.soulcards.egg").withStyle(ChatFormatting.LIGHT_PURPLE));
+        p.level().playSound(null, p, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 0.8F, 1.4F);
+    }
+
+    /** Walking backwards hatches the egg. The server only sees where the player went, not the keys. */
+    private static void brood(ServerPlayer p, SoulData d) {
+        if (!d.egg || !d.has(Card.QUEEN)) return;
+        if (d.eggRest > 0) {
+            d.eggRest--;
+            return;
+        }
+        float yaw = p.getYRot() * Mth.DEG_TO_RAD;
+        double along = -Mth.sin(yaw) * (p.getX() - d.lastX) + Mth.cos(yaw) * (p.getZ() - d.lastZ);
+        if (along < -0.04 && !p.isPassenger()) d.back++;
+        else if (along > 0.02) d.back = 0;
+        if (d.back < Balance.EGG_BACK) return;
+        d.back = 0;
+        LivingEntity target = p.level().getEntity(d.eggTarget) instanceof LivingEntity e && Skills.isFoe(p, e) && e.distanceTo(p) <= Balance.BROOD_RANGE ? e
+                : Skills.nearestFoe(p, p.position(), Balance.BROOD_RANGE);
+        if (target == null) return;
+        d.egg = false;
+        Shot.spiderling(p, d, target, 1);
+        Souls.sync(p);
+    }
+
+    // ---- gorgon
+
+    private static final Map<LivingEntity, Long> STUNNED = new WeakHashMap<>(), STUN_OVER = new WeakHashMap<>();
+
+    static boolean isStunned(LivingEntity e) {
+        if (STUNNED.isEmpty()) return false;
+        Long until = STUNNED.get(e);
+        if (until == null) return false;
+        if (e.level().getGameTime() < until) return true;
+        STUNNED.remove(e);
+        return false;
+    }
+
+    /** Stops a mob, unless that happened only a short while ago. Bosses only get slower. */
+    static boolean stun(ServerPlayer p, LivingEntity e, int ticks) {
+        long now = e.level().getGameTime();
+        if (!canStun(e, now)) return false;
+        boolean boss = Skills.isBoss(e);
+        STUN_OVER.put(e, now + (boss ? Balance.GAZE_BOSS_SLOW : ticks) + Balance.STUN_IMMUNE);
+        if (boss) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Balance.GAZE_BOSS_SLOW, 1), p);
+        else STUNNED.put(e, now + ticks);
+        return true;
+    }
+
+    private static boolean canStun(LivingEntity e, long now) {
+        return now >= STUN_OVER.getOrDefault(e, Long.MIN_VALUE);
+    }
+
+    private static void gaze(ServerPlayer p, SoulData d) {
+        long now = p.level().getGameTime();
+        LivingEntity e = !d.has(Card.GORGON) ? null : Skills.aimed(p, LivingEntity.class, Balance.GAZE_RANGE, 0.3, t -> Skills.isFoe(p, t) && canStun(t, now));
+        if (e == null || e.getId() != d.gazeId) {
+            d.gazeId = e == null ? -1 : e.getId();
+            d.gaze = 0;
+            if (e == null) return;
+        }
+        int need = d.at(Card.GORGON, Balance.GAZE);
+        d.gaze++;
+        if (d.gaze < need) {
+            if (d.gaze < Balance.GAZE_START || d.gaze % 3 != 0) return;
+            int done = d.gaze * 10 / need;
+            Souls.tell(p, Component.translatable("message.soulcards.gaze", e.getDisplayName(), "■".repeat(done) + "□".repeat(10 - done)));
+            p.serverLevel().sendParticles(STONE, e.getX(), e.getY(0.5), e.getZ(), done, e.getBbWidth() / 3, e.getBbHeight() / 4, e.getBbWidth() / 3, 0);
+            return;
+        }
+        d.gaze = 0;
+        if (!stun(p, e, d.hasB(Card.GORGON) ? Balance.STUN_LONG : Balance.STUN)) return;
+        p.serverLevel().sendParticles(STONE, e.getX(), e.getY(0.5), e.getZ(), 40, e.getBbWidth() / 2, e.getBbHeight() / 3, e.getBbWidth() / 2, 0.05);
+        p.level().playSound(null, e, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.5F, 0.6F);
+    }
+
+    private static final BlockParticleOption STONE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState());
 
     // ---- bluejay
 
@@ -238,13 +392,20 @@ final class Passives {
                 && Skills.heal(p, d, Math.min(Balance.BAT_MAX, amount * Balance.BAT_SHARE)) > 0) {
             d.startCooldown(Card.BAT.id, now, d.at(Card.BAT, Balance.BAT_COOLDOWN));
         }
+        if (d.has(Card.MOSQUITO) && d.blood < d.bloodMax()) {
+            d.blood++;
+            boolean full = d.bloodFull();
+            Souls.tell(p, Component.translatable(full ? "message.soulcards.blood_full" : "message.soulcards.blood", d.blood, d.bloodMax()).withStyle(ChatFormatting.RED));
+            if (full) p.playNotifySound(SoundEvents.HONEY_DRINK, SoundSource.PLAYERS, 1, 0.7F);
+            Souls.sync(p);
+        }
         if (!target.isAlive()) return;
         if (d.has(Card.ICY_SPIDER)) target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, d.at(Card.ICY_SPIDER, Balance.ICY_SLOW)), p);
         if (d.has(Card.CRYPT_SLIME)) {
             SLIMED.put(target, now + d.at(Card.CRYPT_SLIME, Balance.SLIME_MARK));
             p.serverLevel().sendParticles(ParticleTypes.ITEM_SLIME, target.getX(), target.getY(0.6), target.getZ(), 6, 0.3, 0.3, 0.3, 0);
         }
-        if (d.horn != null && d.has(Card.RHINO)) {
+        if (d.horn != null && d.hornHits > 0 && d.has(Card.RHINO)) {
             int time = d.hasB(Card.RHINO) ? Balance.HORN_EFFECT_LONG : Balance.HORN_EFFECT;
             target.addEffect(new MobEffectInstance(d.horn.getEffect(), time, d.horn.getAmplifier()), p);
             Souls.tell(p, Component.translatable("message.soulcards.horn", d.horn.getEffect().getDisplayName(), --d.hornHits).withStyle(ChatFormatting.LIGHT_PURPLE));

@@ -68,10 +68,20 @@ final class SoulHud {
                 g.drawCenteredString(mc.font, key, x + 9, y - 11, 0xFFE27A);
             }
             cooldown(mc.font, g, x, y, d.cooldown(c.id, now), d.cooldownLength(c.id));
+            // what the card has stored: blood (bright when full), an egg
+            if (c == Card.MOSQUITO && d.blood > 0) stored(mc.font, g, x, y, String.valueOf(d.blood), d.bloodFull() ? 0xFF4050 : 0xE8A0A0);
+            if (c == Card.QUEEN && d.egg) stored(mc.font, g, x, y, "●", 0xF0E4FF);
         }
         for (Combo c : d.combos) {
             if (d.has(c)) cooldown(mc.font, g, 4 + slotOf(d, c.b) * 20, y, d.cooldown(c.id, now), d.cooldownLength(c.id));
         }
+    }
+
+    private static void stored(Font font, GuiGraphics g, int x, int y, String text, int color) {
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 250);
+        g.drawString(font, text, x + 18 - font.width(text), y + 10, color);
+        g.pose().popPose();
     }
 
     private static int slotOf(SoulData d, Card c) {

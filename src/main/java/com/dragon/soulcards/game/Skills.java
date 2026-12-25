@@ -6,18 +6,27 @@ import com.dragon.soulcards.network.Net;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -32,10 +41,15 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.Tags;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -62,6 +76,8 @@ public final class Skills {
         if (c == Card.ENDERMAN) warp(p, d);
         if (c == Card.PLATYPUS) sense(p, d);
         if (c == Card.RHINO) paintHorn(p, d);
+        if (c == Card.MOSQUITO) bloodShot(p, d);
+        if (c == Card.TOAD) tongue(p, d);
     }
 
     private static void fail(ServerPlayer p, Component why) {
@@ -134,10 +150,59 @@ public final class Skills {
         }
     }
 
+    /** The same, even right after another hit. For the few big hits that have to be earned first. */
+    static void freshDamage(ServerPlayer p, LivingEntity target, float amount) {
+        target.invulnerableTime = 0;
+        cardDamage(p, target, amount);
+    }
+
     static boolean isFoe(ServerPlayer p, LivingEntity e) {
-        if (e == p || e instanceof Player || !e.isAlive()) return false;
-        if (e instanceof OwnableEntity o && o.getOwnerUUID() != null) return false;
-        return e instanceof Enemy || e instanceof Mob m && m.getTarget() == p;
+        if (e == p || e instanceof Player || !e.isAlive() || isPet(p, e)) return false;
+        return e instanceof Enemy || e instanceof Mob m && m.getTarget() == p || owner(p, e) instanceof Enemy;
+    }
+
+    /** Belongs to a player. Other mods also use the owner for the helpers of enemies: those are no pets. */
+    static boolean isPet(ServerPlayer p, LivingEntity e) {
+        if (!(e instanceof OwnableEntity o) || o.getOwnerUUID() == null) return false;
+        Entity owner = owner(p, e);
+        // an owner who isn't there: a player who is offline, or an enemy that is already dead
+        return owner instanceof Player || owner == null && !(e instanceof Mob m && !(e instanceof TamableAnimal) && m.getTarget() == p);
+    }
+
+    private static Entity owner(ServerPlayer p, LivingEntity e) {
+        if (!(e instanceof OwnableEntity o) || o.getOwnerUUID() == null) return null;
+        Player player = p.server.getPlayerList().getPlayer(o.getOwnerUUID());
+        return player != null ? player : p.serverLevel().getEntity(o.getOwnerUUID());
+    }
+
+    private static final TagKey<EntityType<?>> MINI_BOSSES = TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("goety", "mini_bosses"));
+
+    /** Too strong to be pulled or stopped. */
+    static boolean isBoss(LivingEntity e) {
+        Card c = Card.byMob(e.getType());
+        return c != null && c.source == Card.Source.BOSS || e.getMaxHealth() >= Balance.BOSS_HEALTH
+                || e.getType().is(Tags.EntityTypes.BOSSES) || e.getType().is(MINI_BOSSES);
+    }
+
+    /** The nearest of these the player looks straight at (give or take the margin), or null. */
+    static <T extends Entity> T aimed(ServerPlayer p, Class<T> type, double range, double margin, Predicate<T> what) {
+        Vec3 eye = p.getEyePosition(), end = eye.add(p.getLookAngle().scale(range));
+        T best = null;
+        double nearest = Double.MAX_VALUE;
+        for (T e : p.level().getEntitiesOfClass(type, new AABB(eye, end).inflate(margin + 0.5), what)) {
+            AABB box = e.getBoundingBox().inflate(margin);
+            double far = box.contains(eye) ? 0 : box.clip(eye, end).map(eye::distanceTo).orElse(Double.MAX_VALUE);
+            if (far < nearest && e != p && (p.hasLineOfSight(e) || e instanceof ItemEntity && overIt(p, e))) {
+                best = e;
+                nearest = far;
+            }
+        }
+        return best;
+    }
+
+    /** Things that were dug up lie in a hole: seeing the space above is enough. */
+    private static boolean overIt(ServerPlayer p, Entity item) {
+        return p.level().clip(new ClipContext(p.getEyePosition(), item.position().add(0, 1.1, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS;
     }
 
     // ---- enderman
@@ -290,6 +355,103 @@ public final class Skills {
         cooldown(p, d, Card.RHINO.id, Balance.HORN_COOLDOWN);
     }
 
+    // ---- crimson mosquito
+
+    private static void bloodShot(ServerPlayer p, SoulData d) {
+        if (d.blood < Balance.BLOOD_SHOT) {
+            fail(p, Component.translatable("message.soulcards.no_blood", d.blood, Balance.BLOOD_SHOT));
+            return;
+        }
+        d.blood -= Balance.BLOOD_SHOT;
+        Shot.blood(p, d);
+        p.level().playSound(null, p, SoundEvents.LLAMA_SPIT, SoundSource.PLAYERS, 1, 0.7F);
+        cooldown(p, d, Card.MOSQUITO.id, Balance.BLOOD_COOLDOWN);
+    }
+
+    /** A blood shot arrived. With an egg of the spider queen a spiderling smells it. */
+    static void bloodHit(ServerPlayer p, SoulData d, LivingEntity target, float damage) {
+        freshDamage(p, target, damage);
+        if (d.hasA(Card.MOSQUITO)) heal(p, d, Balance.BLOOD_HEAL);
+        if (!d.egg || !d.has(Combo.BLOOD_CRADLE)) return;
+        LivingEntity prey = target.isAlive() ? target : nearestFoe(p, target.position(), Balance.BROOD_RANGE);
+        if (prey == null) return;
+        d.egg = false;
+        Shot.spiderling(p, d, prey, Balance.CRADLE_DAMAGE);
+        Souls.sync(p);
+        discover(p, d, Combo.BLOOD_CRADLE);
+    }
+
+    static LivingEntity nearestFoe(ServerPlayer p, Vec3 at, double range) {
+        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && e.distanceToSqr(at) <= range * range)
+                .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(at))).orElse(null);
+    }
+
+    // ---- warped toad
+
+    /** On items the kiwi has dug up: who did it. Not on what comes out of a treasure, so there are no chains. */
+    static final String DUG = "SoulDug";
+
+    /** Pulls an item or a small enemy over. A miss glues the feet to the ground for a moment. */
+    private static void tongue(ServerPlayer p, SoulData d) {
+        double range = d.at(Card.TOAD, Balance.TONGUE);
+        ItemEntity item = aimed(p, ItemEntity.class, range, 0.4, e -> mayLick(p, e));
+        LivingEntity foe = aimed(p, LivingEntity.class, range, 0.2, e -> isFoe(p, e));
+        if (item != null && foe != null) {
+            if (foe.distanceToSqr(p) < item.distanceToSqr(p)) item = null;
+            else foe = null;
+        }
+        boolean heavy = foe != null && (isBoss(foe) || foe.getBbWidth() > Balance.TONGUE_WIDTH || foe.getBbHeight() > Balance.TONGUE_HEIGHT || foe.isPassenger() || foe.isVehicle());
+        Vec3 from = p.getEyePosition().subtract(0, 0.25, 0);
+        Vec3 to = item != null ? item.position().add(0, 0.2, 0) : foe != null ? foe.getBoundingBox().getCenter() : from.add(p.getLookAngle().scale(range));
+        for (double t = 0.1; t <= 1; t += 0.05) {
+            Vec3 v = from.lerp(to, t);
+            p.serverLevel().sendParticles(TONGUE, v.x, v.y, v.z, 1, 0, 0, 0, 0);
+        }
+        p.level().playSound(null, p, SoundEvents.FROG_TONGUE, SoundSource.PLAYERS, 1.5F, 1);
+        cooldown(p, d, Card.TOAD.id, Balance.TONGUE_COOLDOWN);
+        if (item != null) {
+            lick(p, d, item);
+        } else if (foe != null && !heavy) {
+            pull(p, d, foe);
+        } else {
+            fail(p, Component.translatable(heavy ? "message.soulcards.too_heavy" : "message.soulcards.tongue_missed"));
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Balance.TONGUE_STUCK, 6, false, false, true));
+        }
+    }
+
+    private static final DustParticleOptions TONGUE = new DustParticleOptions(new Vector3f(0.95F, 0.45F, 0.55F), 0.8F);
+
+    /** Not what lies there for show (it can never be picked up), and not the cards of other players. */
+    private static boolean mayLick(ServerPlayer p, ItemEntity e) {
+        return e.isAlive() && !e.getItem().isEmpty() && e.pickupDelay != 32767 && SoulCardItem.mayPickUp(e.getItem(), p);
+    }
+
+    private static void lick(ServerPlayer p, SoulData d, ItemEntity item) {
+        List<ItemEntity> items = new ArrayList<>(List.of(item));
+        if (d.hasA(Card.TOAD)) items.addAll(p.level().getEntitiesOfClass(ItemEntity.class, item.getBoundingBox().inflate(Balance.TONGUE_AROUND), e -> e != item && mayLick(p, e)));
+        boolean dug = false;
+        for (ItemEntity e : items) {
+            CompoundTag tag = e.getPersistentData();
+            dug |= tag.hasUUID(DUG) && tag.getUUID(DUG).equals(p.getUUID());
+            tag.remove(DUG);
+            // straight to the player: thrown over it would get stuck in the hole it lies in
+            e.setPos(p.getX(), p.getY() + 0.2, p.getZ());
+            e.setDeltaMovement(Vec3.ZERO);
+            e.setNoPickUpDelay();
+        }
+        p.level().playSound(null, p, SoundEvents.FROG_EAT, SoundSource.PLAYERS, 1, 1);
+        if (dug && d.has(Combo.TREASURE_TONGUE) && Passives.hideTreasure(p, d)) discover(p, d, Combo.TREASURE_TONGUE);
+    }
+
+    private static void pull(ServerPlayer p, SoulData d, LivingEntity foe) {
+        Vec3 way = p.position().subtract(foe.position());
+        double far = Math.sqrt(way.x * way.x + way.z * way.z), v = Math.max(0, far - 1.3) / 7;
+        if (far > 0.01) foe.setDeltaMovement(way.x / far * v, 0.35 + Math.max(0, way.y) * 0.1, way.z / far * v);
+        foe.hurtMarked = true;
+        foe.resetFallDistance();
+        if (d.hasB(Card.TOAD)) foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Balance.TONGUE_STICKY, 3), p);
+    }
+
     // ---- spider
 
     public static boolean touchingWall(Player p) {
@@ -306,10 +468,33 @@ public final class Skills {
 
     // ---- wolf: who has hit what lately
 
+    /** boss -> player -> game time they last hit it or were hit by it */
+    private static final Map<LivingEntity, Map<UUID, Long>> FIGHTS = new WeakHashMap<>();
+
+    static void rememberFight(LivingEntity target, LivingEntity attacker) {
+        LivingEntity boss = target instanceof ServerPlayer ? attacker : target, player = boss == attacker ? target : attacker;
+        Card c = Card.byMob(boss.getType());
+        if (c == null || c.source != Card.Source.BOSS || !(player instanceof ServerPlayer) || player instanceof FakePlayer) return;
+        FIGHTS.computeIfAbsent(boss, b -> new HashMap<>()).put(player.getUUID(), boss.level().getGameTime());
+    }
+
+    /** Everyone who took part in the fight against this boss and is still in the same world. */
+    static List<ServerPlayer> fighters(LivingEntity boss) {
+        List<ServerPlayer> out = new ArrayList<>();
+        long now = boss.level().getGameTime();
+        FIGHTS.getOrDefault(boss, Map.of()).forEach((id, time) -> {
+            ServerPlayer p = boss.getServer().getPlayerList().getPlayer(id);
+            if (p != null && p.level() == boss.level() && now - time <= Balance.BOSS_MEMORY) out.add(p);
+        });
+        FIGHTS.remove(boss);
+        return out;
+    }
+
     /** target -> player or pet -> game time of the last hit */
     private static final Map<LivingEntity, Map<UUID, Long>> HITS = new WeakHashMap<>();
 
     static void rememberHit(LivingEntity target, LivingEntity attacker) {
+        rememberFight(target, attacker);
         if (!(attacker instanceof Player || attacker instanceof OwnableEntity o && o.getOwnerUUID() != null)) return;
         long now = target.level().getGameTime();
         Map<UUID, Long> hits = HITS.computeIfAbsent(target, t -> new HashMap<>());
@@ -352,6 +537,7 @@ public final class Skills {
         Passives.tick(p, d);
         tickFuse(p, d);
         tickClimbing(p, d);
+        Shot.tick(p, d);
     }
 
     // ---- combos

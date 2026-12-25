@@ -9,6 +9,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ThrownEgg;
 import net.minecraft.world.item.Items;
@@ -22,6 +23,7 @@ import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
@@ -85,6 +87,8 @@ public final class Events {
     public static void death(LivingDeathEvent e) {
         LivingEntity dead = e.getEntity();
         if (dead.level().isClientSide) return;
+        Card boss = Card.byMob(dead.getType());
+        if (boss != null && boss.source == Card.Source.BOSS) for (ServerPlayer f : Skills.fighters(dead)) Souls.onBoss(f, dead, boss);
         ServerPlayer p = real(e.getSource().getEntity());
         // fire, falls, pets: counts if the player has hit it lately too
         if (p == null) {
@@ -139,6 +143,7 @@ public final class Events {
             if (d.has(Card.ZOMBIE) && e.getSource().is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * Balance.ZOMBIE_FIRE_HURT);
             if (d.has(Card.ICY_SPIDER) && e.getSource().is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * Balance.ICY_FIRE_HURT);
             if (d.has(Card.CRYPT_SLIME) && !victim.onGround() && !d.climbing && !victim.isInWater()) e.setAmount(e.getAmount() * Balance.SLIME_AIR_HURT);
+            if (d.bloodFull()) e.setAmount(e.getAmount() * Balance.BLOOD_FULL_HURT);
             if (d.slide > 0 && d.hasA(Card.TERRAPIN)) e.setAmount(e.getAmount() * Balance.SLIDE_ARMOR);
         }
         ServerPlayer p = real(e.getSource().getEntity());
@@ -147,6 +152,7 @@ public final class Events {
             // only the highest multiplier counts, and never more than the cap
             float best = Passives.isSlimed(e.getEntity()) ? Balance.SLIME_DAMAGE : 1;
             if (d.has(Card.WOLF) && Skills.friendHit(e.getEntity(), p)) best = Math.max(best, d.at(Card.WOLF, Balance.WOLF_DAMAGE));
+            if (d.hasA(Card.GORGON) && Passives.isStunned(e.getEntity())) best = Math.max(best, Balance.BRITTLE);
             float weak = d.has(Card.RATTLED) ? Balance.RATTLED_MELEE : 1;
             e.setAmount(e.getAmount() * Math.min(best, Balance.MAX_ATTACK_MULTIPLIER) * weak);
         } else if (!Skills.followUp && Passives.isSlimed(e.getEntity())) {
@@ -163,7 +169,10 @@ public final class Events {
             Skills.cancelFuse(victim, SoulStore.get(victim));
             if (!Skills.followUp && e.getSource().getDirectEntity() instanceof LivingEntity near && near == e.getSource().getEntity()) Passives.struck(victim, SoulStore.get(victim), near);
         }
-        if (e.getSource().getEntity() instanceof LivingEntity attacker && attacker != target) Skills.rememberHit(target, attacker);
+        if (e.getSource().getEntity() instanceof LivingEntity attacker && attacker != target) {
+            Skills.rememberHit(target, attacker);
+            if (victim != null) Passives.layEgg(victim, SoulStore.get(victim), attacker);
+        }
 
         ServerPlayer p = real(e.getSource().getEntity());
         if (p == null || p == target || Skills.followUp) return;
@@ -199,6 +208,24 @@ public final class Events {
     public static void ranOut(MobEffectEvent.Expired e) {
         ServerPlayer p = real(e.getEntity());
         if (p != null && e.getEffectInstance() != null) Passives.ranOut(SoulStore.get(p), e.getEffectInstance().getEffect());
+    }
+
+    /** Milk and the like: nothing left to play back later. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void removed(MobEffectEvent.Remove e) {
+        ServerPlayer p = real(e.getEntity());
+        if (p != null) SoulStore.get(p).drunk.remove(e.getEffect());
+    }
+
+    /** Turned to stone by the gorgon card: the mob simply doesn't tick. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void mobTick(LivingEvent.LivingTickEvent e) {
+        LivingEntity m = e.getEntity();
+        if (m.level().isClientSide || m instanceof Player || !m.isAlive() || !Passives.isStunned(m)) return;
+        // otherwise the first hit would protect it until it moves again
+        if (m.invulnerableTime > 0) m.invulnerableTime--;
+        if (m.hurtTime > 0) m.hurtTime--;
+        e.setCanceled(true);
     }
 
     @SubscribeEvent

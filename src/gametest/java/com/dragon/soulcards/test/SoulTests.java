@@ -60,18 +60,18 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public class SoulTests {
     /** New players can't be hurt for 60 ticks. */
-    private static final int VULNERABLE = 70;
+    static final int VULNERABLE = 70;
 
-    private static void check(GameTestHelper h, boolean ok, String what) {
+    static void check(GameTestHelper h, boolean ok, String what) {
         if (!ok) h.fail(what);
     }
 
-    private static void near(GameTestHelper h, float want, float got, String what) {
+    static void near(GameTestHelper h, float want, float got, String what) {
         if (Math.abs(want - got) > 0.01F) h.fail(what + ": wanted " + want + ", got " + got);
     }
 
     /** A stone floor and a real server player standing on it with these cards equipped. */
-    private static ServerPlayer player(GameTestHelper h, Card... cards) {
+    static ServerPlayer player(GameTestHelper h, Card... cards) {
         for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) h.setBlock(x, 1, z, Blocks.STONE);
         MinecraftServer server = h.getLevel().getServer();
         ServerPlayer p = new ServerPlayer(server, h.getLevel(), new GameProfile(UUID.randomUUID(), "soul-test"));
@@ -89,19 +89,19 @@ public class SoulTests {
     }
 
     /** A mob that stays where it is. */
-    private static <T extends Mob> T mob(GameTestHelper h, EntityType<T> type, double x, double z) {
+    static <T extends Mob> T mob(GameTestHelper h, EntityType<T> type, double x, double z) {
         T m = h.spawn(type, new Vec3(x, 2, z));
         m.setNoAi(true);
         m.setSilent(true);
         return m;
     }
 
-    private static List<ItemEntity> cards(GameTestHelper h, ServerPlayer p, Card c) {
+    static List<ItemEntity> cards(GameTestHelper h, ServerPlayer p, Card c) {
         return h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8),
                 e -> e.getItem().getItem() instanceof SoulCardItem i && i.card == c);
     }
 
-    private static void done(GameTestHelper h, ServerPlayer... players) {
+    static void done(GameTestHelper h, ServerPlayer... players) {
         for (ServerPlayer p : players) h.getLevel().getServer().getPlayerList().remove(p);
         h.succeed();
     }
@@ -364,14 +364,14 @@ public class SoulTests {
     // ---- 0.2.0
 
     /** Brings an owned card to level 3 and picks upgrade A or B. */
-    private static void max(ServerPlayer p, Card c, boolean b) {
+    static void max(ServerPlayer p, Card c, boolean b) {
         SoulData d = SoulStore.get(p);
         d.shards += 10;
         while (d.level(c) < 3 && d.upgrade(c, true)) ;
         d.choose(c, b);
     }
 
-    private static void fresh(LivingEntity e, float health) {
+    static void fresh(LivingEntity e, float health) {
         e.setHealth(health);
         e.invulnerableTime = 0;
     }
@@ -418,7 +418,7 @@ public class SoulTests {
         d.enemyStarter = true;
         for (Card c : Card.available()) {
             check(h, c.mob().create(h.getLevel()) instanceof LivingEntity, c.id + " is not a living entity");
-            if (c.source != Card.Source.KILL) continue;
+            if (c.source != Card.Source.KILL && c.source != Card.Source.BOSS) continue;
             d.kills.put(c, 19);
             Mob m = (Mob) h.spawn((EntityType<?>) c.mob(), new Vec3(4.5, 2, 4.5));
             m.setNoAi(true);

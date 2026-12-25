@@ -30,7 +30,7 @@ public final class Souls {
     private Souls() {}
 
     public static void sync(ServerPlayer p) {
-        Net.send(p, new SyncPacket(SoulStore.get(p).save()));
+        Net.send(p, new SyncPacket(SoulStore.get(p).forClient()));
     }
 
     /** Short line above the hotbar. */
@@ -91,6 +91,11 @@ public final class Souls {
         }
         if (p.getRandom().nextDouble() < chance) drop(p, c, dead.position());
         if (!d.owns(c)) sync(p);
+    }
+
+    /** A boss is dead: called for everyone who took part. */
+    public static void onBoss(ServerPlayer p, LivingEntity dead, Card c) {
+        if (!SoulStore.get(p).owns(c) || p.getRandom().nextDouble() < Balance.EXTRA_CHANCE_BOSS) drop(p, c, dead.position());
     }
 
     /** Watched, fed or tamed an animal. */
@@ -183,7 +188,7 @@ public final class Souls {
     public static void equip(ServerPlayer p, int slot, Card c) {
         SoulData d = SoulStore.get(p);
         if (!d.equip(slot, c)) return;
-        if (!d.has(Card.CREEPER)) d.fuse = 0;
+        d.unequipped();
         sync(p);
     }
 }

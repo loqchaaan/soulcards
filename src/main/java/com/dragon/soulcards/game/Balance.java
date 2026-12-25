@@ -12,13 +12,15 @@ public final class Balance {
     public static double firstChance(int kill) {
         return kill >= 20 ? 1 : kill >= 10 ? 0.2 : 0.1;
     }
-    public static final double EXTRA_CHANCE = 0.02, EXTRA_CHANCE_SPAWNER = 0.005, EXTRA_CHANCE_FISH = 0.05;
+    public static final double EXTRA_CHANCE = 0.02, EXTRA_CHANCE_SPAWNER = 0.005, EXTRA_CHANCE_FISH = 0.05, EXTRA_CHANCE_BOSS = 0.25;
     public static final double RAINBOW_CHANCE = 0.03;
     /** Shy birds flee from 16 blocks, from sneaking players a little later: watching has to work from there. */
     public static final double WATCH_RANGE = 16;
     public static final int WATCH_TIME = 60;
     /** A kill by fire, a fall or a pet counts if the player hit the mob within this time. */
     public static final int KILL_MEMORY = 200;
+    /** Everyone who hit the boss, or was hit by it, within this time gets a card. */
+    public static final int BOSS_MEMORY = 1200;
 
     // upgrades
     public static final int MAX_LEVEL = 3, SHARDS_PER_LEVEL = 5;
@@ -27,6 +29,10 @@ public final class Balance {
     public static final float HEAL_CAP = 4;
     public static final int HEAL_WINDOW = 100;
     public static final float MAX_ATTACK_MULTIPLIER = 1.5F;
+    /** An enemy that was stopped can't be stopped again for a while. Never longer than 30 ticks. */
+    public static final int STUN_IMMUNE = 100;
+    /** From this much health on (or by tag) a mob counts as a boss: it can't be pulled or stopped. */
+    public static final float BOSS_HEALTH = 90;
 
     // spider
     public static final double[] CLIMB_SPEED = {0.15, 0.2, 0.2};
@@ -98,9 +104,36 @@ public final class Balance {
     public static final int TUNA_FULL = 100, TUNA_TIRED = 60;
     public static final double TUNA_TIRED_SWIM = -0.3, SWIM_CAP = 1.2;
 
+    // crimson mosquito; A = drinks, B = two shots
+    public static final int BLOOD_SHOT = 3, BLOOD_COOLDOWN = 10, BLOOD_FLIGHT = 16;
+    public static final double BLOOD_SPEED = 1.5;
+    public static final float[] BLOOD_DAMAGE = {10, 13, 13};
+    public static final float BLOOD_HEAL = 2, BLOOD_FULL_HURT = 1.2F;
+
+    // warped toad; A = everything around it too, B = sticky
+    public static final double[] TONGUE = {6, 8, 8};
+    public static final double TONGUE_AROUND = 2.5, TONGUE_WIDTH = 1, TONGUE_HEIGHT = 2;
+    public static final int TONGUE_COOLDOWN = 60, TONGUE_STUCK = 20, TONGUE_STICKY = 60;
+
+    // spider queen; A = poison, B = web
+    public static final float[] BROOD_DAMAGE = {5, 7, 7};
+    /** Knockback also moves the player back: the egg waits this long after a hit. */
+    public static final int EGG_COOLDOWN = 100, EGG_REST = 12, EGG_BACK = 4, BROOD_POISON = 80, BROOD_WEB = 60, BROOD_FLIGHT = 60;
+    public static final double BROOD_RANGE = 12, BROOD_SPEED = 0.7;
+
+    // gorgon; A = brittle, B = longer
+    public static final double GAZE_RANGE = 12;
+    public static final int[] GAZE = {30, 24, 24};
+    public static final int GAZE_START = 6, STUN = 20, STUN_LONG = 30, GAZE_BOSS_SLOW = 40;
+    public static final float BRITTLE = 1.3F;
+    /** Cancels out sprinting (+30%). */
+    public static final double GAZE_SPEED = 1 / 1.3 - 1;
+
     // combos
     public static final int BOMB_EGG_COOLDOWN = 80;
     public static final double BOMB_EGG_RADIUS = 3;
     public static final float BOMB_EGG_DAMAGE = 8;
     public static final int FLOAT_COOLDOWN = 200;
+    public static final int TREASURE_RANGE = 5, TREASURE_TIME = 600;
+    public static final float CRADLE_DAMAGE = 1.6F;
 }

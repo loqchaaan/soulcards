@@ -35,10 +35,14 @@ public enum Card {
     BLUEJAY("bluejay", "exoticbirds:bluejay", Source.WATCH, Kind.SIMPLE, 0x4C78E0),
     KIWI("kiwi", "exoticbirds:kiwi", Source.WATCH, Kind.SIMPLE, 0xA8804E),
     MINNOW("minnow", "aquaculture:minnow", Source.FISH, Kind.SIMPLE, 0xA9C4B0),
-    TUNA("tuna", "aquaculture:tuna", Source.FISH, Kind.SIMPLE, 0x5670B8);
+    TUNA("tuna", "aquaculture:tuna", Source.FISH, Kind.SIMPLE, 0x5670B8),
+    MOSQUITO("mosquito", "alexsmobs:crimson_mosquito", Source.KILL, Kind.ACTIVE, 0xC22B3A),
+    TOAD("toad", "alexsmobs:warped_toad", Source.WATCH, Kind.ACTIVE, 0x2FA39A),
+    QUEEN("queen", "goety:brood_mother", Source.BOSS, Kind.CHOICE, 0x7D4A9E),
+    GORGON("gorgon", "iceandfire:gorgon", Source.BOSS, Kind.CHOICE, 0x8FA06A);
 
-    /** How the first card is gained: defeat it, watch or feed it, catch it with a fishing rod. */
-    public enum Source { KILL, WATCH, FISH }
+    /** How the first card is gained: defeat it, watch or feed it, catch it with a fishing rod, take part in the boss fight. */
+    public enum Source { KILL, WATCH, FISH, BOSS }
 
     /** ACTIVE = used with the skill key. ACTIVE and CHOICE cards choose one of two upgrades at level 3. */
     public enum Kind { ACTIVE, CHOICE, SIMPLE }
