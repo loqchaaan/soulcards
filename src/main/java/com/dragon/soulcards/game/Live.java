@@ -18,11 +18,19 @@ final class Live {
             lavaOut = NEVER, wet = NEVER, stoodUp = NEVER, swapped = NEVER, shieldLost = NEVER;
     boolean inWater, inLava, wasRunning, wasSneaking, wasOnGround = true, charged = true, drawn, wasFlying;
     float fell, absorption, health = -1, exhaustion;
+    /** How far the nearest enemy is that looks away. */
+    double sneakUpFar = 99;
+    /** Part of the damage that is missing while "dull". */
+    double dull = 0.2;
     Item held;
+    /** Whom the last beam hit first. */
+    net.minecraft.world.entity.LivingEntity struck;
     /** Hits in a row on the same mob. */
     int streakId = -1, streak;
     long streakTime = NEVER;
     int preyId = -1, gazeId = -1, gaze, stareId = -1, stare;
+    /** How many things the last rain dropped. */
+    int falling;
     int rage, loaded, plates, breath;
     double mimic, regen;
     Vec3 safe;

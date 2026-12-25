@@ -125,6 +125,7 @@ public final class PerkEvents {
         if (s.is(DamageTypeTags.IS_PROJECTILE) && s.getEntity() != p && p.getRandom().nextDouble() * 100 < Math.min(75, Perks.sum(p, d, "dodge"))) {
             p.level().playSound(null, p, SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS, 0.8F, 1.6F);
             e.setCanceled(true);
+            if (Perks.has(p, d, "dodgewarp")) Acts.flee(p, 4);
         }
     }
 
@@ -198,7 +199,13 @@ public final class PerkEvents {
     static boolean ward(ServerPlayer p, SoulData d, DamageSource s) {
         if (!(s.getEntity() instanceof LivingEntity by) || by == p) return false;
         for (Rule r : Perks.rules(d)) {
-            if (!r.trigger().equals("ward") && !(r.trigger().equals("wardshot") && s.is(DamageTypeTags.IS_PROJECTILE))) continue;
+            boolean fits = switch (r.trigger()) {
+                case "ward" -> true;
+                case "wardshot" -> s.is(DamageTypeTags.IS_PROJECTILE);
+                case "wardhit" -> s.getDirectEntity() == by;
+                default -> false;
+            };
+            if (!fits) continue;
             if (!Perks.once(r, p, d, by)) continue;
             p.level().playSound(null, p, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1, 1.4F);
             return true;
@@ -225,7 +232,7 @@ public final class PerkEvents {
         ServerPlayer victim = real(t);
         if (victim != null) {
             SoulData d = SoulStore.get(victim);
-            if (by != null && !Skills.followUp) Perks.struck(victim, d, by, e.getAmount());
+            if (by != null && !Skills.followUp) Perks.struck(victim, d, by, e.getAmount(), s.getDirectEntity() == by);
         } else if (by != null) {
             // a friend was hit
             for (ServerPlayer p : t.level().getEntitiesOfClass(ServerPlayer.class, t.getBoundingBox().inflate(16), p -> !(p instanceof FakePlayer)))
@@ -482,6 +489,8 @@ public final class PerkEvents {
         SoulData d = SoulStore.get(p);
         if (!Perks.any(d)) return;
         HitResult h = e.getRayTraceResult();
+        // the second and third arrow follow so quickly that the first would protect the enemy from them
+        if (h instanceof EntityHitResult x && o.getPersistentData().contains(COPY)) x.getEntity().invulnerableTime = 0;
         if (h instanceof EntityHitResult x && x.getEntity() instanceof LivingEntity t && o instanceof AbstractArrow && Conds.isAlly(p, t) && Perks.has(p, d, "phasearrow")) {
             e.setImpactResult(ProjectileImpactEvent.ImpactResult.SKIP_ENTITY);
             return;

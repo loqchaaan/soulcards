@@ -113,7 +113,7 @@ public final class Perks {
                 default -> {}
             }
         }
-        if (v.on("dull", now)) down *= 0.8;
+        if (v.on("dull", now)) down *= 1 - v.dull;
         if (!shot && v.on("mimic", now)) flat += v.mimic;
         // sweeping and half-charged hits carry less of what is added
         if (!shot && !v.charged) flat *= 0.4;
@@ -158,7 +158,7 @@ public final class Perks {
             int i = switch (s.name()) {
                 case "health" -> 0;
                 case "armor", "armorally", "armorby" -> 1;
-                case "speed", "rush", "growth" -> 2;
+                case "speed", "rush", "growth", "sneakspeed" -> 2;
                 case "aspd", "lowaspd", "streakaspd" -> 3;
                 case "luck" -> 4;
                 case "swim" -> 5;
@@ -171,6 +171,8 @@ public final class Perks {
             switch (s.name()) {
                 case "armorally" -> x *= Math.min(3, Conds.meet(p, d, now).allies);
                 case "armorby" -> x *= material(p);
+                // the closer to someone who looks away, in four steps
+                case "sneakspeed" -> x *= Math.ceil(Math.max(0, 1 - Conds.meet(p, d, now).sneakUpFar / 16) * 4) / 4;
                 case "rush" -> x *= Math.min(10, v.run / 10) / 10.0;
                 case "growth" -> {
                     double part = Math.min(30, p.experienceLevel) / 30.0;
@@ -178,7 +180,7 @@ public final class Perks {
                     x *= part * 0.5;
                 }
                 case "lowaspd" -> x *= Math.round(missing * 5) / 5.0;
-                case "streakaspd" -> x *= now - v.streakTime < 60 ? Math.min(5, v.streak) : 0;
+                case "streakaspd" -> x *= now - v.streakTime < 60 ? Math.max(0, Math.min(5, v.streak - 1)) : 0;
                 default -> {}
             }
             n[i] += i == 2 || i == 3 || i == 5 ? x / 100 : x;
@@ -307,15 +309,19 @@ public final class Perks {
             if (v.sneak >= 10) v.stoodUp = now;
             v.sneak = 0;
         }
-        // running on in the same direction
-        float turn = Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - v.yaw));
-        v.yaw = p.getYRot();
-        if (p.isSprinting() && far > 0.05) {
-            v.run = turn > 25 ? v.run / 3 : v.run + 1;
-            v.ran += far;
-        } else if (!p.isSprinting()) {
+        // running on in the same direction: the heading follows slowly, so a curve counts as well as a sudden turn
+        float turn = net.minecraft.util.Mth.wrapDegrees(p.getYRot() - v.yaw);
+        v.yaw += turn * 0.12F;
+        if (Math.abs(turn) > 40) {
+            v.yaw = p.getYRot();
+            v.run /= 4;
+        }
+        if (!p.isSprinting() || v.still > 4) {
             v.run = 0;
             v.ran = 0;
+        } else if (far > 0.05) {
+            v.run++;
+            v.ran += far;
         }
         if (p.isInWater() || p.isInWaterOrRain()) v.wet = now;
         if (v.inLava && !p.isInLava()) v.lavaOut = now;
@@ -527,7 +533,7 @@ public final class Perks {
     }
 
     /** The player was hit by someone. */
-    static void struck(ServerPlayer p, SoulData d, LivingEntity attacker, float amount) {
+    static void struck(ServerPlayer p, SoulData d, LivingEntity attacker, float amount, boolean melee) {
         Live v = d.live;
         v.hurt = p.level().getGameTime();
         v.gaze = 0;
@@ -535,7 +541,9 @@ public final class Perks {
         v.stare = 0;
         if (v.until.remove("decoy") != null) p.playNotifySound(SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 0.6F);
         if (!any(d)) return;
+        // hurt = by any attack, struck = only by a blow from close by, not by arrows
         fire(p, d, "hurt", attacker);
+        if (melee) fire(p, d, "struck", attacker);
         if (amount >= 5) fire(p, d, "big", attacker);
         double wear = sum(p, d, "wear.armor");
         if (wear > 0 && p.getRandom().nextDouble() * 100 < wear) p.getInventory().hurtArmor(p.damageSources().mobAttack(attacker), 4, net.minecraft.world.entity.player.Inventory.ALL_ARMOR_SLOTS);

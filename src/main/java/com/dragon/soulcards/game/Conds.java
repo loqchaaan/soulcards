@@ -313,6 +313,7 @@ final class Conds {
         if (!(p instanceof ServerPlayer s) || now - v.met < 5 && now >= v.met) return v;
         v.met = now;
         v.allies = v.crowd = 0;
+        v.sneakUpFar = 99;
         v.creature = v.foe = v.undead = v.stuckFoe = v.weakFoe = v.sneakUp = false;
         for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(16), e -> e != p && e.isAlive())) {
             double far = e.distanceTo(p);
@@ -326,7 +327,10 @@ final class Conds {
             if (facing(p, e) < 0.8) continue;
             if (e.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) v.stuckFoe = true;
             if (e.getHealth() <= e.getMaxHealth() * 0.5F) v.weakFoe = true;
-            if (facing(e, p) < 0) v.sneakUp = true;
+            if (facing(e, p) < 0) {
+                v.sneakUp = true;
+                v.sneakUpFar = Math.min(v.sneakUpFar, far);
+            }
         }
         return v;
     }

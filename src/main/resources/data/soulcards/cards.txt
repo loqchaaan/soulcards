@@ -16,7 +16,7 @@ alexsmobs:komodo_dragon | WATCH | reptile | 8CA456 | hit: poison:4 ; eat.rotten:
 alexsmobs:capuchin_monkey | WATCH | beast | A38653 | near.10/4s: seek.stone:2 | every/120s: me.nibble
 alexsmobs:centipede_head | KILL | bug | BA82C4 | climb ; hit: poison:4 ?dark | atk:-10 ?light
 alexsmobs:moose | WATCH | beast | CD9872 | dash: knock:2 ?open ; dash: knock:1 ?!open | -
-alexsmobs:mimicube | KILL | ender | 9574D6 | hurt/10s: me.mimic:10 | -
+alexsmobs:mimicube | KILL | ender | 9574D6 | struck/10s: me.mimic:10 | -
 alexsmobs:raccoon | WATCH | beast | BEA050 | every/60s/30%: me.find.shiny ?village | speed:-10 ?holdfood
 alexsmobs:blobfish | WATCH | water | 529AB6 | armor:8 ?deep ; armor:4 ?water,!deep | armor:-2 ?dry
 alexsmobs:seal | WATCH | water | 72D6E0 | swim:30 ; eat.fish/20%: me.find.sea | speed:-10 ?dry
@@ -74,7 +74,7 @@ alexsmobs:rain_frog | WATCH | frog | 5DACA9 | crouch/1200s: me.rain | jump:-7
 alexsmobs:potoo | WATCH | bird | CD8F55 | hide:90 ?stand,leaves ; night | -
 alexsmobs:mudskipper | WATCH | water | 4685DA | key/5s: shot.mud:4 ?!arid ; key/5s: shot.mud:2 ?arid | -
 alexsmobs:sugar_glider | WATCH | beast | B49463 | glide ?!heavy ; break.leaf/10%: me.find.seed ?!heavy | -
-alexsmobs:farseer | KILL | weird | 9F5078 | key/12s: me.root:1 beam:10 | -
+alexsmobs:farseer | KILL | weird | 9F5078 | key/12s: me.root:1 latebeam:10 | -
 alexsmobs:skreecher | KILL | weird | 8F478F | key/25s: foes.stun:0.5 me.callall | -
 alexsmobs:underminer | KILL | ghost | 6365A9 | every/3s: me.oreslook ?under | -
 alexsmobs:murmur | KILL | ghost | 8787D4 | key/10s: seek.skull:9 me.root:2 me.open:2 | -
@@ -103,8 +103,8 @@ goety:winter_wolf | SERVANT | beast | C7916A | hit: freeze:3 ; atk:20 ?t.frozen 
 goety:stormhound | SERVANT | beast | AD763E | hit/2s/50%: stun:0.5 ?!clear ; hit/2s/20%: stun:0.5 ?clear ; speed:25 ?storm | -
 goety:hellhound | SERVANT | beast | B57D4E | hit: fire:3 wither:2 ?!water | -
 goety:frayed | KILL | zombie | 4D9366 | hit/4s: stun:0.5 ; res.bolt:50 | res:-20 ?water
-goety:frayed_servant | SERVANT | zombie | 579E54 | hurt/4s: stun:0.5 | hurt/4s: me.slow:1 ?water
-goety:rattled_servant | SERVANT | skeleton | C7C7B1 | arrow/2s: chain:4 ?drawn,rain ; arrow/2s: chain:2 ?drawn,!rain | -
+goety:frayed_servant | SERVANT | zombie | 579E54 | struck/4s: stun:0.5 | struck/4s: me.slow:1 ?water
+goety:rattled_servant | SERVANT | skeleton | C7C7B1 | arrow/2s: chain:3x7 ?drawn,rain ; arrow/2s: chain:3x3 ?drawn,!rain | -
 goety:hostile_zombie_vindicator | KILL | zombie | 61A780 | atk:20 ?axe ; hit: shieldbreak ?axe | aspd:-10
 goety:zombie_vindicator | SERVANT | zombie | 529051 | lowatk:50 ?axe | -
 goety:hostile_skeleton_pillager | KILL | skeleton | B0B19F | draw:40 ?xbow,!sunlit | -
@@ -122,7 +122,7 @@ goety:web_spider | KILL | bug | AB5BB0 | hit/5s/50%: seek.web:1 | atk:-10 ?!t.sl
 goety:web_spider_servant | SERVANT | bug | 925DA1 | speed:20 ?stuckfoe ; atk:25 ?t.slowed | -
 goety:icy_spider_servant | SERVANT | bug | 8E63A6 | hit: freeze:5 ?t.slowed | -
 goety:bone_spider | KILL | bug | 8B76A9 | swing/3s: shot.bone:3 | atk:-10 ?t.near
-goety:bone_spider_servant | SERVANT | bug | 805CA4 | wardshot/12s: me.negate | hurt: me.delayward:4
+goety:bone_spider_servant | SERVANT | bug | 805CA4 | wardshot/12s: me.negate | struck: me.delayward:4
 goety:spider_servant | SERVANT | bug | 8E6FA6 | reach:1.5 ?dark,run | -
 goety:cave_spider_servant | SERVANT | bug | 8F6AA9 | hit: poison:4 | health:-2
 goety:brood_mother_servant | SERVANT | bug | 8C6A9C | climb ; hit: poison:6 | res.bane:-30
@@ -147,7 +147,7 @@ goety:blastling_servant | SERVANT | ender | A572E4 | farshot:40 | wet
 goety:snareling | KILL | ender | 9766CE | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed ; wet
 goety:snareling_servant | SERVANT | ender | A679D6 | hit/3s: stun:1 ?t.fleeing | wet
 goety:endersent | BOSS | ender | B16AC7 | res.shot:30 ?eye ; res.magic:30 ?eye | wet
-goety:ender_keeper | BOSS | ender | 8251BF | key/25s: foes.pull foes.dmg:2 me.heal:4 me.lateboom:10 | res.far:-25 ; wet
+goety:ender_keeper | BOSS | ender | 8251BF | key/25s: foes.dmg:2 foes.pull me.heal:4 me.lateboom:10 | res.far:-25 ; wet
 goety:vex_servant | SERVANT | spirit | 80C3BC | hit/4s/50%: seek.sword:4 | health:-2
 goety:irk | KILL | spirit | 8BEFD1 | near.12/6s: seek.soul:4 ?!low | -
 goety:irk_servant | SERVANT | spirit | 87BCBF | allydeath/20s: me.heal:4 me.regen:8 | -
@@ -197,7 +197,7 @@ goety:ravager | SERVANT | beast | B98268 | block/8s: foes.knock:2 foes.dmg:2 ; b
 goety:armored_ravager | KILL | beast | C9A161 | armorby | wear.armor:50
 goety:zombie_ravager | SERVANT | zombie | 649B65 | armor:4 ?!sunlit ; debuff:-50 ?!sunlit | speed:-10
 goety:witch_servant | SERVANT | cultist | B2647C | fairpotion | -
-goety:warlock_servant | SERVANT | cultist | AB4255 | hurt/20s: seek.wart:4 me.shed | -
+goety:warlock_servant | SERVANT | cultist | AB4255 | struck/20s: seek.wart:4 me.shed | -
 goety:heretic_servant | SERVANT | cultist | C5588C | every/2s: allies.heal:1 ?sneak | -
 goety:maverick_servant | SERVANT | cultist | B7527E | low50/60s: me.regen:6 me.swift:6 | -
 goety:reprobate_servant | SERVANT | cultist | A05283 | buff:50 | debuff:20
@@ -220,7 +220,7 @@ goety:redstone_ministrosity | SERVANT | golem | C16C6C | nofire ; speed:20 ?fire
 goety:ice_golem | SERVANT | golem | B66154 | strong/3s/50%: foes.freeze:4 foes.dmg:3 | res.fire:-35
 goety:squall_golem | SERVANT | golem | B08367 | atk:20 ?sky ; armor:5 ?sky | -
 goety:redstone_golem | SERVANT | golem | CFA17B | crouch/6s: me.mine:8 | speed:-5
-goety:hostile_redstone_golem | BOSS | golem | BC6258 | hurt/8s/50%: me.mine:8 me.pay:1 | -
+goety:hostile_redstone_golem | BOSS | golem | BC6258 | struck/8s/50%: me.mine:8 me.pay:1 | -
 goety:redstone_monstrosity | SERVANT | golem | B78866 | health:10 ; armor:4 ; strong/6s: foes.dmg:6 foes.knock:1 | speed:-20
 goety:hostile_redstone_monstrosity | BOSS | golem | AA6E3E | low50/60s: pal.cube:20x3 me.open:10 | -
 goety:redstone_cube | SERVANT | golem | D39178 | every/2s: me.oremem ?under | -
@@ -236,24 +236,24 @@ goety:zpiglin_servant | SERVANT | zombie | 539266 | nofire ; piglinfear | res.fr
 goety:zpiglin_brute_servant | SERVANT | zombie | 4E8B5D | atk:30 ?gold ; goldsave:60 | -
 goety:bound_evoker | SERVANT | ghost | 7696B7 | swing/4s: fangdown:5 ?air | res.smite:-20
 goety:bound_geomancer | SERVANT | ghost | 99A4D0 | sneakair/5s: me.airstep:1 | -
-goety:bound_iceologer | SERVANT | ghost | 888BC4 | hurt/8s: rain.ice:6x1 | res.fire:-25
-goety:bound_cryologer | SERVANT | ghost | 6E7AB8 | debuff:-40 ; hurt/4s: freeze:4 | buff:-20
+goety:bound_iceologer | SERVANT | ghost | 888BC4 | struck/8s: rain.ice:6x1 | res.fire:-25
+goety:bound_cryologer | SERVANT | ghost | 6E7AB8 | debuff:-40 ; struck/4s: freeze:4 | buff:-20
 goety:bound_wind_caller | SERVANT | ghost | 7978C5 | glide ; airsteer | atk:-5 ?ground
 goety:bound_storm_caster | SERVANT | ghost | 889DBE | hurt/x4: chain:8 ; hurt/x4: me.pay:1 ?water | -
 goety:insect_swarm | SERVANT | bug | 9A80BC | near.4/2s: foes.poison:3 | res.fire:-30
-goety:carrion_maggot | SERVANT | bug | 976BA7 | kill/3s: me.shield:4 | speed:-5
+goety:carrion_maggot | SERVANT | bug | 976BA7 | kill/3s: me.cocoon:4 | speed:-5
 goety:carrion_fly | SERVANT | bug | A16FA5 | kill: pal.maggot:30 | -
 goety:quick_growing_vine | SERVANT | plant | 60B360 | key/15s: wall.vine:8 ?!hot ; key/15s: wall.vine:3 ?hot | -
 goety:quick_growing_kelp | SERVANT | plant | 67C275 | key/10s: wall.vine:8 ?water | -
 goety:poison_quill_vine | SERVANT | plant | 58A95F | near.10/2s: seek.poison:3 ?stand | res.fire:-20
 goety:poison_anemone | SERVANT | plant | 78C660 | near.2/3s: poison:4 ?water ; near.10/4s: seek.poison:3 ?water | -
-goety:gulf_tentacle | SERVANT | magic | 8286E4 | key/10s: cone.whip:7 ?wetplace ; key/10s: cone.whip:4 ?!wetplace | -
+goety:gulf_tentacle | SERVANT | magic | 8286E4 | key/10s: cone.whip:7x7 ?wetplace ; key/10s: cone.whip:7x4 ?!wetplace | -
 goety:volcano | SERVANT | magic | 6A67D9 | key/25s: volcano:5 | -
 goety:totemic_wall | SERVANT | magic | 838BFF | key/20s: wall.stone:6 | -
 goety:totemic_bomb | SERVANT | magic | 808DE6 | key/12s: pillar:12 | -
 goety:glacial_wall | SERVANT | magic | 898CE2 | key/20s: wall.ice:6 ?!hot ; key/20s: wall.ice:2 ?hot | -
 goety:doppelganger | SERVANT | magic | 949EFA | key/30s: me.decoy:10 | -
-goety:sprite | SERVANT | spirit | 93DAC6 | near.8/6s/50%: stun:1 | hide:-20
+goety:sprite | SERVANT | spirit | 93DAC6 | near.8/6s/50%: stun:1 | hide:-20 ; shine
 goety:sorcerer | KILL | illager | 849292 | key/8s: any shot.fire:5 shot.ice:5 me.heal:3 me.swift:6 ?!lv15 ; key/8s: any shot.fire:8 shot.ice:8 chain:8 me.heal:4 rain.ice:5x4 foes.knock:2 ?lv15 | -
 goety:envioker | KILL | illager | 84908E | hit/6s: seek.sword:3x3 | atk:-10
 goety:tormentor | KILL | spirit | 94E5ED | unseen ?calm ; burst:30 ?calm | -
@@ -283,7 +283,7 @@ iceandfire:myrmex_sentinel | WATCH | bug | 87519D | unseen ?still ; burst:200 ?s
 iceandfire:myrmex_royal | WATCH | bug | 8B6AAC | key/30s: me.fly:5 ; flown: foes.poison:5 me.slow:3 | -
 iceandfire:myrmex_queen | BOSS | bug | 9E62B7 | low50/60s: pal.ant:20x3 | speed:-10
 iceandfire:myrmex_swarmer | WATCH | bug | 9371AE | hit/3s/40%: pal.ant:6 | res.blast:-20
-iceandfire:amphithere | WATCH | myth | D6AE72 | hurt/5s: foes.knock:1.5 | res.shot:-30
+iceandfire:amphithere | WATCH | myth | D6AE72 | struck/5s: foes.knock:1.5 | res.shot:-30
 iceandfire:sea_serpent | BOSS | water | 59B9DD | surf/4s: me.hop:1.1 ; land.1/4s: foes.dmg:8 ?surfed | atk:-15 ?longdry
 iceandfire:hydra | BOSS | monster | 959C73 | lowregen:10 ?!fire ; lowaspd:30 | -
 iceandfire:ghost | KILL | ghost | 7F8DD2 | res.shot:100 ?!sunlit ; nofall ?!sunlit ; nopush ?run,!sunlit | res.silver:-30
@@ -297,7 +297,7 @@ iceandfire:dread_horse | WATCH | ghost | 8C8EC3 | res:30 ?ride ; mountres:30 | -
 mutantmonsters:mutant_creeper | BOSS | creeper | 68B050 | land.4/5s: me.boom:12 ?!cat ; res.blast:100 ?!cat ; blasted: me.heal:4 ?!cat | -
 mutantmonsters:creeper_minion | WATCH | creeper | 44C23D | hit/4s/30%: boom:6 | res.fire:-25
 mutantmonsters:mutant_enderman | BOSS | ender | 8541C4 | crouch/1s: me.load ; swing: shot.stone:6 ?loaded | wet
-mutantmonsters:endersoul_clone | KILL | ender | D16FED | ward/10s/50%: me.negate | health:-2
+mutantmonsters:endersoul_clone | KILL | ender | D16FED | wardhit/10s/50%: me.negate | health:-2
 mutantmonsters:mutant_skeleton | BOSS | skeleton | D3D3C3 | triple | res:-20 ?low
 mutantmonsters:mutant_snow_golem | WATCH | golem | B96654 | strong/5s: shot.iceball:6 ; icewalk | every/4s: me.pay:1 ?arid
 mutantmonsters:mutant_zombie | BOSS | zombie | 689F70 | death/300s: me.revive:25 ?!fire | -
@@ -305,21 +305,21 @@ mutantmonsters:spider_pig | WATCH | beast | B88143 | sneakair/5s: me.dash:1.2 ; 
 farlanders:farlander | TALK | ender | 9D5AC2 | price:20 ; trade/15%: me.find.shiny | wet
 farlanders:elder_farlander | TALK | ender | AB40C7 | hit: knock:1.5 ; xp:25 | speed:-10 ; wet
 farlanders:wanderer | TALK | ender | AA64D2 | hide:50 ?stand,calm | -
-farlanders:ender_guardian | KILL | ender | A469C3 | dodge:25 ; shot:20 | atk:-15 ; wet
+farlanders:ender_guardian | KILL | ender | A469C3 | dodge:25 ; dodgewarp ; shot:20 | atk:-15 ; wet
 farlanders:looter | KILL | ender | 9154BE | hit/25%: disarm | wear:50
 farlanders:rebel | KILL | ender | 8F4BDD | atk:15 ?t.strong ; hit/3s: poison:2 | atk:-15 ?t.weak
 farlanders:enderminion | WATCH | ender | 9853D4 | regen:4 ?off.goldapple ; atk:20 ?off.blaze ; speed:20 ?off.sugar ; jump:30 ?off.rabbit ; res.fire:50 ?off.magma ; night ?off.glow ; armor:4 ?off.iron | -
 farlanders:mystic_enderminion | WATCH | ender | 985DDB | hit/4s/50%: seek.fire:4 | health:-4
-farlanders:mystic_enderman | KILL | ender | B26CDD | hurt/4s: any blind:4 slow:4 weak:4 | wet
+farlanders:mystic_enderman | KILL | ender | B26CDD | struck/4s: any blind:4 slow:4 weak:4 | wet
 farlanders:classic_enderman | KILL | ender | 8B64D7 | stare/2s: slow:3 miss:3 | wet
-farlanders:fanmade_enderman | KILL | ender | D060EE | speed:25 ?sneakup ; atk:25 ?t.behind | atk:-15 ?t.facing
-farlanders:ender_golem | BOSS | ender | 7650C2 | low30/120s: me.flee:12 me.heal:4 me.regen:8 me.dull:10 | wet
+farlanders:fanmade_enderman | KILL | ender | D060EE | sneakspeed:35 ?sneakup ; atk:25 ?t.behind | atk:-15 ?t.facing
+farlanders:ender_golem | BOSS | ender | 7650C2 | low30/120s: me.flee:12 me.heal:4 me.regen:8 me.dull:10x30 | wet
 farlanders:titan | BOSS | ender | A34AE7 | low50/90s: me.might:11 me.tough:11 me.swift:11 me.regen:11 me.after:21 | res.front:-20 ?after
 exoticbirds:booby | WATCH | bird | D1C768 | speed:25 ?sand | -
 exoticbirds:budgerigar | WATCH | bird | CF995C | aspd:12 ?creature | -
 exoticbirds:cardinal | WATCH | bird | EDE24F | atk:15 ?cold | -
 exoticbirds:cassowary | WATCH | bird | EF9D41 | atk:20 ?ally ; strong: knock:1 ?ally | -
-exoticbirds:cockatoo | WATCH | bird | C5875A | hurt/10s: stun:1 | -
+exoticbirds:cockatoo | WATCH | bird | C5875A | struck/10s: stun:1 | -
 exoticbirds:crane | WATCH | bird | D1B646 | res:10 ?walk | -
 exoticbirds:duck | WATCH | bird | D0AF51 | waterwalk ; swim:25 | -
 exoticbirds:flamingo | WATCH | bird | E9CC46 | regen:5 ?still5 | -
@@ -367,7 +367,7 @@ aquaculture:capitaine | FISH | fish | 77A0C8 | boat:25 | -
 aquaculture:carp | FISH | fish | 8ABCC1 | surf/2s: me.hop:1 | -
 aquaculture:catfish | FISH | fish | 85A2C4 | atk:20 ?water,ground | swim:-5 ?!ground
 aquaculture:gar | FISH | fish | 6A91B1 | reach:0.5 | armor:-2
-aquaculture:jellyfish | FISH | fish | 86AFC7 | hurt/4s: dmg:2 stun:0.5 | speed:-10 ?dry
+aquaculture:jellyfish | FISH | fish | 86AFC7 | struck/4s: dmg:2 stun:0.5 | speed:-10 ?dry
 aquaculture:muskellunge | FISH | fish | 6EAEC0 | dash/4s: dmg:4 me.slow:2 | -
 aquaculture:pacific_halibut | FISH | fish | 809AB3 | hide:80 ?water,stand | -
 aquaculture:perch | FISH | fish | 90CAD7 | swimsteer | -
@@ -381,7 +381,7 @@ aquaculture:smallmouth_bass | FISH | fish | 66AFBB | nopull | armor:-1
 aquaculture:starshell_turtle | FISH | reptile | 6C9657 | res:10 ?night ; shine ?night | -
 aquaculture:synodontis | FISH | fish | 8BAFC3 | speed:20 ?roof | -
 aquaculture:tambaqui | FISH | fish | 63A1B2 | dig.leaf:60 ; dig.wood:20 ; meal.plant:25 | meal.meat:-10
-goblintraders:goblin_trader | TALK | folk | D99B7F | kill/8%: me.find.shiny ?under ; meal.apple:50 | hurt/10%: me.root:0.5
+goblintraders:goblin_trader | TALK | folk | D99B7F | kill/8%: me.find.shiny ?under ; meal.apple:50 | struck/10%: me.root:0.5
 goblintraders:vein_goblin_trader | TALK | folk | C0A581 | looting:1 ?lava,!water ; res.fire:50 ?!water | -
 aqupdcaracal:caracal | WATCH | beast | BD886D | nofall ; heightatk:6 | health:-2
 gravestone:player_ghost | KILL | ghost | 7B82AD | died: pal.ghost:30 | res.smite:-15

@@ -75,7 +75,10 @@ final class Things {
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || ALL.isEmpty()) return;
+        if (e.phase == TickEvent.Phase.END && !ALL.isEmpty()) step();
+    }
+
+    static void step() {
         for (Thing t : new ArrayList<>(ALL)) {
             ServerPlayer p = t.player();
             if (p == null || t.left-- <= 0 || !t.tick(p)) ALL.remove(t);
@@ -87,11 +90,15 @@ final class Things {
         ALL.clear();
     }
 
-    /** Removes the player's things of one kind (chorus fruit ends the infections, only three maggots at a time). */
+    /** How many shadows of this kind the player has (only three maggots at a time). */
     static int count(ServerPlayer p, String kind) {
         int n = 0;
         for (Thing t : ALL) if (t instanceof Pal o && o.owner.equals(p.getUUID()) && o.kind.equals(kind)) n++;
         return n;
+    }
+
+    static void clear(ServerPlayer p) {
+        ALL.removeIf(t -> t.owner.equals(p.getUUID()));
     }
 
     static void undoom(ServerPlayer p) {
@@ -316,11 +323,11 @@ final class Things {
                 switch (kind) {
                     case "fire" -> {
                         e.setSecondsOnFire(3);
-                        Skills.freshDamage(p, e, (float) power);
+                        Skills.quietDamage(p, e, (float) power);
                     }
                     case "ice" -> Acts.freeze(p, e, 2);
                     case "acid" -> {
-                        Skills.freshDamage(p, e, (float) power);
+                        Skills.quietDamage(p, e, (float) power);
                         Acts.breakArmor(e, 3);
                     }
                     case "stink" -> {
@@ -374,6 +381,14 @@ final class Things {
             at = p.position().add(way.scale(2.5));
         }
 
+        private boolean inFire(AABB box) {
+            for (double a = -2.4; a <= 2.4; a += 0.8) for (int y = 0; y < 3; y++) for (double d = -0.6; d <= 0.6; d += 0.6) {
+                var s = level.getBlockState(BlockPos.containing(at.add(side.scale(a)).add(way.scale(d)).add(0, y + 0.2, 0)));
+                if (s.is(net.minecraft.tags.BlockTags.FIRE) || s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+            return !level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, box, e -> e.isOnFire() && !(e instanceof Player) && inside(e.position().add(0, 0.5, 0), 0.9)).isEmpty();
+        }
+
         private boolean inside(Vec3 v, double thick) {
             Vec3 d = v.subtract(at);
             return Math.abs(d.dot(way)) < thick && Math.abs(d.dot(side)) < 2.6 && d.y > -1 && d.y < 3.2;
@@ -383,6 +398,12 @@ final class Things {
         boolean tick(ServerPlayer p) {
             if (left % 3 == 0) for (double a = -2.4; a <= 2.4; a += 0.6) for (double y = 0.2; y < 3; y += 0.7) puff(level, kind, at.add(side.scale(a)).add(0, y, 0), 1, 0.1);
             AABB box = new AABB(at, at).inflate(3.5);
+            if ((kind.equals("vine") || kind.equals("ice")) && inFire(box)) {
+                // vines go up in flames, ice melts
+                for (double a = -2.4; a <= 2.4; a += 0.4) puff(level, kind.equals("vine") ? "fire" : "trident", at.add(side.scale(a)).add(0, 1, 0), 4, 0.4);
+                level.playSound(null, at.x, at.y, at.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1, 1);
+                return false;
+            }
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> Skills.isFoe(p, e) && inside(e.position().add(0, 0.5, 0), 0.7 + e.getBbWidth() / 2))) {
                 if (Skills.isBoss(e)) continue;
                 double s = Math.signum(e.position().subtract(at).dot(way));

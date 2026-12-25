@@ -19,7 +19,7 @@ komodo_dragon | W | hit: poison:4 ; eat.rotten: me.unhunger | food:30
 capuchin_monkey | W | near.10/4s: seek.stone:2 | every/120s: me.nibble
 centipede_head | K | climb ; hit: poison:4 ?dark | atk:-10 ?light
 moose | W | dash: knock:2 ?open ; dash: knock:1 ?!open | -
-mimicube | K | hurt/10s: me.mimic:10 | -
+mimicube | K | struck/10s: me.mimic:10 | -
 raccoon | W | every/60s/30%: me.find.shiny ?village | speed:-10 ?holdfood
 blobfish | W | armor:8 ?deep ; armor:4 ?water,!deep | armor:-2 ?dry
 seal | W | swim:30 ; eat.fish/20%: me.find.sea | speed:-10 ?dry
@@ -77,7 +77,7 @@ rain_frog | W | crouch/1200s: me.rain | jump:-7
 potoo | W | hide:90 ?stand,leaves ; night | -
 mudskipper | W | key/5s: shot.mud:4 ?!arid ; key/5s: shot.mud:2 ?arid | -
 sugar_glider | W | glide ?!heavy ; break.leaf/10%: me.find.seed ?!heavy | -
-farseer | K | key/12s: me.root:1 beam:10 | -
+farseer | K | key/12s: me.root:1 latebeam:10 | -
 skreecher | K | key/25s: foes.stun:0.5 me.callall | -
 underminer | K | every/3s: me.oreslook ?under | -
 murmur | K | key/10s: seek.skull:9 me.root:2 me.open:2 | -
@@ -107,8 +107,8 @@ winter_wolf | S | hit: freeze:3 ; atk:20 ?t.frozen | res.fire:-25
 stormhound | S | hit/2s/50%: stun:0.5 ?!clear ; hit/2s/20%: stun:0.5 ?clear ; speed:25 ?storm | -
 hellhound | S | hit: fire:3 wither:2 ?!water | -
 frayed | K | hit/4s: stun:0.5 ; res.bolt:50 | res:-20 ?water
-frayed_servant | S | hurt/4s: stun:0.5 | hurt/4s: me.slow:1 ?water
-rattled_servant | S | arrow/2s: chain:4 ?drawn,rain ; arrow/2s: chain:2 ?drawn,!rain | -
+frayed_servant | S | struck/4s: stun:0.5 | struck/4s: me.slow:1 ?water
+rattled_servant | S | arrow/2s: chain:3x7 ?drawn,rain ; arrow/2s: chain:3x3 ?drawn,!rain | -
 hostile_zombie_vindicator | K | atk:20 ?axe ; hit: shieldbreak ?axe | aspd:-10
 zombie_vindicator | S | lowatk:50 ?axe | -
 hostile_skeleton_pillager | K | draw:40 ?xbow,!sunlit | -
@@ -126,7 +126,7 @@ web_spider | K | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed
 web_spider_servant | S | speed:20 ?stuckfoe ; atk:25 ?t.slowed | -
 icy_spider_servant | S | hit: freeze:5 ?t.slowed | -
 bone_spider | K | swing/3s: shot.bone:3 | atk:-10 ?t.near
-bone_spider_servant | S | wardshot/12s: me.negate | hurt: me.delayward:4
+bone_spider_servant | S | wardshot/12s: me.negate | struck: me.delayward:4
 spider_servant | S | reach:1.5 ?dark,run | -
 cave_spider_servant | S | hit: poison:4 | health:-2
 brood_mother_servant | S | climb ; hit: poison:6 | res.bane:-30
@@ -151,7 +151,7 @@ blastling_servant | S | farshot:40 | wet
 snareling | K | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed ; wet
 snareling_servant | S | hit/3s: stun:1 ?t.fleeing | wet
 endersent | B | res.shot:30 ?eye ; res.magic:30 ?eye | wet
-ender_keeper | B | key/25s: foes.pull foes.dmg:2 me.heal:4 me.lateboom:10 | res.far:-25 ; wet
+ender_keeper | B | key/25s: foes.dmg:2 foes.pull me.heal:4 me.lateboom:10 | res.far:-25 ; wet
 vex_servant | S | hit/4s/50%: seek.sword:4 | health:-2
 irk | K | near.12/6s: seek.soul:4 ?!low | -
 irk_servant | S | allydeath/20s: me.heal:4 me.regen:8 | -
@@ -201,7 +201,7 @@ ravager | S | block/8s: foes.knock:2 foes.dmg:2 ; big/8s: foes.knock:2 foes.dmg:
 armored_ravager | K | armorby | wear.armor:50
 zombie_ravager | S | armor:4 ?!sunlit ; debuff:-50 ?!sunlit | speed:-10
 witch_servant | S | fairpotion | -
-warlock_servant | S | hurt/20s: seek.wart:4 me.shed | -
+warlock_servant | S | struck/20s: seek.wart:4 me.shed | -
 heretic_servant | S | every/2s: allies.heal:1 ?sneak | -
 maverick_servant | S | low50/60s: me.regen:6 me.swift:6 | -
 reprobate_servant | S | buff:50 | debuff:20
@@ -224,7 +224,7 @@ redstone_ministrosity | S | nofire ; speed:20 ?fire | speed:-15 ?water
 ice_golem | S | strong/3s/50%: foes.freeze:4 foes.dmg:3 | res.fire:-35
 squall_golem | S | atk:20 ?sky ; armor:5 ?sky | -
 redstone_golem | S | crouch/6s: me.mine:8 | speed:-5
-hostile_redstone_golem | B | hurt/8s/50%: me.mine:8 me.pay:1 | -
+hostile_redstone_golem | B | struck/8s/50%: me.mine:8 me.pay:1 | -
 redstone_monstrosity | S | health:10 ; armor:4 ; strong/6s: foes.dmg:6 foes.knock:1 | speed:-20
 hostile_redstone_monstrosity | B | low50/60s: pal.cube:20x3 me.open:10 | -
 redstone_cube | S | every/2s: me.oremem ?under | -
@@ -240,24 +240,24 @@ zpiglin_servant | S | nofire ; piglinfear | res.frost:-20
 zpiglin_brute_servant | S | atk:30 ?gold ; goldsave:60 | -
 bound_evoker | S | swing/4s: fangdown:5 ?air | res.smite:-20
 bound_geomancer | S | sneakair/5s: me.airstep:1 | -
-bound_iceologer | S | hurt/8s: rain.ice:6x1 | res.fire:-25
-bound_cryologer | S | debuff:-40 ; hurt/4s: freeze:4 | buff:-20
+bound_iceologer | S | struck/8s: rain.ice:6x1 | res.fire:-25
+bound_cryologer | S | debuff:-40 ; struck/4s: freeze:4 | buff:-20
 bound_wind_caller | S | glide ; airsteer | atk:-5 ?ground
 bound_storm_caster | S | hurt/x4: chain:8 ; hurt/x4: me.pay:1 ?water | -
 insect_swarm | S | near.4/2s: foes.poison:3 | res.fire:-30
-carrion_maggot | S | kill/3s: me.shield:4 | speed:-5
+carrion_maggot | S | kill/3s: me.cocoon:4 | speed:-5
 carrion_fly | S | kill: pal.maggot:30 | -
 quick_growing_vine | S | key/15s: wall.vine:8 ?!hot ; key/15s: wall.vine:3 ?hot | -
 quick_growing_kelp | S | key/10s: wall.vine:8 ?water | -
 poison_quill_vine | S | near.10/2s: seek.poison:3 ?stand | res.fire:-20
 poison_anemone | S | near.2/3s: poison:4 ?water ; near.10/4s: seek.poison:3 ?water | -
-gulf_tentacle | S | key/10s: cone.whip:7 ?wetplace ; key/10s: cone.whip:4 ?!wetplace | -
+gulf_tentacle | S | key/10s: cone.whip:7x7 ?wetplace ; key/10s: cone.whip:7x4 ?!wetplace | -
 volcano | S | key/25s: volcano:5 | -
 totemic_wall | S | key/20s: wall.stone:6 | -
 totemic_bomb | S | key/12s: pillar:12 | -
 glacial_wall | S | key/20s: wall.ice:6 ?!hot ; key/20s: wall.ice:2 ?hot | -
 doppelganger | S | key/30s: me.decoy:10 | -
-sprite | S | near.8/6s/50%: stun:1 | hide:-20
+sprite | S | near.8/6s/50%: stun:1 | hide:-20 ; shine
 sorcerer | K | key/8s: any shot.fire:5 shot.ice:5 me.heal:3 me.swift:6 ?!lv15 ; key/8s: any shot.fire:8 shot.ice:8 chain:8 me.heal:4 rain.ice:5x4 foes.knock:2 ?lv15 | -
 envioker | K | hit/6s: seek.sword:3x3 | atk:-10
 tormentor | K | unseen ?calm ; burst:30 ?calm | -
@@ -288,7 +288,7 @@ myrmex_sentinel | W | unseen ?still ; burst:200 ?still ; hit: poison:6 ?ambush |
 myrmex_royal | W | key/30s: me.fly:5 ; flown: foes.poison:5 me.slow:3 | -
 myrmex_queen | B | low50/60s: pal.ant:20x3 | speed:-10
 myrmex_swarmer | W | hit/3s/40%: pal.ant:6 | res.blast:-20
-amphithere | W | hurt/5s: foes.knock:1.5 | res.shot:-30
+amphithere | W | struck/5s: foes.knock:1.5 | res.shot:-30
 sea_serpent | B | surf/4s: me.hop:1.1 ; land.1/4s: foes.dmg:8 ?surfed | atk:-15 ?longdry
 hydra | B | lowregen:10 ?!fire ; lowaspd:30 | -
 ghost | K | res.shot:100 ?!sunlit ; nofall ?!sunlit ; nopush ?run,!sunlit | res.silver:-30
@@ -303,7 +303,7 @@ dread_horse | W | res:30 ?ride ; mountres:30 | -
 mutant_creeper | B | land.4/5s: me.boom:12 ?!cat ; res.blast:100 ?!cat ; blasted: me.heal:4 ?!cat | -
 creeper_minion | W | hit/4s/30%: boom:6 | res.fire:-25
 mutant_enderman | B | crouch/1s: me.load ; swing: shot.stone:6 ?loaded | wet
-endersoul_clone | K | ward/10s/50%: me.negate | health:-2
+endersoul_clone | K | wardhit/10s/50%: me.negate | health:-2
 mutant_skeleton | B | triple | res:-20 ?low
 mutant_snow_golem | W | strong/5s: shot.iceball:6 ; icewalk | every/4s: me.pay:1 ?arid
 mutant_zombie | B | death/300s: me.revive:25 ?!fire | -
@@ -312,22 +312,22 @@ spider_pig | W | sneakair/5s: me.dash:1.2 ; land.1/3s: foes.web:3 ?dashed ; immu
 farlander | T | price:20 ; trade/15%: me.find.shiny | wet
 elder_farlander | T | hit: knock:1.5 ; xp:25 | speed:-10 ; wet
 wanderer | T | hide:50 ?stand,calm | -
-ender_guardian | K | dodge:25 ; shot:20 | atk:-15 ; wet
+ender_guardian | K | dodge:25 ; dodgewarp ; shot:20 | atk:-15 ; wet
 looter | K | hit/25%: disarm | wear:50
 rebel | K | atk:15 ?t.strong ; hit/3s: poison:2 | atk:-15 ?t.weak
 enderminion | W | regen:4 ?off.goldapple ; atk:20 ?off.blaze ; speed:20 ?off.sugar ; jump:30 ?off.rabbit ; res.fire:50 ?off.magma ; night ?off.glow ; armor:4 ?off.iron | -
 mystic_enderminion | W | hit/4s/50%: seek.fire:4 | health:-4
-mystic_enderman | K | hurt/4s: any blind:4 slow:4 weak:4 | wet
+mystic_enderman | K | struck/4s: any blind:4 slow:4 weak:4 | wet
 classic_enderman | K | stare/2s: slow:3 miss:3 | wet
-fanmade_enderman | K | speed:25 ?sneakup ; atk:25 ?t.behind | atk:-15 ?t.facing
-ender_golem | B | low30/120s: me.flee:12 me.heal:4 me.regen:8 me.dull:10 | wet
+fanmade_enderman | K | sneakspeed:35 ?sneakup ; atk:25 ?t.behind | atk:-15 ?t.facing
+ender_golem | B | low30/120s: me.flee:12 me.heal:4 me.regen:8 me.dull:10x30 | wet
 titan | B | low50/90s: me.might:11 me.tough:11 me.swift:11 me.regen:11 me.after:21 | res.front:-20 ?after
 @exoticbirds
 booby | W | speed:25 ?sand | -
 budgerigar | W | aspd:12 ?creature | -
 cardinal | W | atk:15 ?cold | -
 cassowary | W | atk:20 ?ally ; strong: knock:1 ?ally | -
-cockatoo | W | hurt/10s: stun:1 | -
+cockatoo | W | struck/10s: stun:1 | -
 crane | W | res:10 ?walk | -
 duck | W | waterwalk ; swim:25 | -
 flamingo | W | regen:5 ?still5 | -
@@ -376,7 +376,7 @@ capitaine | F | boat:25 | -
 carp | F | surf/2s: me.hop:1 | -
 catfish | F | atk:20 ?water,ground | swim:-5 ?!ground
 gar | F | reach:0.5 | armor:-2
-jellyfish | F | hurt/4s: dmg:2 stun:0.5 | speed:-10 ?dry
+jellyfish | F | struck/4s: dmg:2 stun:0.5 | speed:-10 ?dry
 muskellunge | F | dash/4s: dmg:4 me.slow:2 | -
 pacific_halibut | F | hide:80 ?water,stand | -
 perch | F | swimsteer | -
@@ -391,7 +391,7 @@ starshell_turtle | F | res:10 ?night ; shine ?night | -
 synodontis | F | speed:20 ?roof | -
 tambaqui | F | dig.leaf:60 ; dig.wood:20 ; meal.plant:25 | meal.meat:-10
 @goblintraders
-goblin_trader | T | kill/8%: me.find.shiny ?under ; meal.apple:50 | hurt/10%: me.root:0.5
+goblin_trader | T | kill/8%: me.find.shiny ?under ; meal.apple:50 | struck/10%: me.root:0.5
 vein_goblin_trader | T | looting:1 ?lava,!water ; res.fire:50 ?!water | -
 @aqupdcaracal
 caracal | W | nofall ; heightatk:6 | health:-2

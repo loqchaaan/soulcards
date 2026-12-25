@@ -158,6 +158,13 @@ public final class Skills {
         cardDamage(p, target, amount);
     }
 
+    /** For clouds and bleeding: hurts without pushing the enemy away each time. */
+    static void quietDamage(ServerPlayer p, LivingEntity target, float amount) {
+        Vec3 before = target.getDeltaMovement();
+        freshDamage(p, target, amount);
+        target.setDeltaMovement(before);
+    }
+
     static boolean isFoe(ServerPlayer p, LivingEntity e) {
         if (e == p || e instanceof Player || !e.isAlive() || isPet(p, e)) return false;
         return e instanceof Enemy || e instanceof Mob m && m.getTarget() == p || owner(p, e) instanceof Enemy;

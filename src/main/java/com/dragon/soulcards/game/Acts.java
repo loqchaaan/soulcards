@@ -58,7 +58,7 @@ final class Acts {
     static final double AROUND = 5.5, FRIENDS = 10, SPLASH = 3;
 
     /** Verbs without a scope that work without an enemy. */
-    private static final Set<String> FREE = Set.of("shot", "cone", "beam", "line", "rain", "pillar", "volcano", "wall", "zone", "pal", "burst", "replant", "fangdown", "grapple", "passfoe", "tofront", "boom", "chain", "seek", "lateseek");
+    private static final Set<String> FREE = Set.of("shot", "cone", "beam", "latebeam", "line", "rain", "pillar", "volcano", "wall", "zone", "pal", "burst", "replant", "fangdown", "grapple", "passfoe", "tofront", "boom", "chain", "seek", "lateseek");
 
     /** Does everything the rule says. t = the enemy it is about, or null. Returns false if there was nobody to do it to. */
     static boolean run(Rule r, ServerPlayer p, SoulData d, LivingEntity t) {
@@ -135,7 +135,7 @@ final class Acts {
         Things.add(new Things.Often(p, (int) (seconds * 20) + 1, 20, () -> {
             ServerPlayer q = p.server.getPlayerList().getPlayer(p.getUUID());
             if (q == null || !t.isAlive()) return false;
-            Skills.freshDamage(q, t, each);
+            Skills.quietDamage(q, t, each);
             if (look.equals("fire")) Things.puff((ServerLevel) t.level(), "fire", t.getBoundingBox().getCenter(), 6, 0.25);
             else ((ServerLevel) t.level()).sendParticles(ParticleTypes.DAMAGE_INDICATOR, t.getX(), t.getY(0.6), t.getZ(), 2, 0.2, 0.2, 0.2, 0);
             return true;
@@ -308,7 +308,7 @@ final class Acts {
                 // beside each other like a fan; at someone if there is someone
                 Vec3 way = t != null ? t.getBoundingBox().getCenter().subtract(eye).normalize() : look;
                 for (int i = 0; i < a.count(); i++) {
-                    double turn = (i - (a.count() - 1) / 2.0) * 0.14, c = Math.cos(turn), s = Math.sin(turn);
+                    double turn = (i - (a.count() - 1) / 2.0) * (kind.equals("feather") ? 0.24 : 0.14), c = Math.cos(turn), s = Math.sin(turn);
                     Things.add(new Things.Bolt(p, eye, new Vec3(way.x * c - way.z * s, way.y, way.x * s + way.z * c).scale(1.1), kind, n, power));
                 }
                 sound(p, SoundEvents.SNOWBALL_THROW, 0.8F);
@@ -337,7 +337,7 @@ final class Acts {
                     Vec3 v = eye.add(look.scale(0.5 + i * 0.22));
                     Things.puff(level, kind, v, 1, 0.05 + i * 0.035);
                 }
-                for (LivingEntity e : foes(p, p.position(), 6)) {
+                for (LivingEntity e : foes(p, p.position(), a.count() > 1 ? a.count() : 6)) {
                     Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
                     if (to.length() > 1.5 && to.normalize().dot(look) < 0.75 || !p.hasLineOfSight(e)) continue;
                     Skills.freshDamage(p, e, n);
@@ -345,24 +345,38 @@ final class Acts {
                 }
                 if (p.tickCount % 3 == 0 || r.cooldown() > 0 && !r.trigger().equals("breath")) sound(p, kind.equals("fire") ? SoundEvents.BLAZE_SHOOT : SoundEvents.PLAYER_ATTACK_SWEEP, 1);
             }
+            case "latebeam" -> Things.add(new Things.Later(p, 20, q -> free(r, new Rule.Act("", "beam", "", a.num(), 1), q, SoulStore.get(q), null, power)) {
+                @Override
+                void during(ServerPlayer q) {
+                    Vec3 v = q.getEyePosition().add(q.getLookAngle().scale(0.8));
+                    if (left % 2 == 0) Things.puff(q.serverLevel(), "soul", v, 2, 0.1);
+                }
+            });
             case "beam" -> {
+                d.live.struck = null;
                 Vec3 end = level.clip(new ClipContext(eye, eye.add(look.scale(24)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getLocation();
                 for (double f = 0; f < 1; f += 0.6 / Math.max(1, end.distanceTo(eye))) Things.puff(level, "soul", eye.lerp(end, f), 1, 0.02);
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(1), e -> Things.mayHit(p, e) && (Skills.isFoe(p, e) || e == t))) {
                     if (e.getBoundingBox().inflate(0.4).clip(eye, end).isEmpty() && !e.getBoundingBox().inflate(0.4).contains(eye)) continue;
                     // light goes through part of the armour
+                    if (d.live.struck == null || e.distanceToSqr(p) < d.live.struck.distanceToSqr(p)) d.live.struck = e;
                     breakArmor(e, 0.1);
                     Skills.freshDamage(p, e, n);
                 }
                 sound(p, SoundEvents.GUARDIAN_ATTACK, 1.6F);
             }
             case "chain" -> {
-                LivingEntity from = t != null ? t : p;
+                // from the enemy that was hit; together with a beam that is the one the beam found
+                LivingEntity struck = r.acts().stream().anyMatch(o -> o.verb().equals("beam")) ? d.live.struck : t, from = struck;
+                if (r.trigger().equals("hurt") || r.trigger().equals("struck")) from = p; // it goes off around the player, whoever set it off included
+                if (from == null) return false;
+                double range = a.count() > 1 ? a.count() : 6;
                 int hits = 0;
-                List<LivingEntity> near = new ArrayList<>(foes(p, from.position(), 6));
-                near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(from)));
+                List<LivingEntity> near = new ArrayList<>(foes(p, from.position(), range));
+                Vec3 middle = from.position();
+                near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(middle)));
                 for (LivingEntity e : near) {
-                    if (e == t && near.size() > 1) continue;
+                    if (e == from) continue;
                     Vec3 x = from.getBoundingBox().getCenter(), y = e.getBoundingBox().getCenter();
                     for (double f = 0; f <= 1; f += 0.12) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x.lerp(y, f).x, x.lerp(y, f).y, x.lerp(y, f).z, 1, 0.05, 0.05, 0.05, 0);
                     Skills.freshDamage(p, e, n);
@@ -392,9 +406,9 @@ final class Acts {
             }
             case "rain" -> {
                 Vec3 at = aimedPlace(p, t, 20);
+                d.live.falling = a.count();
                 for (int i = 0; i < a.count(); i++) {
-                    double wide = a.count() == 1 ? 0 : 3;
-                    Vec3 v = at.add((p.getRandom().nextDouble() - 0.5) * 2 * wide, 7, (p.getRandom().nextDouble() - 0.5) * 2 * wide);
+                    Vec3 v = a.count() == 1 ? at.add(0, 7, 0) : overSomeone(p, at, 7);
                     drop(p, v, kind, n, power, 1 + i * 5);
                 }
             }
@@ -402,7 +416,7 @@ final class Acts {
                 Vec3 at = aimedPlace(p, t, 12);
                 Things.add(new Things.Often(p, 100, 5, () -> {
                     Things.puff(level, "fire", at.add(0, 0.5, 0), 6, 0.2);
-                    if (p.getRandom().nextInt(2) == 0) drop(p, at.add((p.getRandom().nextDouble() - 0.5) * 6, 5, (p.getRandom().nextDouble() - 0.5) * 6), "fire", n, power, 1);
+                    if (p.getRandom().nextInt(2) == 0) drop(p, overSomeone(p, at, 5), "fire", n, power, 1);
                     // too close: the player gets burned as well
                     if (p.level() == level && p.position().distanceTo(at) < 2 && p.getHealth() > 2) p.hurt(level.damageSources().inFire(), 1);
                     return true;
@@ -431,7 +445,9 @@ final class Acts {
             }
             case "boom" -> {
                 if (t == null) return false;
-                Skills.boom(p, t.getBoundingBox().getCenter(), 2.5, n, false);
+                // a little on the player's side, so that it throws the enemy away
+                Vec3 mid = t.getBoundingBox().getCenter(), way = p.position().subtract(t.position()).multiply(1, 0, 1);
+                Skills.boom(p, way.lengthSqr() < 0.01 ? mid : mid.add(way.normalize().scale(0.4)), 2.5, n, false);
             }
             case "tofront" -> {
                 if (t == null) return false;
@@ -467,6 +483,16 @@ final class Acts {
             default -> throw new IllegalStateException(r.card().id + " can't do " + a.verb());
         }
         return true;
+    }
+
+    /** A place above the ground around here, mostly above an enemy. */
+    private static Vec3 overSomeone(ServerPlayer p, Vec3 at, double high) {
+        List<LivingEntity> near = foes(p, at.add(0, 0.5, 0), 4);
+        if (!near.isEmpty() && p.getRandom().nextInt(4) > 0) {
+            LivingEntity e = near.get(p.getRandom().nextInt(near.size()));
+            return e.position().add((p.getRandom().nextDouble() - 0.5) * 0.6, high, (p.getRandom().nextDouble() - 0.5) * 0.6);
+        }
+        return at.add((p.getRandom().nextDouble() - 0.5) * 6, high, (p.getRandom().nextDouble() - 0.5) * 6);
     }
 
     /** Something falls from above and hits whoever stands there. */
@@ -571,6 +597,18 @@ final class Acts {
             case "shield" -> {
                 if (p.getAbsorptionAmount() < n) p.setAbsorptionAmount((float) n);
             }
+            case "cocoon" -> {
+                // like a shield, but it falls off after ten seconds
+                if (p.getAbsorptionAmount() < n) p.setAbsorptionAmount((float) n);
+                float had = p.getAbsorptionAmount();
+                long until = now + 200;
+                v.set(id + "/cocoon", now, 10);
+                Things.add(new Things.Later(p, 200, q -> {
+                    Live w = SoulStore.get(q).live;
+                    // another kill in the meantime has made a new one
+                    if (w.until.getOrDefault(id + "/cocoon", 0L) <= until && q.getAbsorptionAmount() <= had) q.setAbsorptionAmount(0);
+                }));
+            }
             case "might" -> effect(p, p, MobEffects.DAMAGE_BOOST, n, 0);
             case "swift" -> effect(p, p, MobEffects.MOVEMENT_SPEED, n, 1);
             case "tough" -> effect(p, p, MobEffects.DAMAGE_RESISTANCE, n, 0);
@@ -582,7 +620,11 @@ final class Acts {
             case "root" -> effect(p, p, MobEffects.MOVEMENT_SLOWDOWN, a.num() * weaker(r, d), 6);
             case "ready", "true" -> v.set(id + "/" + a.verb(), now, n);
             case "after" -> v.set(id + "/after", now, a.num());
-            case "open", "dull" -> v.set(a.verb(), now, a.num() * weaker(r, d));
+            case "open" -> v.set("open", now, a.num() * weaker(r, d));
+            case "dull" -> {
+                v.set("dull", now, a.num() * weaker(r, d));
+                v.dull = a.count() > 1 ? a.count() / 100.0 : 0.2;
+            }
             case "steady" -> v.set("steady", now, n);
             case "ghost" -> v.set("ghost", now, n);
             case "mimic" -> {
@@ -672,9 +714,15 @@ final class Acts {
                 for (LivingEntity e : foes(p, p.position(), 24)) if (e instanceof Mob m) m.setTarget(p);
                 level.playSound(null, p, SoundEvents.GHAST_SCREAM, SoundSource.PLAYERS, 1.5F, 1.2F);
             }
-            case "chests" -> chests(p);
-            case "oreslook" -> oresAhead(p);
-            case "oremem" -> sameOre(p, d);
+            case "chests" -> {
+                return chests(p);
+            }
+            case "oreslook" -> {
+                return oresAhead(p);
+            }
+            case "oremem" -> {
+                return sameOre(p, d);
+            }
             case "grow" -> grow(p, p.blockPosition(), 3);
             case "growlook" -> {
                 HitResult h = p.pick(6, 1, false);
@@ -848,7 +896,7 @@ final class Acts {
     }
 
     /** Chests and barrels in the ground or in the open, up to 12 blocks away: a sound and a trail towards the nearest. */
-    private static void chests(ServerPlayer p) {
+    private static boolean chests(ServerPlayer p) {
         BlockEntity best = null;
         for (int x = p.blockPosition().getX() - 12 >> 4; x <= p.blockPosition().getX() + 12 >> 4; x++) for (int z = p.blockPosition().getZ() - 12 >> 4; z <= p.blockPosition().getZ() + 12 >> 4; z++) {
             if (!p.level().hasChunk(x, z)) continue;
@@ -857,9 +905,10 @@ final class Acts {
                 if (best == null || e.getBlockPos().distSqr(p.blockPosition()) < best.getBlockPos().distSqr(p.blockPosition())) best = e;
             }
         }
-        if (best == null) return;
+        if (best == null) return false;
         p.playNotifySound(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.6F, 1.4F);
         trail(p, Vec3.atCenterOf(best.getBlockPos()));
+        return true;
     }
 
     private static void trail(ServerPlayer p, Vec3 to) {
@@ -871,15 +920,16 @@ final class Acts {
     }
 
     /** Ore behind the wall the player looks at sparkles through it. */
-    private static void oresAhead(ServerPlayer p) {
+    private static boolean oresAhead(ServerPlayer p) {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
         int shown = 0;
         for (BlockPos b : BlockPos.betweenClosed(BlockPos.containing(eye).offset(-10, -10, -10), BlockPos.containing(eye).offset(10, 10, 10))) {
             Vec3 to = Vec3.atCenterOf(b).subtract(eye);
             if (to.length() > 10 || to.normalize().dot(look) < 0.9 || !p.level().getBlockState(b).is(Tags.Blocks.ORES)) continue;
             spark(p, b);
-            if (++shown == 12) return;
+            if (++shown == 12) break;
         }
+        return shown > 0;
     }
 
     private static void spark(ServerPlayer p, BlockPos b) {
@@ -889,14 +939,15 @@ final class Acts {
         p.serverLevel().sendParticles(p, ParticleTypes.WAX_ON, true, v.x, v.y, v.z, 1, 0.02, 0.02, 0.02, 0);
     }
 
-    private static void sameOre(ServerPlayer p, SoulData d) {
-        if (d.lastOre == null) return;
+    private static boolean sameOre(ServerPlayer p, SoulData d) {
+        if (d.lastOre == null) return false;
         for (BlockPos b : BlockPos.withinManhattan(p.blockPosition(), 6, 6, 6)) {
             if (!p.level().getBlockState(b).is(d.lastOre)) continue;
             spark(p, b);
             Souls.tell(p, Component.translatable("message.soulcards.ore_near", d.lastOre.getName()).withStyle(ChatFormatting.GOLD));
-            return;
+            return true;
         }
+        return false;
     }
 
     /** What the player holds flies home, into a chest near the bed. */

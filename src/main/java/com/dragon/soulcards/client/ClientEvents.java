@@ -21,6 +21,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
@@ -203,6 +204,23 @@ public final class ClientEvents {
         } else if (p.input.jumping && v.y < Balance.GLIDE && d.hasB(Card.CHICKEN)) {
             p.setDeltaMovement(v.x, Balance.GLIDE, v.z);
         }
+    }
+
+    private static Vec3 lastMotion = Vec3.ZERO;
+
+    /** Bass: a fishing rod of someone else pulls only half as hard. Pulling happens on the client of whoever is pulled. */
+    @SubscribeEvent
+    public static void pulled(TickEvent.ClientTickEvent e) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null) return;
+        if (e.phase == TickEvent.Phase.END) {
+            lastMotion = p.getDeltaMovement();
+            return;
+        }
+        Vec3 more = p.getDeltaMovement().subtract(lastMotion);
+        if (more.lengthSqr() < 0.01 || !Perks.has(p, ClientSoul.DATA, "nopull")) return;
+        if (p.level().getEntitiesOfClass(FishingHook.class, p.getBoundingBox().inflate(4), h -> h.getHookedIn() == p).isEmpty()) return;
+        p.setDeltaMovement(lastMotion.add(more.scale(0.5)));
     }
 
     private static int hovered;
