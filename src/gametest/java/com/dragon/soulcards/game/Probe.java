@@ -66,6 +66,11 @@ public final class Probe {
         v.beats = 0;
         v.beatAt = Live.NEVER;
         v.worn = 0;
+        v.forgetStored();
+        v.jelly = 0;
+        v.foodBefore = v.hookId = -1;
+        v.chestLooked = Live.NEVER;
+        v.trampled = null;
         d.biteUntil = 0;
         d.belly.clear();
         d.lastOre = null;
@@ -82,6 +87,55 @@ public final class Probe {
         SoulData d = SoulStore.get(p);
         for (Rule r : Perks.rules(d)) if (r.trigger().equals(trigger) && Conds.all(r, p, d, t)) return r.chance();
         return 0;
+    }
+
+    public static void grow(ServerPlayer p, int ticks) {
+        SoulStore.get(p).grown = ticks;
+        SoulStore.get(p).grownTo = 0;
+    }
+
+    public static void mount(ServerPlayer p, net.minecraft.world.entity.Entity e) {
+        SoulData d = SoulStore.get(p);
+        d.mount = e.getUUID();
+        d.mountAt = e.blockPosition();
+        d.mountLevel = e.level().dimension();
+    }
+
+    public static void forgetMount(ServerPlayer p) {
+        SoulStore.get(p).mount = null;
+    }
+
+    public static void emptyBag(ServerPlayer p) {
+        SoulStore.get(p).bag.clearContent();
+    }
+
+    public static int inBag(SoulData d) {
+        int n = 0;
+        for (int i = 0; i < d.bag.getContainerSize(); i++) if (!d.bag.getItem(i).isEmpty()) n++;
+        return n;
+    }
+
+    /** The last one hit isn't remembered, so that the next blow doesn't tie it to another. */
+    public static void unlink(ServerPlayer p) {
+        live(p).linkWith = null;
+    }
+
+    public static void untrampled(ServerPlayer p) {
+        live(p).trampled = null;
+    }
+
+    /** All cards off, as with a click. */
+    public static void takeOff(ServerPlayer p) {
+        for (int i = 0; i < SoulData.SLOTS; i++) Souls.equip(p, i, null);
+    }
+
+    /** How many lights are left behind, and one more right here. */
+    public static int lamps(ServerPlayer p) {
+        return SoulStore.get(p).lamps.size();
+    }
+
+    public static int mood(ServerPlayer p) {
+        return Vanilla.mood(p);
     }
 
     public static int swords(ServerPlayer p) {

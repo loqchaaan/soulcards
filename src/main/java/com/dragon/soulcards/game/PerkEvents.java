@@ -198,6 +198,7 @@ public final class PerkEvents {
             p.level().playSound(null, p, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.8F, 0.7F);
             Souls.syncState(p);
         }
+        out *= Vanilla.reduce(p, d, s, by);
         return (float) (amount * out * (1 - Math.min(0.4, less)));
     }
 
@@ -209,6 +210,7 @@ public final class PerkEvents {
                 case "ward" -> true;
                 case "wardshot" -> s.is(DamageTypeTags.IS_PROJECTILE);
                 case "wardhit" -> s.getDirectEntity() == by;
+                case "wardback" -> Conds.facing(p, by) < 0 && !s.is(DamageTypeTags.BYPASSES_SHIELD);
                 default -> false;
             };
             if (!fits) continue;
@@ -235,6 +237,7 @@ public final class PerkEvents {
         if (t.level().isClientSide || e.getAmount() <= 0) return;
         DamageSource s = e.getSource();
         LivingEntity by = s.getEntity() instanceof LivingEntity l && l != t ? l : null;
+        Vanilla.linked(t, e.getAmount());
         ServerPlayer victim = real(t);
         if (victim != null) {
             SoulData d = SoulStore.get(victim);
@@ -319,6 +322,7 @@ public final class PerkEvents {
         try {
             if (dead instanceof Enemy || dead instanceof Player || dead instanceof Mob m && m.getTarget() == p) Perks.saved(p, d);
             if (dead instanceof Enemy || dead instanceof Mob m && m.getTarget() == p) d.live.rage = Math.min(20, d.live.rage + 1);
+            Vanilla.killed(p, d, dead);
             Perks.fire(p, d, "kill", dead);
         } finally {
             Skills.followUp = before;
@@ -448,8 +452,10 @@ public final class PerkEvents {
 
     /** The player swings at nothing (told by the client). */
     public static void swing(ServerPlayer p) {
-        if (!p.isAlive() || p.isSpectator() || p.getAttackStrengthScale(0.5F) < 0.9F) return;
+        if (!p.isAlive() || p.isSpectator()) return;
         SoulData d = SoulStore.get(p);
+        Vanilla.swung(p, d);
+        if (p.getAttackStrengthScale(0.5F) < 0.9F) return;
         if (!Perks.any(d)) return;
         Perks.fire(p, d, "swing", Skills.aimed(p, LivingEntity.class, 14, 0.4, e -> Skills.isFoe(p, e)));
     }
@@ -561,6 +567,7 @@ public final class PerkEvents {
         if (!Perks.any(d)) return;
         ItemStack s = e.getItem();
         FoodProperties f = s.getFoodProperties(p);
+        Vanilla.eaten(p, d, s, f);
         if (f != null) {
             Perks.fire(p, d, "eat.any", null);
             boolean meat = f.isMeat() || s.is(ItemTags.FISHES);

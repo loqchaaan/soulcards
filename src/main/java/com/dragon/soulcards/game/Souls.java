@@ -33,7 +33,10 @@ public final class Souls {
     private Souls() {}
 
     public static void sync(ServerPlayer p) {
-        Net.send(p, new SyncPacket(true, SoulStore.get(p).save()));
+        var all = SoulStore.get(p).save();
+        // what is in the bag only matters when it is open, and it may be a lot
+        all.remove("bag");
+        Net.send(p, new SyncPacket(true, all));
         syncState(p);
     }
 
@@ -126,7 +129,9 @@ public final class Souls {
 
     /** A boss is dead: called for everyone who took part. */
     public static void onBoss(ServerPlayer p, LivingEntity dead, Card c) {
-        if (!SoulStore.get(p).owns(c) || p.getRandom().nextDouble() < Balance.EXTRA_CHANCE_BOSS) drop(p, c, dead.position());
+        if (!SoulStore.get(p).owns(c) || p.getRandom().nextDouble() < Balance.EXTRA_CHANCE_BOSS)
+            // the dragon may die over the void
+            drop(p, c, dead instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon ? p.position() : dead.position());
     }
 
     /** Watched, fed or tamed an animal. */
@@ -221,6 +226,7 @@ public final class Souls {
         SoulData d = SoulStore.get(p);
         if (!d.equip(slot, c)) return;
         d.unequipped();
+        Vanilla.unequipped(p, d);
         Things.unguard(p, d);
         sync(p);
     }

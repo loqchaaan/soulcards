@@ -59,7 +59,7 @@ final class Acts {
     static final double AROUND = 5.5, FRIENDS = 10, SPLASH = 3;
 
     /** Verbs without a scope that work without an enemy. */
-    private static final Set<String> FREE = Set.of("shot", "cone", "beam", "latebeam", "line", "rain", "pillar", "volcano", "wall", "zone", "pal", "burst", "replant", "fangdown", "grapple", "passfoe", "tofront", "boom", "chain", "seek", "lateseek", "loosesword");
+    private static final Set<String> FREE = Set.of("shot", "cone", "beam", "latebeam", "line", "rain", "pillar", "volcano", "wall", "zone", "pal", "burst", "replant", "fangdown", "grapple", "passfoe", "tofront", "boom", "chain", "seek", "lateseek", "loosesword", "heads", "gulp", "turnfoe");
 
     /** Does everything the rule says. t = the enemy it is about, or null. Returns false if there was nobody to do it to. */
     static boolean run(Rule r, ServerPlayer p, SoulData d, LivingEntity t) {
@@ -78,7 +78,7 @@ final class Acts {
 
     /** Is there an enemy it needs but doesn't have? */
     static boolean needsEnemy(Rule r) {
-        return r.acts().stream().anyMatch(a -> a.scope().equals("splash") || a.scope().isEmpty() && (!FREE.contains(a.verb()) || Set.of("seek", "tofront", "boom", "chain", "loosesword").contains(a.verb())));
+        return r.acts().stream().anyMatch(a -> a.scope().equals("splash") || a.scope().isEmpty() && (!FREE.contains(a.verb()) || Set.of("seek", "tofront", "boom", "chain", "loosesword", "turnfoe").contains(a.verb())));
     }
 
     private static boolean one(Rule r, Rule.Act a, ServerPlayer p, SoulData d, LivingEntity t, double power) {
@@ -260,7 +260,7 @@ final class Acts {
             }
             case "scare" -> scare(p, t, (int) (n * 20));
             case "charm" -> charm(p, t, (int) (n * 20));
-            default -> throw new IllegalStateException(r.card().id + " can't do " + a.verb());
+            default -> Vanilla.to(r, a, p, d, t, power);
         }
     }
 
@@ -276,7 +276,7 @@ final class Acts {
         p.level().playSound(null, t, SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.7F, 1.5F);
     }
 
-    private static void scare(ServerPlayer p, LivingEntity t, int ticks) {
+    static void scare(ServerPlayer p, LivingEntity t, int ticks) {
         if (!(t instanceof Mob m) || Skills.isBoss(t)) return;
         Things.add(new Things.Often(p, ticks + 1, 5, () -> {
             if (!m.isAlive()) return false;
@@ -504,7 +504,9 @@ final class Acts {
                 sound(p, SoundEvents.TRIDENT_THROW, 1.3F);
             }
             case "replant" -> {} // done where the block was broken
-            default -> throw new IllegalStateException(r.card().id + " can't do " + a.verb());
+            default -> {
+                return Vanilla.free(r, a, p, d, t, power);
+            }
         }
         return true;
     }
@@ -528,7 +530,7 @@ final class Acts {
         p.level().playSound(null, p, s, SoundSource.PLAYERS, 0.7F, pitch);
     }
 
-    private static void push(ServerPlayer p, Vec3 v) {
+    static void push(ServerPlayer p, Vec3 v) {
         p.setDeltaMovement(v);
         p.hurtMarked = true;
     }
@@ -732,7 +734,7 @@ final class Acts {
             }
             case "lateboom" -> Things.add(new Things.Later(p, 15, q -> Skills.boom(q, q.position().add(0, 0.6, 0), 5, (float) n, true)));
             case "mine" -> Things.add(new Things.Mine(p, (float) n));
-            case "zone" -> Things.add(new Things.Zone(p, p.position(), a.kind(), a.kind().equals("monolith") ? 4 : 3, (int) (n * 20), power));
+            case "zone" -> Things.add(new Things.Zone(p, p.position(), a.kind(), a.kind().equals("monolith") ? 4 : a.kind().equals("ban") ? 5 : 3, (int) (n * 20), power));
             case "hop" -> push(p, new Vec3(p.getLookAngle().x * 0.7, a.num(), p.getLookAngle().z * 0.7));
             case "dash", "latedash" -> {
                 double speed = a.num();
@@ -860,13 +862,15 @@ final class Acts {
                 }
                 p.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6F, 1.6F);
             }
-            default -> throw new IllegalStateException(id + " can't do me." + a.verb());
+            default -> {
+                return Vanilla.self(r, a, p, d, power);
+            }
         }
         return true;
     }
 
     /** Drawbacks inside of a skill also get half as long at level 3. */
-    private static double weaker(Rule r, SoulData d) {
+    static double weaker(Rule r, SoulData d) {
         return d.level(r.card()) >= Balance.MAX_LEVEL ? 0.5 : 1;
     }
 

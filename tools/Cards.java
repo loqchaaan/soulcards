@@ -49,7 +49,7 @@ public class Cards {
             cards.append(String.join(" | ", id, SOURCE.get(p[1]), family[1], "%06X".formatted(shade(family[2], id)), p[2], p[3])).append("\n");
             String key = "card.soulcards." + id.replace(':', '.'), name = name(mob);
             // the same name twice: say which one it is
-            if (names.get(name) > 1) {
+            if (names.get(name) > 1 && !mod.equals("minecraft")) {
                 String full = name;
                 String here = mod;
                 long same = mobs.values().stream().filter(m -> !get(m, "ability").isEmpty() && name(m).equals(full) && get(m, "id").startsWith(here + ":")).count();
@@ -102,7 +102,7 @@ public class Cards {
     }
 
     static boolean isListed(String line) {
-        for (String m : new String[]{"alexsmobs", "goety", "iceandfire", "mutantmonsters", "farlanders", "exoticbirds", "aquaculture", "goblintraders", "aqupdcaracal", "gravestone"})
+        for (String m : new String[]{"alexsmobs", "goety", "iceandfire", "mutantmonsters", "farlanders", "exoticbirds", "aquaculture", "goblintraders", "aqupdcaracal", "gravestone", "minecraft"})
             if (line.startsWith("\"card.soulcards." + m + ".")) return true;
         return false;
     }

@@ -42,7 +42,7 @@ import java.util.List;
 
 import static com.dragon.soulcards.test.SoulTests.*;
 
-/** The 386 cards from tools/rules.txt. */
+/** The 455 cards from tools/rules.txt. */
 @GameTestHolder(SoulCards.MODID)
 @PrefixGameTestTemplate(false)
 public class CardTests {
@@ -89,7 +89,7 @@ public class CardTests {
 
     @GameTest(template = "empty")
     public static void theList(GameTestHelper h) {
-        check(h, Card.values().length == 410, Card.values().length + " cards");
+        check(h, Card.values().length == 479, Card.values().length + " cards");
         int rules = 0;
         for (Card c : Card.values()) {
             check(h, c.byHand() == c.rules.isEmpty(), c.id + " has no rules");
@@ -398,7 +398,7 @@ public class CardTests {
         });
     }
 
-    /** Three random cards out of all 410, 2400 times: nothing breaks, nothing stays behind, nobody gets too strong. */
+    /** Three random cards out of all 479, 2400 times: nothing breaks, nothing stays behind, nobody gets too strong. */
     @GameTest(template = "empty", timeoutTicks = 600)
     public static void randomSets(GameTestHelper h) {
         ServerPlayer p = player(h);

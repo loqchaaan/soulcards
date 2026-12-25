@@ -397,3 +397,73 @@ vein_goblin_trader | T | looting:1 ?lava,!water ; res.fire:50 ?!water | -
 caracal | W | morning: me.gift | health:-2
 @gravestone
 player_ghost | K | died: pal.ghost:30 | res.smite:-15
+@minecraft
+cow | W | bucket/180s: me.milk:2 | -
+mooshroom | W | flowerstew:3 | -
+pig | W | eatplants:2 | eat.pork: me.sick:10
+sheep | W | wool:50 ; crouch: me.regrow ?grass | res.fire:-25
+rabbit | W | sidestepper ; sidestep/3s: me.sidehop | health:-3
+goat | W | rammer ; bump/1s: me.ramdig | -
+horse | W | key/30s: me.callmount | -
+donkey | W | key: me.openbag | bagslow:-2
+mule | W | packatk:25 | -
+camel | W | hump:20 | speed:-5 ?humped
+llama | W | shotat/1s: seek.spit:3 | -
+trader_llama | W | petguard:50 ?!low | -
+cat | W | hush:3 | -
+ocelot | W | scratch:5 ; atk:30 ?clawed | -
+fox | W | slip | speed:-5 ?day
+panda | W | atk:25 ?angry ; speed:15 ?worried ; jump:30 ?playful ; armor:4 ?lazy | -
+polar_bear | W | allyhurt: avenge ; burst:50 ?t.avenged | -
+parrot | W | key/15s: turnfoe:8 | eat.cookie: me.halve:50
+bee | W | key/10s: me.sting:30 ; burst:200 ?ready ; hit: poison:6 ?ready | -
+turtle | W | wardback/5s: me.shieldwear:2 ?backshield | -
+frog | W | key/10s: gulp:6 | -
+tadpole | W | jump:40 ?coldfrog ; swim:50 ?mildfrog ; speed:20 ?hotfrog | health:-2 ?growing
+sniffer | W | crouch/1200s: me.find.ancient ?sniffing | -
+allay | W | fetch:16 | -
+cod | F | streakfish | letgo:60
+salmon | F | streamatk:30 | -
+tropical_fish | F | armor:8 ?samedye | -
+pufferfish | F | struck: me.puffout ?puffed | speed:-60 ?puffed
+squid | W | inktrail:3 | -
+glow_squid | W | crouch/1s: me.lamp ?dark | struck: me.lampsout:10
+dolphin | W | leapswim:20 | -
+axolotl | W | low30/60s: me.playdead:3 ?justhit | -
+guardian | K | link:30 | -
+elder_guardian | B | key/40s: me.zone.ban:10 | -
+zombie_villager | K | cured: me.heal:2 | -
+husk | K | hungeratk:35 ; nostarve | atk:-10 ?fed
+drowned | K | seabed | slowrise:40
+skeleton | K | bonearrow | boneweak:-20
+stray | K | icyground:10 | -
+wither_skeleton | K | headhunt:5 ?sword | -
+skeleton_horse | W | searide ?ride | -
+phantom | K | awakeatk:8 | -
+zombified_piglin | K | struck/8s: rally:5 ?!t.hitfirst | -
+zoglin | K | sickatk:12 | -
+wither | B | hit/4s: heads:4x2 | atk:-10 ?lonefoe
+cave_spider | K | squeeze | atk:-20 ?squeezed
+silverfish | K | crouch/10s: me.phase:3 | -
+endermite | K | pearl:30 | endermen:30
+slime | K | jelly:6 | burned: me.melt:100
+witch | K | every/20s: me.firstaid | -
+shulker | K | arrow: lift:1.5 ; shot:25 ?t.floating | atk:-10
+warden | B | noise:1 ; key/3s: me.sonic:14 | dim:1
+ender_dragon | B | key/60s: me.crystal:20 | -
+blaze | K | furnace:2 ?sneak,!wet | -
+magma_cube | K | hopatk:12 | -
+ghast | K | parry | whiff:20
+strider | W | speed:20 ?warm | speed:-10 ?cold
+hoglin | K | shove:150 | -
+piglin | K | key/30s: me.barter | -
+piglin_brute | K | atk:20 ?treasure | -
+villager | T | dig:30 ?morning ; cropmore:50 ?noon ; xp:50 ?evening | atk:-10 ?latenight
+wandering_trader | T | key/1200s: me.shop:20 | -
+iron_golem | W | ironrepair/5s: me.heal:4 | natregen:-50
+snow_golem | W | snowball: snowroll:1 | -
+pillager | K | spreeloot:0.75 | -
+vindicator | K | kill: me.ready:2 ; burst:50 ?ready | res:-15 ?killed2
+evoker | K | key/15s: stealbuff:30 | -
+vex | K | wallhit | wallweak:-30
+ravager | K | mow | trample:100

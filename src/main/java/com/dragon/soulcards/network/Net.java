@@ -9,7 +9,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SoulCards.MODID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -26,6 +26,8 @@ public final class Net {
                 .encoder(UseSkillPacket::write).decoder(UseSkillPacket::new).consumerMainThread(UseSkillPacket::handle).add();
         CHANNEL.messageBuilder(SwingPacket.class, 5, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SwingPacket::write).decoder(SwingPacket::new).consumerMainThread(SwingPacket::handle).add();
+        CHANNEL.messageBuilder(MovePacket.class, 6, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(MovePacket::write).decoder(MovePacket::new).consumerMainThread(MovePacket::handle).add();
         CHANNEL.messageBuilder(CardActionPacket.class, 4, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(CardActionPacket::write).decoder(CardActionPacket::new).consumerMainThread(CardActionPacket::handle).add();
     }

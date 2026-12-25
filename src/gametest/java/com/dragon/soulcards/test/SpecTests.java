@@ -69,7 +69,7 @@ public class SpecTests {
 
     @GameTest(template = "empty", batch = "spec", timeoutTicks = 60000)
     public static void daylightRainAndCaves(GameTestHelper h) {
-        run(h, new SpecSky(h, SoulTests.player(h), 1), 36);
+        run(h, new SpecSky(h, SoulTests.player(h), 1), 40);
     }
 
     @GameTest(template = "empty", batch = "spec", timeoutTicks = 60000)
@@ -80,6 +80,11 @@ public class SpecTests {
     @GameTest(template = "empty", batch = "spec", timeoutTicks = 40000)
     public static void iceFireAndOthers(GameTestHelper h) {
         run(h, new SpecOthers(h, SoulTests.player(h), 4), 49);
+    }
+
+    @GameTest(template = "empty", batch = "spec", timeoutTicks = 60000)
+    public static void vanilla(GameTestHelper h) {
+        run(h, new SpecVanilla(h, SoulTests.player(h), 5), 65);
     }
 
     @GameTest(template = "empty", batch = "spec", timeoutTicks = 40000)

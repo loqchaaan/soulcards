@@ -147,6 +147,7 @@ public final class Events {
         ServerPlayer victim = real(e.getEntity());
         if (victim != null) {
             SoulData d = SoulStore.get(victim);
+            d.live.incoming = e.getAmount();
             if (PerkEvents.ward(victim, d, e.getSource())) {
                 e.setCanceled(true);
                 return;

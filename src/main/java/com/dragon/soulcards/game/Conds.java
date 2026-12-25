@@ -182,7 +182,7 @@ final class Conds {
             case "lv10" -> p.experienceLevel >= 10;
             case "lv15" -> p.experienceLevel >= 15;
             case "home" -> home(p);
-            default -> throw new IllegalArgumentException("no condition " + name + " (" + card.id + ")");
+            default -> Vanilla.check(name, card, p, d, now);
         };
     }
 
@@ -213,6 +213,9 @@ final class Conds {
             case "prey" -> v.preyId == t.getId();
             case "friend" -> p instanceof ServerPlayer s && Skills.friendHit(t, s);
             case "caster" -> caster(t);
+            case "avenged" -> v.avenge.contains(t.getId());
+            case "hitfirst" -> v.hitFirst.contains(t.getId());
+            case "floating" -> !t.onGround() && !t.isInWater();
             default -> throw new IllegalArgumentException("no condition t." + name);
         };
     }
@@ -344,7 +347,7 @@ final class Conds {
         Live v = d.live;
         if (!(p instanceof ServerPlayer s) || now - v.met < 5 && now >= v.met) return v;
         v.met = now;
-        v.allies = v.crowd = 0;
+        v.allies = v.crowd = v.foes = 0;
         v.sneakUpFar = 99;
         v.creature = v.foe = v.undead = v.stuckFoe = v.weakFoe = v.sneakUp = false;
         for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(16), e -> e != p && e.isAlive())) {
@@ -354,6 +357,7 @@ final class Conds {
             if (!Skills.isFoe(s, e)) continue;
             v.foe = true;
             if (far < 6) v.crowd++;
+            if (far < 10) v.foes++;
             if (far < 5 && e.getMobType() == MobType.UNDEAD) v.undead = true;
             // the ones the player heads for
             if (facing(p, e) < 0.8) continue;

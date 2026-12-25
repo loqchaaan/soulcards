@@ -49,6 +49,70 @@ public final class SoulData {
     /** Catfish: what it has swallowed. */
     public final List<ItemStack> belly = new ArrayList<>();
 
+    /** Camel: food put by. Sheep: the wool is on. Tadpole: ticks so far, and what it has become (0 = still growing, 1 cold, 2 mild, 3 warm). */
+    int hump, grown, grownTo;
+    boolean wool;
+    /** Donkey. */
+    final net.minecraft.world.SimpleContainer bag = new net.minecraft.world.SimpleContainer(9);
+    /** Glow squid: where lights were left. */
+    record Lamp(ResourceKey<Level> level, BlockPos pos) {}
+    final List<Lamp> lamps = new ArrayList<>();
+    /** Horse: the last one ridden. */
+    java.util.UUID mount;
+    BlockPos mountAt;
+    ResourceKey<Level> mountLevel;
+    /** Numbers of the vanilla cards for the HUD, by card. On both sides. */
+    public final Map<String, Integer> shown = new HashMap<>();
+
+    /** What the client knows of the hump is the number on the card. */
+    int hump(net.minecraft.world.entity.player.Player p) {
+        return p.level().isClientSide ? shown.getOrDefault("minecraft:camel", 0) : hump;
+    }
+
+    private static ResourceKey<Level> level(String id) {
+        return ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, new net.minecraft.resources.ResourceLocation(id));
+    }
+
+    private void saveVanilla(CompoundTag t) {
+        t.putInt("hump", hump);
+        t.putInt("grown", grown);
+        t.putInt("grownTo", grownTo);
+        t.putBoolean("wool", wool);
+        ListTag in = new ListTag(), lights = new ListTag();
+        for (int i = 0; i < bag.getContainerSize(); i++) if (!bag.getItem(i).isEmpty()) {
+            CompoundTag s = bag.getItem(i).save(new CompoundTag());
+            s.putByte("Slot", (byte) i);
+            in.add(s);
+        }
+        t.put("bag", in);
+        for (Lamp l : lamps) {
+            CompoundTag s = new CompoundTag();
+            s.putString("level", l.level.location().toString());
+            s.putLong("pos", l.pos.asLong());
+            lights.add(s);
+        }
+        t.put("lamps", lights);
+        if (mount == null || mountAt == null || mountLevel == null) return;
+        t.putUUID("mount", mount);
+        t.putLong("mountAt", mountAt.asLong());
+        t.putString("mountLevel", mountLevel.location().toString());
+    }
+
+    private void loadVanilla(CompoundTag t) {
+        hump = t.getInt("hump");
+        grown = t.getInt("grown");
+        grownTo = t.getInt("grownTo");
+        wool = t.getBoolean("wool");
+        bag.clearContent();
+        for (Tag s : t.getList("bag", Tag.TAG_COMPOUND)) bag.setItem(((CompoundTag) s).getByte("Slot") % 9, ItemStack.of((CompoundTag) s));
+        lamps.clear();
+        for (Tag s : t.getList("lamps", Tag.TAG_COMPOUND)) lamps.add(new Lamp(level(((CompoundTag) s).getString("level")), BlockPos.of(((CompoundTag) s).getLong("pos"))));
+        mount = t.hasUUID("mount") ? t.getUUID("mount") : null;
+        if (mount == null) return;
+        mountAt = BlockPos.of(t.getLong("mountAt"));
+        mountLevel = level(t.getString("mountLevel"));
+    }
+
     // ---- not saved
 
     final Live live = new Live();
@@ -213,6 +277,7 @@ public final class SoulData {
         live.roundId = live.circledId = -1;
         live.round = 0;
         live.beats = 0;
+        live.forgetStored();
         if (!has(Card.CREEPER)) fuse = 0;
         if (!has(Card.MOSQUITO)) blood = 0;
         if (!has(Card.QUEEN)) egg = false;
@@ -268,6 +333,7 @@ public final class SoulData {
         for (ItemStack s : belly) swallowed.add(s.save(new CompoundTag()));
         t.put("belly", swallowed);
         t.putInt("standing", standing);
+        saveVanilla(t);
         return t;
     }
 
@@ -281,6 +347,9 @@ public final class SoulData {
         t.putInt("loaded", live.loaded);
         t.putInt("belly", belly.size());
         t.putInt("swords", swords);
+        CompoundTag numbers = new CompoundTag();
+        shown.forEach(numbers::putInt);
+        t.put("shown", numbers);
         t.putLong("fly", live.until.getOrDefault("fly", 0L));
         t.putLong("bite", biteUntil);
         return t;
@@ -305,6 +374,9 @@ public final class SoulData {
         loaded = t.getInt("loaded");
         bellySize = t.getInt("belly");
         swords = t.getInt("swords");
+        shown.clear();
+        for (String k : t.getCompound("shown").getAllKeys()) shown.put(k, t.getCompound("shown").getInt(k));
+        grownTo = shown.getOrDefault("grown", 0);
         flyUntil = t.getLong("fly");
         biteUntil = t.getLong("bite");
     }
@@ -348,6 +420,7 @@ public final class SoulData {
         animalStarter = t.getBoolean("animalStarter");
         fishStarter = t.getBoolean("fishStarter");
         standing = t.getInt("standing");
+        loadVanilla(t);
         belly.clear();
         for (Tag s : t.getList("belly", Tag.TAG_COMPOUND)) belly.add(ItemStack.of((CompoundTag) s));
     }

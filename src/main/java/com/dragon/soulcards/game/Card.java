@@ -133,7 +133,7 @@ public final class Card {
 
     /** Does something when the player swings at nothing. */
     public boolean swings() {
-        return rules.stream().anyMatch(r -> r.trigger().equals("swing"));
+        return rules.stream().anyMatch(r -> r.trigger().equals("swing")) || does("parry");
     }
 
     /** Has a rule with this value or action. */

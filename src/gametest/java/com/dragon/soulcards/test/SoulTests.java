@@ -412,7 +412,7 @@ public class SoulTests {
     @GameTest(template = "empty")
     public static void cardsOfOtherMods(GameTestHelper h) {
         boolean mods = ModList.get().isLoaded("alexsmobs");
-        int want = mods ? Card.values().length : 7;
+        int want = mods ? Card.values().length : 76;
         check(h, Card.available().size() == want, Card.available().size() + " cards, wanted " + want);
         if (!mods) {
             h.succeed();

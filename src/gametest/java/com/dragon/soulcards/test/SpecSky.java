@@ -38,6 +38,106 @@ class SpecSky extends Spec {
 
     @Override
     void cases() {
+        // ---- vanilla
+        // 甘い実の茂み・クモの巣・粉雪に足を取られず、傷つかない / 昼は足の速さ-5%
+        c("minecraft:fox", () -> {
+            fair();
+            eq(0.95, speed(), "speed by day");
+            night();
+            eq(1, speed(), "speed by night");
+            eq(0, took(p.damageSources().sweetBerryBush(), 1), "thorns");
+            block(0, 0, 0, Blocks.COBWEB);
+            p.makeStuckInBlock(Blocks.COBWEB.defaultBlockState(), new net.minecraft.world.phys.Vec3(0.25, 0.05, 0.25));
+        }).then(2, () -> {
+            eq(0, p.stuckSpeedMultiplier.length(), "held back by the web");
+            block(0, 0, 0, Blocks.AIR);
+            block(0, 0, 0, Blocks.POWDER_SNOW);
+            p.setTicksFrozen(100);
+        }).then(3, () -> eq(0, p.getTicksFrozen(), "frozen"));
+        // 朝になるたび性格が変わる（怒りん坊＝攻撃、心配性＝足の速さ、遊び好き＝跳躍、のんき＝防御） / どの性格になるか選べない
+        c("minecraft:panda", () -> {
+            int last = -1;
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (int day = 40; day < 52; day++) {
+                level.setDayTime(day * 24000L + 100);
+                tick(1);
+                int is = Probe.mood(p);
+                yes(is != last, "the same as yesterday");
+                seen.add(last = is);
+                eq(is == 0 ? 6.25 : 5, hit(5), "attack in mood " + is);
+                eq(is == 1 ? 1.15 : 1, speed(), "speed in mood " + is);
+                eq(is == 2 ? 30 : 0, Probe.sum(p, "jump"), "jump in mood " + is);
+                eq(is == 3 ? 4 : 0, armor(), "armor in mood " + is);
+                level.setDayTime(day * 24000L + 23000);
+                yes(Probe.mood(p) == is, "changes at night");
+            }
+            eq(4, seen.size(), "moods in 12 days");
+            day();
+        });
+        // 時間で効果が変わる（朝＝掘る速さ、昼＝作物の収穫、夕方＝経験値） / 夜は攻撃力-10%
+        c("minecraft:villager", () -> {
+            double[][] want = {{1000, 1.3, 0, 0, 5}, {7000, 1, 50, 0, 5}, {11500, 1, 0, 50, 5}, {18000, 1, 0, 0, 4.5}};
+            for (double[] w : want) {
+                level.setDayTime((long) w[0]);
+                tick(1);
+                eq(w[1], dig(Blocks.STONE), "digging at " + w[0]);
+                eq(w[2], Probe.sum(p, "cropmore"), "crops at " + w[0]);
+                eq(w[3], Probe.sum(p, "xp"), "experience at " + w[0]);
+                eq(w[4], hit(5), "attack at " + w[0]);
+            }
+            level.setDayTime(7000);
+            block(1, 0, 2, Blocks.WHEAT);
+            level.setBlock(zero.offset(1, 0, 2), ((net.minecraft.world.level.block.CropBlock) Blocks.WHEAT).getStateForAge(7), 2 | 16);
+            for (int i = 0; i < 40; i++) net.minecraftforge.common.ForgeHooks.onBlockBreakEvent(level, net.minecraft.world.level.GameType.SURVIVAL, p, zero.offset(1, 0, 2));
+            between(8, 32, items(Items.WHEAT), "more wheat from 40 plants");
+            day();
+        });
+        // 暗い場所でしゃがむと、その場に明かりを残せる（5個まで） / 殴られると、明かりが10秒間全部消える
+        c("minecraft:glow_squid", () -> {
+            fair();
+            p.setShiftKeyDown(true);
+            tick(40);
+            eq(0, Probe.lamps(p), "lamps in the light");
+            night();
+            tick(40);
+            eq(1, Probe.lamps(p), "lamps");
+            yes(level.getBlockState(zero).is(Blocks.LIGHT), "no light");
+        }).then(5, () -> {
+            Probe.forgetWaitingOnly(p);
+            tick(40);
+            eq(1, Probe.lamps(p), "lamps where it is light now");
+            go(8, 0, 0);
+            tick(40);
+            eq(2, Probe.lamps(p), "lamps further on");
+        }).then(5, () -> {
+            p.setShiftKeyDown(false);
+            lost(by(t), 1);
+            no(level.getBlockState(zero).is(Blocks.LIGHT) || level.getBlockState(zero.offset(8, 0, 0)).is(Blocks.LIGHT), "still light after a blow");
+        }).then(180, () -> no(level.getBlockState(zero).is(Blocks.LIGHT), "light again too early")).then(35, () -> {
+            yes(level.getBlockState(zero).is(Blocks.LIGHT) && level.getBlockState(zero.offset(8, 0, 0)).is(Blocks.LIGHT), "still dark after 10 s");
+            p.setShiftKeyDown(true);
+        }).then(5, () -> {
+            Probe.forgetWaitingOnly(p);
+            go(16, 0, 0);
+            tick(40);
+        }).then(5, () -> {
+            Probe.forgetWaitingOnly(p);
+            go(24, 0, 0);
+            tick(40);
+        }).then(5, () -> {
+            Probe.forgetWaitingOnly(p);
+            go(16, 0, 7);
+            tick(40);
+        }).then(5, () -> {
+            Probe.forgetWaitingOnly(p);
+            go(4, 0, 7);
+            tick(40);
+            eq(5, Probe.lamps(p), "at most");
+            Probe.takeOff(p);
+            no(level.getBlockState(zero.offset(8, 0, 0)).is(Blocks.LIGHT), "light without the card");
+            p.setShiftKeyDown(false);
+            day();
+        });
         // ---- Alex's Mobs
         // 壁を登れて、暗い場所で攻撃に毒が付く / 明るい場所で攻撃力ダウン
         c("alexsmobs:centipede_head", () -> {

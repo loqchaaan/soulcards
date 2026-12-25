@@ -71,7 +71,7 @@ final class SoulHud {
             // what the card has stored: blood (bright when full), an egg
             if (c == Card.MOSQUITO && d.blood > 0) stored(mc.font, g, x, y, String.valueOf(d.blood), d.bloodFull() ? 0xFF4050 : 0xE8A0A0);
             if (c == Card.QUEEN && d.egg) stored(mc.font, g, x, y, "●", 0xF0E4FF);
-            int n = c.does("plates") ? d.plates : c.does("load") ? d.loaded : c.does("swallow") ? d.bellySize : c.does("sword") ? d.swords : 0;
+            int n = c.does("plates") ? d.plates : c.does("load") ? d.loaded : c.does("swallow") ? d.bellySize : c.does("sword") ? d.swords : d.shown.getOrDefault(c.id, 0);
             if (n > 0) stored(mc.font, g, x, y, String.valueOf(n), 0xFFE0A0);
         }
         for (Combo c : d.combos) {

@@ -541,6 +541,9 @@ public final class Skills {
     static float heal(ServerPlayer p, SoulData d, float amount) {
         float ok = d.takeHeal(Math.min(amount, p.getMaxHealth() - p.getHealth()), p.level().getGameTime());
         if (ok > 0) p.heal(ok);
+        // the slime keeps what is too much
+        float more = amount - (p.getMaxHealth() - p.getHealth() + ok);
+        if (more > 0 && Perks.sum(p, d, "jelly") > p.getAbsorptionAmount()) Vanilla.bank(p, d, d.takeHeal(more, p.level().getGameTime()));
         return ok;
     }
 

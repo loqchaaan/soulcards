@@ -7,6 +7,8 @@ import com.dragon.soulcards.game.Perks;
 import com.dragon.soulcards.game.Skills;
 import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
+import com.dragon.soulcards.game.Vanilla;
+import com.dragon.soulcards.network.MovePacket;
 import com.dragon.soulcards.network.Net;
 import com.dragon.soulcards.network.SwingPacket;
 import com.dragon.soulcards.network.UseSkillPacket;
@@ -236,6 +238,13 @@ public final class ClientEvents {
             Vec3 m = b.getDeltaMovement();
             if (more > 0 && b.isInWater() && forward > 0 && m.horizontalDistance() < 0.4 * (1 + more / 100)) b.setDeltaMovement(m.x * (1 + more / 1000), m.y, m.z * (1 + more / 1000));
         }
+        if (p.getVehicle() instanceof net.minecraft.world.entity.LivingEntity m && m.getControllingPassenger() == p && m.isInWater() && Perks.has(p, d, "searide")) {
+            // as fast as on land, up with the jump key
+            double speed = m.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 1.8;
+            Vec3 way = forward > 0 ? Vec3.directionFromRotation(0, p.getYRot()).scale(speed) : m.getDeltaMovement();
+            m.setDeltaMovement(way.x, p.input.jumping ? 0.16 : m.getDeltaMovement().y, way.z);
+        }
+        vanilla(p, d, forward, side);
         if (p.isPassenger() || p.isFallFlying()) return;
         boolean flying = p.level().getGameTime() < d.flyUntil;
         if (p.onGround() || p.isInWater()) hovered = 0;
@@ -268,7 +277,57 @@ public final class ClientEvents {
         surface(p, d);
     }
 
-    /** Walking on water or lava, unless sneaking or diving. */
+private static float sideBefore;
+private static int sideTapped, sideAgo;
+private static boolean ranBefore;
+
+/** The cards of the vanilla mobs that move the player, or start from moving. */
+private static void vanilla(LocalPlayer p, SoulData d, float forward, float side) {
+    Vec3 v = p.getDeltaMovement();
+    // rabbit: the same sideways key twice
+    int now = side > 0 ? 1 : side < 0 ? -1 : 0;
+    sideAgo++;
+    if (now != 0 && sideBefore == 0) {
+        if (now == sideTapped && sideAgo <= 7 && p.onGround() && !p.isPassenger() && Perks.has(p, d, "sidestepper")) {
+            Net.CHANNEL.sendToServer(new MovePacket(MovePacket.What.SIDESTEP, now));
+            sideTapped = 0;
+        } else {
+            sideTapped = now;
+        }
+        sideAgo = 0;
+    }
+    sideBefore = now;
+    if (p.isPassenger()) return;
+    // goat: running ends at a wall
+    if (ranBefore && p.horizontalCollision && Perks.has(p, d, "rammer")) Net.CHANNEL.sendToServer(new MovePacket(MovePacket.What.BUMP, 0));
+    ranBefore = p.isSprinting();
+    // fox: out of the snow like out of water
+    if (p.getFeetBlockState().is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) && p.input.jumping && Perks.has(p, d, "slip")) p.setDeltaMovement(v.x, 0.25, v.z);
+    if (!p.isInWater()) return;
+    // drowned: over the ground as on land, but heavy
+    if (p.onGround() && !p.isShiftKeyDown() && !p.isSwimming() && (forward != 0 || side != 0) && Perks.has(p, d, "seabed")) {
+        double yaw = Math.toRadians(p.getYRot()), speed = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 2;
+        Vec3 way = new Vec3(side * Math.cos(yaw) - forward * Math.sin(yaw), 0, forward * Math.cos(yaw) + side * Math.sin(yaw)).normalize().scale(speed);
+        p.setDeltaMovement(way.x, v.y, way.z);
+    }
+    double heavy = Perks.sum(p, d, "slowrise");
+    if (heavy > 0 && v.y > 0 && !p.onGround()) p.setDeltaMovement(p.getDeltaMovement().multiply(1, 1 - heavy / 200, 1));
+}
+
+/** Vex: a blow at a wall with an enemy behind it goes through. */
+@SubscribeEvent
+public static void wall(PlayerInteractEvent.LeftClickBlock e) {
+    if (!(e.getEntity() instanceof LocalPlayer p) || !Perks.has(p, ClientSoul.DATA, "wallhit")) return;
+    net.minecraft.world.entity.LivingEntity t = Vanilla.behindWall(p);
+    if (t == null) return;
+    if (e.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START) {
+        Net.CHANNEL.sendToServer(new MovePacket(MovePacket.What.THROUGH_WALL, t.getId()));
+        p.resetAttackStrengthTicker();
+    }
+    e.setCanceled(true);
+}
+
+/** Walking on water or lava, unless sneaking or diving. */
     private static void surface(LocalPlayer p, SoulData d) {
         Vec3 v = p.getDeltaMovement();
         // from high up it is still better to fall into the water than onto it

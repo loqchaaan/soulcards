@@ -89,7 +89,7 @@ public final class Perks {
         for (Rule r : rules(d)) for (Rule.Stat s : r.stats()) {
             String n = s.name();
             if (!switch (n) {
-                case "atk", "lowatk", "atkally", "burst", "heightatk", "flat", "pierce", "streakpierce" -> !shot;
+                case "atk", "lowatk", "atkally", "burst", "heightatk", "flat", "pierce", "streakpierce", "packatk", "streamatk", "hungeratk", "awakeatk", "sickatk", "hopatk", "wallweak" -> !shot;
                 case "shot", "farshot" -> shot;
                 case "growth", "rage" -> true;
                 default -> false;
@@ -106,6 +106,9 @@ public final class Perks {
                 case "rage" -> up = Math.max(up, x * v.rage);
                 case "farshot" -> up = Math.max(up, x * Math.min(1, Math.max(0, t.distanceTo(p) - 5) / 15));
                 case "burst" -> once = Math.max(once, x);
+                case "packatk", "streamatk", "hungeratk", "awakeatk", "sickatk" -> up = Math.max(up, x * Vanilla.share(n, p, v, now));
+                case "hopatk" -> once = Math.max(once, x * Vanilla.share(n, p, v, now));
+                case "wallweak" -> down *= v.throughWall ? 1 + x : 1;
                 case "heightatk" -> once = Math.max(once, x * Math.min(10, p.fallDistance));
                 case "flat" -> flat += x * 100;
                 case "pierce" -> pierce = Math.max(pierce, x);
@@ -158,10 +161,10 @@ public final class Perks {
             int i = switch (s.name()) {
                 case "health" -> 0;
                 case "armor", "armorally", "armorby", "wornarmor" -> 1;
-                case "speed", "rush", "growth", "sneakspeed" -> 2;
+                case "speed", "rush", "growth", "sneakspeed", "bagslow" -> 2;
                 case "aspd", "lowaspd", "streakaspd" -> 3;
                 case "luck" -> 4;
-                case "swim" -> 5;
+                case "swim", "leapswim" -> 5;
                 case "reach" -> 6;
                 case "step" -> 7;
                 default -> -1;
@@ -172,6 +175,8 @@ public final class Perks {
                 case "armorally" -> x *= Math.min(3, Conds.meet(p, d, now).allies);
                 case "armorby" -> x *= material(p);
                 case "wornarmor" -> x *= v.worn;
+                case "bagslow" -> x *= java.util.stream.IntStream.range(0, 9).filter(k -> !d.bag.getItem(k).isEmpty()).count();
+                case "leapswim" -> x *= v.leaps;
                 // the closer to someone who looks away, in four steps
                 case "sneakspeed" -> x *= Math.ceil(Math.max(0, 1 - Conds.meet(p, d, now).sneakUpFar / 16) * 4) / 4;
                 case "rush" -> x *= Math.min(10, v.run / 10) / 10.0;
@@ -293,6 +298,7 @@ public final class Perks {
             health(p, d, v, now);
             body(p, d, v, now);
             around(p, d, v, now);
+            Vanilla.tick(p, d, v, now);
         }
         remember(p, v, now);
     }
@@ -444,7 +450,7 @@ public final class Perks {
     }
 
     /** Kept up without particles; renewed when it is about to end. */
-    private static void quietly(ServerPlayer p, net.minecraft.world.effect.MobEffect e, int ticks, int renew) {
+    static void quietly(ServerPlayer p, net.minecraft.world.effect.MobEffect e, int ticks, int renew) {
         MobEffectInstance is = p.getEffect(e);
         if (is == null || is.getAmplifier() == 0 && !is.isInfiniteDuration() && is.getDuration() < renew) p.addEffect(new MobEffectInstance(e, ticks, 0, true, false, false));
     }
@@ -484,6 +490,7 @@ public final class Perks {
         // out of the water with a jump, into it from high up
         if (v.inWater && !p.isInWater() && v.dy > 0.1) {
             v.surfed = now;
+            v.leapt = true;
             fire(p, d, "surf", null);
         }
         if (!v.inWater && p.isInWater() && v.fell > 0) fire(p, d, "plunge", null, v.fell);
@@ -612,6 +619,7 @@ public final class Perks {
         v.streakTime = v.attacked = now;
         if (!any(d)) return;
         boolean melee = how.equals("melee");
+        Vanilla.hit(p, d, t, melee);
         if (melee) {
             fire(p, d, "hit", t);
             if (v.charged) {
@@ -645,6 +653,7 @@ public final class Perks {
         if (v.until.remove("decoy") != null) p.playNotifySound(SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 0.6F);
         if (!any(d)) return;
         if (melee) v.round = 0;
+        Vanilla.struck(p, d, attacker, melee);
         // hurt = by any attack, struck = only by a blow from close by, not by arrows
         fire(p, d, "hurt", attacker);
         if (melee) fire(p, d, "struck", attacker);

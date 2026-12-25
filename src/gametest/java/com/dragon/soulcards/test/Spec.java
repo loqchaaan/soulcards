@@ -415,7 +415,8 @@ abstract class Spec {
     int allItems() {
         int n = 0;
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) n += p.getInventory().getItem(i).getCount();
-        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(zero).inflate(20))) n += e.getItem().getCount();
+        // (the cards of the fallen don't count)
+        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(zero).inflate(20))) if (!(e.getItem().getItem() instanceof com.dragon.soulcards.game.SoulCardItem)) n += e.getItem().getCount();
         return n;
     }
 

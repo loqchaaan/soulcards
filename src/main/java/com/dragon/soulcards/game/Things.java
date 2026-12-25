@@ -101,6 +101,17 @@ final class Things {
         ALL.removeIf(t -> t.owner.equals(p.getUUID()));
     }
 
+    /** All of one kind, of this player or (null) of everybody. */
+    static <T extends Thing> List<T> each(Class<T> what, ServerPlayer p) {
+        List<T> out = new ArrayList<>();
+        for (Thing t : ALL) if (what.isInstance(t) && (p == null || t.owner.equals(p.getUUID()))) out.add(what.cast(t));
+        return out;
+    }
+
+    static void remove(Thing t) {
+        ALL.remove(t);
+    }
+
     static void undoom(ServerPlayer p) {
         ALL.removeIf(t -> t instanceof Doom && t.owner.equals(p.getUUID()));
     }
@@ -110,7 +121,9 @@ final class Things {
     static ParticleOptions look(String kind) {
         return switch (kind) {
             case "fire", "hellfire", "bomb" -> ParticleTypes.FLAME;
-            case "ice", "iceball" -> ParticleTypes.SNOWFLAKE;
+            case "ice", "iceball", "frost" -> ParticleTypes.SNOWFLAKE;
+            case "spit" -> ParticleTypes.SPIT;
+            case "ban" -> dust(0.35F, 0.85F, 0.75F);
             case "poison", "acid", "stink" -> dust(0.45F, 0.8F, 0.2F);
             case "bone", "feather" -> dust(0.95F, 0.93F, 0.85F);
             case "web" -> dust(0.9F, 0.9F, 0.95F);
@@ -365,6 +378,10 @@ final class Things {
             this.power = power;
         }
 
+        boolean is(String what) {
+            return kind.equals(what);
+        }
+
         boolean covers(LivingEntity e) {
             return e.level() == level && e.position().distanceTo(at) <= radius + 0.5;
         }
@@ -372,12 +389,17 @@ final class Things {
         @Override
         boolean tick(ServerPlayer p) {
             if (left % 4 == 0) for (int i = 0; i < 8; i++) {
-                double a = level.random.nextDouble() * Math.PI * 2, r = guards() ? radius : radius * Math.sqrt(level.random.nextDouble());
+                double a = level.random.nextDouble() * Math.PI * 2, r = guards() || kind.equals("ban") ? radius : radius * Math.sqrt(level.random.nextDouble());
                 puff(level, kind, at.add(Math.cos(a) * r, 0.15, Math.sin(a) * r), 1, 0.05);
             }
             if (kind.equals("monolith") && left % 4 == 0) for (double y = 0; y < 3; y += 0.4) puff(level, "monolith", at.add(0, y, 0), 1, 0.12);
             // the circle of the sea bear is gone as soon as the player leaves it
             if (kind.equals("guard") && !covers(p)) return false;
+            if (kind.equals("ban")) for (Projectile o : level.getEntitiesOfClass(Projectile.class, new AABB(at, at).inflate(radius), o -> o.position().distanceTo(at) <= radius && Vanilla.hostile(p, o))) {
+                puff(level, "ban", o.position(), 10, 0.15);
+                level.playSound(null, o.getX(), o.getY(), o.getZ(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.PLAYERS, 0.15F, 2);
+                o.discard();
+            }
             if (guards() || left % 10 != 0) return strength > 0;
             for (LivingEntity e : Acts.foes(p, at, radius)) {
                 switch (kind) {
@@ -386,6 +408,8 @@ final class Things {
                         Skills.quietDamage(p, e, (float) power);
                     }
                     case "ice" -> Acts.freeze(p, e, 2);
+                    case "frost" -> Acts.effect(p, e, MobEffects.MOVEMENT_SLOWDOWN, 2, 1);
+                    case "inkcloud" -> Vanilla.loseSight(p, e, power);
                     case "acid" -> {
                         Skills.quietDamage(p, e, (float) power);
                         Acts.breakArmor(e, 3);
@@ -424,7 +448,7 @@ final class Things {
 
     /** Circles and pillars that protect go with their card: no putting them up and changing cards. */
     static void unguard(ServerPlayer p, SoulData d) {
-        ALL.removeIf(t -> t instanceof Zone z && z.guards() && z.owner.equals(p.getUUID())
+        ALL.removeIf(t -> t instanceof Zone z && (z.guards() || z.kind.equals("ban")) && z.owner.equals(p.getUUID())
                 && Perks.rules(d).stream().noneMatch(r -> r.acts().stream().anyMatch(a -> a.verb().equals("zone") && a.kind().equals(z.kind))));
     }
 

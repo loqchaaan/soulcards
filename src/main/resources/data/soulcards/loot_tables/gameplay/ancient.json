@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:empty",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        { "type": "minecraft:item", "name": "minecraft:torchflower_seeds", "weight": 20 },
+        { "type": "minecraft:item", "name": "minecraft:pitcher_pod", "weight": 20 },
+        { "type": "minecraft:item", "name": "minecraft:cherry_sapling", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:mangrove_propagule", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:azalea", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:glow_berries", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:sweet_berries", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:cocoa_beans", "weight": 6 },
+        { "type": "minecraft:item", "name": "minecraft:bamboo", "weight": 6 },
+        { "type": "minecraft:item", "name": "minecraft:nether_wart", "weight": 4 },
+        { "type": "minecraft:item", "name": "minecraft:spore_blossom", "weight": 4 },
+        { "type": "minecraft:item", "name": "minecraft:wither_rose", "weight": 1 }
+      ]
+    }
+  ]
+}

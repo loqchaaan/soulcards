@@ -47,6 +47,8 @@ final class ClientMoves {
         mc.options.keySprint.setDown(sprint);
         mc.options.keyJump.setDown(jump);
         mc.options.keyShift.setDown(sneak);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyUse.setDown(false);
     }
 
     private void yes(boolean ok, String what) {
@@ -64,7 +66,8 @@ final class ClientMoves {
      */
     private void compare(String name, Runnable start, int settle, Runnable act, int time, DoubleSupplier value, java.util.function.BiPredicate<Double, Double> good, String... ids) {
         // -Ponly=text runs just the comparisons with this in their name
-        if (!name.contains(System.getProperty("soulcards.only", ""))) return;
+        String only = System.getProperty("soulcards.only", "");
+        if (!name.contains(only) && java.util.Arrays.stream(ids).noneMatch(i -> i.contains(only))) return;
         List<String> all = new ArrayList<>(List.of(""));
         all.addAll(List.of(ids));
         for (String id : all) {
@@ -243,6 +246,7 @@ final class ClientMoves {
             cmd("kill @e[type=cow]");
             cmd("give @s fishing_rod");
         });
+        vanilla();
         night();
         // someone else's rod (here one of our own, hooked to ourselves) tugs once
         compare("tug of a fishing rod", field, 15, () -> {
@@ -266,7 +270,125 @@ final class ClientMoves {
         }, 12, () -> top, (a, b) -> a > 0.3 && b < a * 0.75, "aquaculture:smallmouth_bass");
     }
 
-    /** A whole night in a real bed, then one that is left early. */
+private int count(net.minecraft.world.item.Item i) {
+    return p().getInventory().countItem(i);
+}
+
+/** The cards of the vanilla mobs that need the client. */
+private void vanilla() {
+    Runnable field = () -> place(200.5, G, 200.5, 90, 0);
+    compare("two taps to the left", field, 15, () -> {
+        int[] t = {0};
+        each = () -> mc.options.keyLeft.setDown(++t[0] < 3 || t[0] > 4 && t[0] < 7);
+    }, 25, this::gone, (a, b) -> b > a + 1.2, "minecraft:rabbit");
+    compare("two taps far apart", field, 15, () -> {
+        int[] t = {0};
+        each = () -> mc.options.keyLeft.setDown(++t[0] < 3 || t[0] > 14 && t[0] < 17);
+    }, 35, this::gone, (a, b) -> b < a + 0.3, "minecraft:rabbit");
+    compare("into a wall", () -> {
+        cmd("fill 205 -60 196 205 -45 204 stone");
+        place(200.5, G, 200.5, -90, 0);
+    }, 15, () -> keys(true, true, false, false), 60, () -> mc.level.getBlockState(new net.minecraft.core.BlockPos(205, -59, 200)).isAir() ? 1 : 0, (a, b) -> a == 0 && b == 1, "minecraft:goat");
+    step(0, () -> cmd("fill 205 -60 196 205 -45 204 stone"));
+    compare("through cobwebs", () -> {
+        cmd("fill 194 -60 199 198 -59 201 cobweb");
+        field.run();
+    }, 15, () -> keys(true, false, false, false), 45, this::gone, (a, b) -> a < 4 && b > 6, "minecraft:fox");
+    compare("up out of powder snow", () -> {
+        cmd("fill 199 -60 199 201 -59 201 powder_snow");
+        field.run();
+    }, 25, () -> {
+        keys(false, false, true, false);
+        each = () -> top = Math.max(top, p().getY());
+    }, 40, () -> top - startY, (a, b) -> b > 1.5, "minecraft:fox");
+    step(0, () -> {
+        cmd("fill 199 -60 199 201 -59 201 air");
+        cmd("fill 194 -60 199 198 -59 201 air");
+    });
+    compare("on the ground of the pool", () -> place(201.5, -63, 233, 180, 0), 25, () -> keys(true, false, false, false), 40, this::gone, (a, b) -> b > a * 1.5 && b > 7 && b < 10, "minecraft:drowned");
+    compare("up from the ground", () -> place(201.5, -63, 233, 180, 0), 25, () -> keys(false, false, true, false), 14, () -> p().getY() - startY, (a, b) -> b < a * 0.92 && b > 0.3, "minecraft:drowned");
+    compare("riding under water", () -> {
+        cmd("kill @e[type=horse]");
+        place(201.5, -63, 233, 180, 0);
+        cmd("summon horse 201.5 -63 233 {Tame:1b,NoAI:0b,Silent:1b,Rotation:[180f,0f],SaddleItem:{id:\"minecraft:saddle\",Count:1b},Attributes:[{Name:\"minecraft:generic.movement_speed\",Base:0.22d}]}");
+    }, 10, () -> {
+        cmd("ride @s mount @e[type=horse,limit=1,sort=nearest]");
+        int[] t = {0};
+        each = () -> mc.options.keyUp.setDown(++t[0] > 8);
+    }, 38, () -> p().isPassenger() ? gone() : 0, (a, b) -> a == 0 && b > 6, "minecraft:skeleton_horse");
+    step(0, () -> {
+        cmd("ride @s dismount");
+        cmd("kill @e[type=horse]");
+    });
+    // three blocks long, one high, too wide to walk around
+    compare("a low gap", () -> {
+        cmd("fill 196 -59 190 198 -57 210 stone");
+        place(200.5, G, 200.5, 90, 0);
+    }, 15, () -> keys(true, false, false, true), 130, this::gone, (a, b) -> a < 1.6 && b > 5.5, "minecraft:cave_spider");
+    step(0, () -> cmd("fill 196 -59 190 198 -57 210 air"));
+    compare("a blow at a wall", () -> {
+        cmd("kill @e[type=husk]");
+        cmd("fill 198 -60 199 199 -58 201 stone");
+        cmd("summon husk 197.5 -60 200.5 {NoAI:1b,Silent:1b,Health:20f}");
+        place(200.4, G, 200.5, 90, 8);
+    }, 25, () -> {
+        if (mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b) mc.gameMode.startDestroyBlock(b.getBlockPos(), b.getDirection());
+        mc.gameMode.stopDestroyBlock();
+    }, 10, () -> {
+        var e = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p().getBoundingBox().inflate(6));
+        return e.isEmpty() ? 20 : 20 - e.get(0).getHealth();
+    }, (a, b) -> a == 0 && b > 0, "minecraft:vex");
+    step(0, () -> {
+        cmd("kill @e[type=husk]");
+        cmd("fill 198 -60 199 199 -58 201 air");
+    });
+    compare("through a hedge", () -> {
+        cmd("fill 194 -60 197 196 -58 203 oak_leaves[persistent=true]");
+        place(203.5, G, 200.5, 90, 0);
+    }, 15, () -> keys(true, true, false, false), 60, this::gone, (a, b) -> a < 7 && b > 11, "minecraft:ravager");
+    step(0, () -> {
+        cmd("fill 194 -60 197 196 -58 203 air");
+        cmd("kill @e[type=item]");
+    });
+    // the right mouse button, with what is needed in the hand
+    compare("a bow with bones", () -> {
+        cmd("clear @s");
+        cmd("kill @e[type=arrow]");
+        cmd("give @s bow");
+        cmd("give @s bone 5");
+        field.run();
+    }, 20, () -> {
+        int[] t = {0};
+        each = () -> mc.options.keyUse.setDown(++t[0] < 26);
+    }, 32, () -> 5 - count(net.minecraft.world.item.Items.BONE), (a, b) -> a == 0 && b == 1, "minecraft:skeleton");
+    compare("bread on a full stomach", () -> {
+        cmd("clear @s");
+        cmd("effect give @s saturation 2 20 true");
+        cmd("give @s bread 5");
+        field.run();
+    }, 50, () -> {
+        int[] t = {0};
+        each = () -> mc.options.keyUse.setDown(++t[0] < 40);
+    }, 45, () -> 5 - count(net.minecraft.world.item.Items.BREAD), (a, b) -> a == 0 && b == 1, "minecraft:camel");
+    compare("a click with a bucket", () -> {
+        cmd("clear @s");
+        cmd("give @s bucket");
+        field.run();
+    }, 20, () -> {
+        int[] t = {0};
+        each = () -> mc.options.keyUse.setDown(++t[0] < 3);
+    }, 10, () -> count(net.minecraft.world.item.Items.MILK_BUCKET), (a, b) -> a == 0 && b == 1, "minecraft:cow");
+    compare("the bag opens", field, 10, () -> Net.CHANNEL.sendToServer(new UseSkillPacket(Card.byId("minecraft:donkey").ordinal())), 4, () -> opened, (a, b) -> a == 0 && b == 1, "minecraft:donkey");
+    compare("the shop opens", field, 10, () -> Net.CHANNEL.sendToServer(new UseSkillPacket(Card.byId("minecraft:wandering_trader").ordinal())), 4, () -> opened, (a, b) -> a == 0 && b == 1, "minecraft:wandering_trader");
+    step(0, () -> {
+        cmd("clear @s");
+        cmd("give @s fishing_rod");
+    });
+}
+
+private int opened;
+
+/** A whole night in a real bed, then one that is left early. */
     private void night() {
         if (!"night in bed".contains(System.getProperty("soulcards.only", ""))) return;
         for (boolean stay : new boolean[]{true, false}) {
@@ -307,6 +429,9 @@ final class ClientMoves {
     /** One client tick. Returns true when finished. */
     boolean tick() {
         if (p() == null) return false;
+        // a container on the screen is noticed before it is closed again
+        opened = mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) ? 1 : wait > 3 ? 0 : opened;
+        if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) p().closeContainer();
         mc.setScreen(null);
         each.run();
         while (wait-- <= 0) {

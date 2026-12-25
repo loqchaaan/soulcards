@@ -553,7 +553,63 @@ public class WildTests {
         check(h, c.isDeadOrDying(), "after logging out");
     }
 
-    /** The mobs of the cards with their own AI, turned to stone and pulled about: their code has to cope with that. */
+/** The horse card reaches a horse that is so far away that its place isn't loaded any more. */
+@GameTest(template = "empty", timeoutTicks = 900)
+public static void callsAHorseFromAfar(GameTestHelper h) {
+    ServerPlayer p = player(h, Card.byId("minecraft:horse"));
+    var level = h.getLevel();
+    net.minecraft.core.BlockPos far = h.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4)).offset(0, 0, -640);
+    net.minecraft.world.level.ChunkPos c = new net.minecraft.world.level.ChunkPos(far);
+    level.setChunkForced(c.x, c.z, true);
+    var horse = new net.minecraft.world.entity.animal.horse.Horse[1];
+    java.util.UUID[] id = new java.util.UUID[1];
+    h.runAfterDelay(40, () -> {
+        horse[0] = EntityType.HORSE.create(level);
+        horse[0].setNoAi(true);
+        horse[0].setNoGravity(true);
+        horse[0].setPersistenceRequired();
+        horse[0].moveTo(far.getX() + 0.5, far.getY() + 30, far.getZ() + 0.5);
+        level.addFreshEntity(horse[0]);
+        id[0] = horse[0].getUUID();
+        com.dragon.soulcards.game.Probe.mount(p, horse[0]);
+    });
+    h.runAfterDelay(60, () -> level.setChunkForced(c.x, c.z, false));
+    boolean[] called = new boolean[1];
+    h.onEachTick(() -> {
+        if (called[0] || h.getTick() < 100 || level.getEntity(id[0]) != null) return;
+        called[0] = true;
+        Skills.use(p, Card.byId("minecraft:horse"));
+    });
+    h.succeedWhen(() -> {
+        check(h, called[0], "the horse is never unloaded");
+        check(h, level.getEntity(id[0]) != null && level.getEntity(id[0]).distanceTo(p) < 5, "it doesn't come");
+        level.getEntity(id[0]).discard();
+        done(h, p);
+    });
+}
+
+/** Whoever fought the dragon gets its card at their own feet: below it there may be nothing. */
+@GameTest(template = "empty", timeoutTicks = 300)
+public static void dragonCard(GameTestHelper h) {
+    ServerPlayer p = player(h);
+    SoulStore.get(p).enemyStarter = true;
+    h.runAfterDelay(5, () -> {
+        var dragon = EntityType.ENDER_DRAGON.create(h.getLevel());
+        dragon.moveTo(p.getX(), p.getY() + 40, p.getZ() + 30);
+        h.getLevel().addFreshEntity(dragon);
+        dragon.hurt(p.damageSources().playerAttack(p), 10);
+        check(h, dragon.getHealth() < 200, "can't be hurt");
+        dragon.setHealth(1);
+        dragon.invulnerableTime = 0;
+        dragon.hurt(p.damageSources().playerAttack(p), 1000);
+        check(h, cards(h, p, Card.byId("minecraft:ender_dragon")).size() == 1, cards(h, p, Card.byId("minecraft:ender_dragon")).size() + " cards");
+        check(h, cards(h, p, Card.byId("minecraft:ender_dragon")).get(0).distanceTo(p) < 3, "too far away");
+        dragon.discard();
+        done(h, p);
+    });
+}
+
+/** The mobs of the cards with their own AI, turned to stone and pulled about: their code has to cope with that. */
     @GameTest(template = "empty", timeoutTicks = 2000)
     public static void stoneMobsOfOtherMods(GameTestHelper h) {
         ServerPlayer p = player(h, Card.GORGON, Card.TOAD, Card.QUEEN);
@@ -561,7 +617,9 @@ public class WildTests {
         SoulStore.get(p).enemyStarter = true;
         for (int a = 0; a < 9; a++) for (int y = 1; y < 8; y++) for (int[] w : new int[][]{{0, a}, {8, a}, {a, 0}, {a, 8}}) h.setBlock(w[0], y, w[1], Blocks.STONE);
         for (int a = 0; a < 9; a++) for (int b = 0; b < 9; b++) h.setBlock(a, 8, b, Blocks.STONE);
-        List<Card> list = Card.available().stream().filter(c -> (c.source == Card.Source.KILL || c.source == Card.Source.BOSS) && (c.byHand() || c.ordinal() % 7 == 0)).toList();
+        List<Card> list = Card.available().stream().filter(c -> (c.source == Card.Source.KILL || c.source == Card.Source.BOSS) && (c.byHand() || c.ordinal() % 7 == 0)
+                // the dragon takes no effects at all, whoever they come from
+                && !c.id.equals("minecraft:ender_dragon")).toList();
         for (int i = 0; i < list.size(); i++) {
             Card c = list.get(i);
             LivingEntity[] m = new LivingEntity[1];

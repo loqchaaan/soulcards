@@ -39,6 +39,31 @@ final class Live {
     long beatAt = NEVER;
     /** Dread thrall: the armour of the last enemy. */
     double worn;
+    /** Cards of the vanilla mobs ({@link Vanilla}): what they have stored or counted. */
+    int claws, scratches, snow, spree, hops, leaps, warm, puff, bake, side, mood = -1, foodBefore = -1, hookId = -1;
+    double stream, noise, shove;
+    float jelly, incoming;
+    long scratchAt = NEVER, spreeAt = NEVER, leapAt = NEVER, noiseAt = NEVER, shoveAt = NEVER, swungAt = NEVER, ranAt = NEVER, fishedAt = NEVER, linkAt = NEVER, boneAt = NEVER, chestLooked = NEVER;
+    boolean chest, nibbled, quick, throughWall, posed, leapt;
+    net.minecraft.world.InteractionHand hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+    net.minecraft.core.BlockPos trampled;
+    net.minecraft.world.entity.LivingEntity linkWith;
+    /** Who hit whom first, and who has hurt a friend. */
+    final java.util.Set<Integer> hitFirst = new java.util.HashSet<>(), struckBy = new java.util.HashSet<>(), avenge = new java.util.HashSet<>(), avenged = new java.util.HashSet<>();
+
+    /** Cards were changed: nothing is carried over. */
+    void forgetStored() {
+        claws = scratches = snow = spree = hops = leaps = warm = puff = bake = 0;
+        mood = -1;
+        stream = noise = shove = 0;
+        linkWith = null;
+        swungAt = ranAt = fishedAt = NEVER;
+        hitFirst.clear();
+        struckBy.clear();
+        avenge.clear();
+        avenged.clear();
+    }
+
     int rage, loaded, plates, breath;
     double mimic, regen;
     Vec3 safe;
@@ -52,7 +77,7 @@ final class Live {
     boolean leaves, flowers, water, lava, village, cat, green;
     // enemies and friends, looked at every quarter second
     long met = NEVER;
-    int allies, crowd;
+    int allies, crowd, foes;
     boolean creature, foe, undead, stuckFoe, weakFoe, sneakUp;
 
     boolean on(String what, long now) {

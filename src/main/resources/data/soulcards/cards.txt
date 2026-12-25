@@ -385,3 +385,72 @@ goblintraders:goblin_trader | TALK | folk | D99B7F | kill/8%: me.find.shiny ?und
 goblintraders:vein_goblin_trader | TALK | folk | C0A581 | looting:1 ?lava,!water ; res.fire:50 ?!water | -
 aqupdcaracal:caracal | WATCH | beast | BD886D | morning: me.gift | health:-2
 gravestone:player_ghost | KILL | ghost | 7B82AD | died: pal.ghost:30 | res.smite:-15
+minecraft:cow | WATCH | beast | B7804D | bucket/180s: me.milk:2 | -
+minecraft:mooshroom | WATCH | beast | A38B46 | flowerstew:3 | -
+minecraft:pig | WATCH | beast | B2946C | eatplants:2 | eat.pork: me.sick:10
+minecraft:sheep | WATCH | beast | C49E61 | wool:50 ; crouch: me.regrow ?grass | res.fire:-25
+minecraft:rabbit | WATCH | beast | AD9167 | sidestepper ; sidestep/3s: me.sidehop | health:-3
+minecraft:goat | WATCH | beast | C8975A | rammer ; bump/1s: me.ramdig | -
+minecraft:horse | WATCH | beast | B68852 | key/30s: me.callmount | -
+minecraft:donkey | WATCH | beast | BC9F6E | key: me.openbag | bagslow:-2
+minecraft:mule | WATCH | beast | A89261 | packatk:25 | -
+minecraft:camel | WATCH | beast | BA9A64 | hump:20 | speed:-5 ?humped
+minecraft:llama | WATCH | beast | B69A6E | shotat/1s: seek.spit:3 | -
+minecraft:trader_llama | WATCH | beast | AD8669 | petguard:50 ?!low | -
+minecraft:cat | WATCH | beast | A6723B | hush:3 | -
+minecraft:ocelot | WATCH | beast | AF674D | scratch:5 ; atk:30 ?clawed | -
+minecraft:fox | WATCH | beast | A36A4F | slip | speed:-5 ?day
+minecraft:panda | WATCH | beast | CD906D | atk:25 ?angry ; speed:15 ?worried ; jump:30 ?playful ; armor:4 ?lazy | -
+minecraft:polar_bear | WATCH | beast | AF8D66 | allyhurt: avenge ; burst:50 ?t.avenged | -
+minecraft:parrot | WATCH | bird | C7A169 | key/15s: turnfoe:8 | eat.cookie: me.halve:50
+minecraft:bee | WATCH | bug | 8B6CA5 | key/10s: me.sting:30 ; burst:200 ?ready ; hit: poison:6 ?ready | -
+minecraft:turtle | WATCH | reptile | 7BB45C | wardback/5s: me.shieldwear:2 ?backshield | -
+minecraft:frog | WATCH | frog | 5BB2A1 | key/10s: gulp:6 | -
+minecraft:tadpole | WATCH | frog | 3C958E | jump:40 ?coldfrog ; swim:50 ?mildfrog ; speed:20 ?hotfrog | health:-2 ?growing
+minecraft:sniffer | WATCH | beast | C6A35E | crouch/1200s: me.find.ancient ?sniffing | -
+minecraft:allay | WATCH | spirit | A7DDE1 | fetch:16 | -
+minecraft:cod | FISH | fish | 8DBDD0 | streakfish | letgo:60
+minecraft:salmon | FISH | fish | 7096BB | streamatk:30 | -
+minecraft:tropical_fish | FISH | fish | 7FB4CC | armor:8 ?samedye | -
+minecraft:pufferfish | FISH | fish | 9DCFE0 | struck: me.puffout ?puffed | speed:-60 ?puffed
+minecraft:squid | WATCH | water | 3D85C4 | inktrail:3 | -
+minecraft:glow_squid | WATCH | water | 5691C6 | crouch/1s: me.lamp ?dark | struck: me.lampsout:10
+minecraft:dolphin | WATCH | water | 67BED1 | leapswim:20 | -
+minecraft:axolotl | WATCH | frog | 40946B | low30/60s: me.playdead:3 ?justhit | -
+minecraft:guardian | KILL | water | 61BCD0 | link:30 | -
+minecraft:elder_guardian | BOSS | water | 4EA2D7 | key/40s: me.zone.ban:10 | -
+minecraft:zombie_villager | KILL | zombie | 6C9F75 | cured: me.heal:2 | -
+minecraft:husk | KILL | zombie | 70A879 | hungeratk:35 ; nostarve | atk:-10 ?fed
+minecraft:drowned | KILL | zombie | 6CA67B | seabed | slowrise:40
+minecraft:skeleton | KILL | skeleton | C9C3BA | bonearrow | boneweak:-20
+minecraft:stray | KILL | skeleton | D5CFBC | icyground:10 | -
+minecraft:wither_skeleton | KILL | skeleton | D2CDBF | headhunt:5 ?sword | -
+minecraft:skeleton_horse | WATCH | ghost | 7B87B0 | searide ?ride | -
+minecraft:phantom | KILL | ghost | 8AA4D6 | awakeatk:8 | -
+minecraft:zombified_piglin | KILL | zombie | 4F8A60 | struck/8s: rally:5 ?!t.hitfirst | -
+minecraft:zoglin | KILL | zombie | 73AC83 | sickatk:12 | -
+minecraft:wither | BOSS | ghost | 7777B1 | hit/4s: heads:4x2 | atk:-10 ?lonefoe
+minecraft:cave_spider | KILL | bug | 9877B8 | squeeze | atk:-20 ?squeezed
+minecraft:silverfish | KILL | bug | A46FB3 | crouch/10s: me.phase:3 | -
+minecraft:endermite | KILL | ender | A162C4 | pearl:30 | endermen:30
+minecraft:slime | KILL | slime | 6BBD59 | jelly:6 | burned: me.melt:100
+minecraft:witch | KILL | folk | DCB36F | every/20s: me.firstaid | -
+minecraft:shulker | KILL | ender | 8543C3 | arrow: lift:1.5 ; shot:25 ?t.floating | atk:-10
+minecraft:warden | BOSS | giant | BA966E | noise:1 ; key/3s: me.sonic:14 | dim:1
+minecraft:ender_dragon | BOSS | dragon | C84043 | key/60s: me.crystal:20 | -
+minecraft:blaze | KILL | nether | C8461B | furnace:2 ?sneak,!wet | -
+minecraft:magma_cube | KILL | slime | 92DA82 | hopatk:12 | -
+minecraft:ghast | KILL | nether | C33C22 | parry | whiff:20
+minecraft:strider | WATCH | nether | D46F33 | speed:20 ?warm | speed:-10 ?cold
+minecraft:hoglin | KILL | nether | EE4B4C | shove:150 | -
+minecraft:piglin | KILL | nether | E87660 | key/30s: me.barter | -
+minecraft:piglin_brute | KILL | nether | E75A38 | atk:20 ?treasure | -
+minecraft:villager | TALK | folk | BA8D7A | dig:30 ?morning ; cropmore:50 ?noon ; xp:50 ?evening | atk:-10 ?latenight
+minecraft:wandering_trader | TALK | folk | BD9569 | key/1200s: me.shop:20 | -
+minecraft:iron_golem | WATCH | golem | A95347 | ironrepair/5s: me.heal:4 | natregen:-50
+minecraft:snow_golem | WATCH | golem | B75649 | snowball: snowroll:1 | -
+minecraft:pillager | KILL | illager | 81918E | spreeloot:0.75 | -
+minecraft:vindicator | KILL | illager | 81928E | kill: me.ready:2 ; burst:50 ?ready | res:-15 ?killed2
+minecraft:evoker | KILL | illager | 849493 | key/15s: stealbuff:30 | -
+minecraft:vex | KILL | spirit | 8CE6E9 | wallhit | wallweak:-30
+minecraft:ravager | KILL | illager | 88969A | mow | trample:100
