@@ -35,6 +35,7 @@ minecraft {
         client {
             // dev only: goes through all cards by itself and quits (gradlew runClient -Pgametest -Psmoke)
             if (project.hasProperty('smoke')) property 'soulcards.smoke', 'true'
+            if (project.hasProperty('only')) property 'soulcards.only', project.property('only')
             if (project.hasProperty('movesonly')) property 'soulcards.movesonly', 'true'
         }
         server { args '--nogui' }

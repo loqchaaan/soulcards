@@ -63,6 +63,8 @@ final class ClientMoves {
      * The check gets the value without a card and the value with it.
      */
     private void compare(String name, Runnable start, int settle, Runnable act, int time, DoubleSupplier value, java.util.function.BiPredicate<Double, Double> good, String... ids) {
+        // -Ponly=text runs just the comparisons with this in their name
+        if (!name.contains(System.getProperty("soulcards.only", ""))) return;
         List<String> all = new ArrayList<>(List.of(""));
         all.addAll(List.of(ids));
         for (String id : all) {
@@ -176,7 +178,7 @@ final class ClientMoves {
             cmd("kill @e[type=husk]");
             cmd("summon husk 198 -60 200 {NoAI:1b,Silent:1b,Health:20f}");
         }, 15, () -> {
-            var e = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p().getBoundingBox().inflate(6));
+            var e = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, p().getBoundingBox().inflate(6), h -> h.isAlive());
             if (!e.isEmpty()) mc.gameMode.attack(p(), e.get(0));
             int[] t = {0};
             each = () -> {
