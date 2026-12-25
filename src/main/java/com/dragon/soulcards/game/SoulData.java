@@ -9,12 +9,13 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,14 +28,14 @@ public final class SoulData {
     public static final int SLOTS = 3;
 
     /** 1 for the card itself + the spare ones not yet used for an upgrade. */
-    private final Map<Card, Integer> copies = new EnumMap<>(Card.class);
+    private final Map<Card, Integer> copies = new HashMap<>();
     /** Only cards above level 1. */
-    private final Map<Card, Integer> levels = new EnumMap<>(Card.class);
+    private final Map<Card, Integer> levels = new HashMap<>();
     /** Level 3 cards that use their second (B) upgrade instead of the first. */
-    private final Set<Card> second = EnumSet.noneOf(Card.class);
-    private final Set<Card> rainbow = EnumSet.noneOf(Card.class);
+    private final Set<Card> second = new HashSet<>();
+    private final Set<Card> rainbow = new HashSet<>();
     /** Kills so far without having the card. */
-    public final Map<Card, Integer> kills = new EnumMap<>(Card.class);
+    public final Map<Card, Integer> kills = new HashMap<>();
     public final Card[] slots = new Card[SLOTS];
     public final Set<Combo> combos = EnumSet.noneOf(Combo.class);
     public int shards;
@@ -45,7 +46,14 @@ public final class SoulData {
     /** Skill id -> when it is ready again (game time). */
     private final Map<String, Cooldown> cooldowns = new HashMap<>();
 
+    /** Catfish: what it has swallowed. */
+    public final List<ItemStack> belly = new ArrayList<>();
+
     // ---- not saved
+
+    final Live live = new Live();
+    /** The kind of ore mined last. */
+    Block lastOre;
 
     /** Ticks until the creeper skill goes off, 0 = not charging. */
     int fuse;
@@ -197,6 +205,9 @@ public final class SoulData {
 
     /** What a card has stored is lost when it is taken off. */
     void unequipped() {
+        live.until.clear();
+        live.counts.clear();
+        live.loaded = 0;
         if (!has(Card.CREEPER)) fuse = 0;
         if (!has(Card.MOSQUITO)) blood = 0;
         if (!has(Card.QUEEN)) egg = false;
@@ -216,6 +227,7 @@ public final class SoulData {
     }
 
     public void startCooldown(String skill, long now, int ticks) {
+        if (cooldowns.size() > 40) cooldowns.values().removeIf(c -> c.ready < now);
         cooldowns.put(skill, new Cooldown(now + ticks, ticks));
     }
 
@@ -239,13 +251,7 @@ public final class SoulData {
         t.put("second", names(second));
         t.put("rainbow", names(rainbow));
         t.putInt("shards", shards);
-        CompoundTag ready = new CompoundTag(), length = new CompoundTag();
-        cooldowns.forEach((k, c) -> {
-            ready.putLong(k, c.ready);
-            length.putInt(k, c.length);
-        });
-        t.put("ready", ready);
-        t.put("length", length);
+        cooldowns(t);
         for (int i = 0; i < SLOTS; i++) if (slots[i] != null) t.putString("slot" + i, slots[i].id);
         ListTag found = new ListTag();
         for (Combo c : combos) found.add(StringTag.valueOf(c.id));
@@ -253,29 +259,65 @@ public final class SoulData {
         t.putBoolean("enemyStarter", enemyStarter);
         t.putBoolean("animalStarter", animalStarter);
         t.putBoolean("fishStarter", fishStarter);
+        ListTag swallowed = new ListTag();
+        for (ItemStack s : belly) swallowed.add(s.save(new CompoundTag()));
+        t.put("belly", swallowed);
         return t;
     }
 
-    /** The saved data and what the HUD shows besides. */
-    public CompoundTag forClient() {
-        CompoundTag t = save();
+    /** Only what changes all the time: waiting times and what is stored. With over 400 cards the rest is too much to send at every hit. */
+    public CompoundTag state(long now) {
+        CompoundTag t = new CompoundTag();
+        cooldowns(t);
         t.putInt("blood", blood);
         t.putBoolean("egg", egg);
+        t.putInt("plates", live.plates);
+        t.putInt("loaded", live.loaded);
+        t.putInt("belly", belly.size());
+        t.putLong("fly", live.until.getOrDefault("fly", 0L));
         return t;
+    }
+
+    /** Client: how much there is of something the HUD shows. */
+    public int plates, loaded, bellySize;
+    public long flyUntil;
+
+    public void loadState(CompoundTag t) {
+        loadCooldowns(t);
+        blood = t.getInt("blood");
+        egg = t.getBoolean("egg");
+        plates = t.getInt("plates");
+        loaded = t.getInt("loaded");
+        bellySize = t.getInt("belly");
+        flyUntil = t.getLong("fly");
+    }
+
+    private void cooldowns(CompoundTag t) {
+        CompoundTag ready = new CompoundTag(), length = new CompoundTag();
+        cooldowns.forEach((k, c) -> {
+            ready.putLong(k, c.ready);
+            length.putInt(k, c.length);
+        });
+        t.put("ready", ready);
+        t.put("length", length);
+    }
+
+    private void loadCooldowns(CompoundTag t) {
+        cooldowns.clear();
+        CompoundTag ready = t.getCompound("ready"), length = t.getCompound("length");
+        for (String k : ready.getAllKeys()) cooldowns.put(k, new Cooldown(ready.getLong(k), length.getInt(k)));
     }
 
     public void load(CompoundTag t) {
-        blood = t.getInt("blood");
-        egg = t.getBoolean("egg");
+        blood = 0;
+        egg = false;
         read(t.getCompound("copies"), copies);
         read(t.getCompound("levels"), levels);
         read(t.getCompound("kills"), kills);
         read(t.getList("second", Tag.TAG_STRING), second);
         read(t.getList("rainbow", Tag.TAG_STRING), rainbow);
         shards = t.getInt("shards");
-        cooldowns.clear();
-        CompoundTag ready = t.getCompound("ready"), length = t.getCompound("length");
-        for (String k : ready.getAllKeys()) cooldowns.put(k, new Cooldown(ready.getLong(k), length.getInt(k)));
+        loadCooldowns(t);
         for (int i = 0; i < SLOTS; i++) {
             Card c = Card.byId(t.getString("slot" + i));
             slots[i] = c != null && owns(c) ? c : null;
@@ -288,6 +330,8 @@ public final class SoulData {
         enemyStarter = t.getBoolean("enemyStarter");
         animalStarter = t.getBoolean("animalStarter");
         fishStarter = t.getBoolean("fishStarter");
+        belly.clear();
+        for (Tag s : t.getList("belly", Tag.TAG_COMPOUND)) belly.add(ItemStack.of((CompoundTag) s));
     }
 
     private static CompoundTag ints(Map<Card, Integer> m) {

@@ -18,7 +18,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 
 @Mod(SoulCards.MODID)
@@ -27,10 +27,13 @@ public class SoulCards {
 
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
-    private static final Map<Card, RegistryObject<Item>> CARD_ITEMS = new EnumMap<>(Card.class);
+    private static final Map<Card, RegistryObject<Item>> CARD_ITEMS = new HashMap<>();
+
+    /** One item for all listed cards: 386 more items would only fill up other mods' lists. */
+    public static final RegistryObject<Item> ANY_CARD = ITEMS.register("card", () -> new SoulCardItem(null));
 
     static {
-        for (Card c : Card.values()) CARD_ITEMS.put(c, ITEMS.register("card_" + c.id, () -> new SoulCardItem(c)));
+        for (Card c : Card.values()) if (c.byHand()) CARD_ITEMS.put(c, ITEMS.register("card_" + c.id, () -> new SoulCardItem(c)));
         TABS.register("cards", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.soulcards"))
                 .icon(() -> stack(Card.CREEPER))
@@ -65,6 +68,9 @@ public class SoulCards {
     }
 
     public static ItemStack stack(Card c) {
-        return new ItemStack(CARD_ITEMS.get(c).get());
+        if (c.byHand()) return new ItemStack(CARD_ITEMS.get(c).get());
+        ItemStack s = new ItemStack(ANY_CARD.get());
+        SoulCardItem.setCard(s, c);
+        return s;
     }
 }

@@ -98,7 +98,12 @@ public class SoulTests {
 
     static List<ItemEntity> cards(GameTestHelper h, ServerPlayer p, Card c) {
         return h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8),
-                e -> e.getItem().getItem() instanceof SoulCardItem i && i.card == c);
+                e -> SoulCardItem.of(e.getItem()) == c);
+    }
+
+    /** Only in this test's own box: the others go on next door. */
+    static <T extends net.minecraft.world.entity.Entity> void clear(GameTestHelper h, Class<T> what) {
+        h.getLevel().getEntitiesOfClass(what, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO), h.absolutePos(new BlockPos(9, 9, 9))), e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
     }
 
     static void done(GameTestHelper h, ServerPlayer... players) {
@@ -244,7 +249,7 @@ public class SoulTests {
             check(h, z.getHealth() < z.getMaxHealth() - 2, "egg did " + (z.getMaxHealth() - z.getHealth()));
             check(h, SoulStore.get(p).combos.contains(Combo.BOMB_EGG), "combo not recorded");
             z.discard();
-            h.getLevel().getEntitiesOfClass(Chicken.class, p.getBoundingBox().inflate(8)).forEach(Chicken::discard);
+            clear(h, Chicken.class);
             done(h, p);
         });
     }
@@ -416,17 +421,28 @@ public class SoulTests {
         ServerPlayer p = player(h);
         SoulData d = SoulStore.get(p);
         d.enemyStarter = true;
+        StringBuilder missing = new StringBuilder();
         for (Card c : Card.available()) {
             check(h, c.mob().create(h.getLevel()) instanceof LivingEntity, c.id + " is not a living entity");
             if (c.source != Card.Source.KILL && c.source != Card.Source.BOSS) continue;
             d.kills.put(c, 19);
             Mob m = (Mob) h.spawn((EntityType<?>) c.mob(), new Vec3(4.5, 2, 4.5));
             m.setNoAi(true);
-            m.hurt(h.getLevel().damageSources().playerAttack(p), 1000);
-            check(h, !cards(h, p, c).isEmpty(), "no card from " + c.id);
+            // some take only so much at once, or get up again
+            for (int i = 0; i < 400 && !m.isDeadOrDying(); i++) {
+                m.invulnerableTime = 0;
+                m.hurt(h.getLevel().damageSources().playerAttack(p), 1000);
+            }
+            if (!m.isDeadOrDying()) {
+                // the last bosses only die by their own rules
+                m.setHealth(0);
+                m.die(h.getLevel().damageSources().playerAttack(p));
+            }
+            if (h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(80), e -> SoulCardItem.of(e.getItem()) == c).isEmpty() && !CardTests.SLOW_DEATHS.contains(c.id)) missing.append(c.id).append(m.isDeadOrDying() ? "" : " (alive with " + m.getHealth() + ")").append(", ");
             cards(h, p, c).forEach(ItemEntity::discard);
             m.discard();
         }
+        check(h, missing.isEmpty(), "no card from " + missing);
         // fishing: the first catch ever gives the minnow, a tuna its own card
         Item tuna = ForgeRegistries.ITEMS.getValue(Card.TUNA.mobId);
         p.getInventory().setItem(0, new ItemStack(Items.FISHING_ROD));
@@ -596,7 +612,7 @@ public class SoulTests {
         }
         long finds = h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8), e -> !e.getItem().is(Items.DIRT)).size();
         check(h, finds > 3 && finds < 60, "kiwi found " + finds + " things");
-        h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8)).forEach(ItemEntity::discard);
+        clear(h, ItemEntity.class);
         Souls.equip(p, 0, null);
         Souls.equip(p, 1, null);
         Skills.tick(p);

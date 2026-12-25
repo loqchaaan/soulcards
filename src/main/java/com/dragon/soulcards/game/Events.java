@@ -48,9 +48,11 @@ public final class Events {
      * The real player on the server, or null (client side, fake players of machines, logged out).
      * Fire, TNT and the like may still know the body from before the last death: that means the player of today.
      */
-    private static ServerPlayer real(Object o) {
+    static ServerPlayer real(Object o) {
         if (!(o instanceof ServerPlayer p) || p instanceof FakePlayer) return null;
-        return p.isRemoved() ? p.server.getPlayerList().getPlayer(p.getUUID()) : p;
+        // (some mods bring the old body back to life for a moment, so asking whether it is removed is not enough)
+        ServerPlayer now = p.server.getPlayerList().getPlayer(p.getUUID());
+        return now != null ? now : p.isRemoved() ? null : p;
     }
 
     private static boolean melee(DamageSource s, ServerPlayer p) {
@@ -100,12 +102,14 @@ public final class Events {
             if (p != null && !Skills.tookPart(dead, p)) return;
         }
         if (p != null && p != dead) Souls.onKill(p, dead);
+        Souls.onServants(dead, e.getSource().getEntity());
     }
 
     @SubscribeEvent
     public static void pickup(EntityItemPickupEvent e) {
         ServerPlayer p = real(e.getEntity());
-        if (p == null || !(e.getItem().getItem().getItem() instanceof SoulCardItem item)) return;
+        Card c = SoulCardItem.of(e.getItem().getItem());
+        if (p == null || c == null) return;
         if (!SoulCardItem.mayPickUp(e.getItem().getItem(), p)) {
             e.setCanceled(true);
             return;
@@ -115,7 +119,7 @@ public final class Events {
         e.getItem().discard();
         e.setCanceled(true);
         boolean rainbow = SoulCardItem.isRainbow(e.getItem().getItem());
-        for (int i = 0; i < n; i++) Souls.grant(p, item.card, rainbow);
+        for (int i = 0; i < n; i++) Souls.grant(p, c, rainbow);
     }
 
     @SubscribeEvent
@@ -143,6 +147,11 @@ public final class Events {
         ServerPlayer victim = real(e.getEntity());
         if (victim != null) {
             SoulData d = SoulStore.get(victim);
+            if (PerkEvents.ward(victim, d, e.getSource())) {
+                e.setCanceled(true);
+                return;
+            }
+            e.setAmount(PerkEvents.reduce(victim, d, e.getSource(), e.getAmount()));
             if (d.climbing && !d.hasA(Card.SPIDER)) e.setAmount(e.getAmount() * Balance.CLIMB_HURT);
             if (d.has(Card.ZOMBIE) && e.getSource().is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * Balance.ZOMBIE_FIRE_HURT);
             if (d.has(Card.ICY_SPIDER) && e.getSource().is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * Balance.ICY_FIRE_HURT);
@@ -158,7 +167,9 @@ public final class Events {
             if (d.has(Card.WOLF) && Skills.friendHit(e.getEntity(), p)) best = Math.max(best, d.at(Card.WOLF, Balance.WOLF_DAMAGE));
             if (d.hasA(Card.GORGON) && Passives.isStunned(e.getEntity())) best = Math.max(best, Balance.BRITTLE);
             float weak = d.has(Card.RATTLED) ? Balance.RATTLED_MELEE : 1;
-            e.setAmount(e.getAmount() * Math.min(best, Balance.MAX_ATTACK_MULTIPLIER) * weak);
+            e.setAmount(Perks.attack(p, d, e.getEntity(), e.getAmount(), best, false) * weak);
+        } else if (p != null && !Skills.followUp && e.getSource().is(DamageTypeTags.IS_PROJECTILE) && e.getSource().getDirectEntity() != p) {
+            e.setAmount(Perks.attack(p, SoulStore.get(p), e.getEntity(), e.getAmount(), Passives.isSlimed(e.getEntity()) ? Balance.SLIME_DAMAGE : 1, true));
         } else if (!Skills.followUp && Passives.isSlimed(e.getEntity())) {
             e.setAmount(e.getAmount() * Balance.SLIME_DAMAGE);
         }

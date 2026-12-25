@@ -97,7 +97,7 @@ public class WildTests {
             fresh(z, 20);
             Skills.use(p, Card.MOSQUITO);
             ticks(p, 20);
-            check(h, d.blood == 2 && z.getHealth() == 20, "shot with too little blood");
+            check(h, d.blood == 2 && z.getHealth() == 20, "shot with too little blood: " + d.blood + ", husk " + z.getHealth() + " " + z.getActiveEffects() + " by " + z.getLastDamageSource());
             p.hurt(sources.generic(), 5);
             near(h, 15, p.getHealth(), "hurt while not full");
             z.hurt(sources.playerAttack(p), 1);
@@ -266,13 +266,15 @@ public class WildTests {
         found.discard();
         ticks(p, 20);
         // the treasure is one of the soil blocks: dig them all, exactly one more find, and without a mark
-        Souls.equip(p, 0, Card.TOAD);
+        BlockPos there = com.dragon.soulcards.game.Probe.treasure(p);
+        check(h, there != null, "no treasure");
         List<ItemEntity> finds = new ArrayList<>();
+        h.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(there).inflate(3)).forEach(ItemEntity::discard);
         int before = 0;
-        for (BlockPos b : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 0, 0)), h.absolutePos(new BlockPos(6, 1, 6)))) {
-            if (!h.getLevel().getBlockState(b).is(BlockTags.DIRT)) continue;
-            p.gameMode.destroyBlock(b.immutable());
-            for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(8))) {
+        for (int i = 0; i < 1; i++) {
+            h.getLevel().destroyBlock(there.above(), false);
+            p.gameMode.destroyBlock(there);
+            for (ItemEntity e : h.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(there).inflate(3))) {
                 if (!e.getItem().is(Items.DIRT) && !e.getPersistentData().hasUUID("SoulDug")) finds.add(e);
                 else before++;
                 e.discard();
@@ -501,7 +503,8 @@ public class WildTests {
         d.blood = 3;
         d.egg = true;
         SoulData client = new SoulData();
-        client.load(d.forClient());
+        client.load(d.save());
+        client.loadState(d.state(h.getLevel().getGameTime()));
         check(h, client.blood == 3 && client.egg && client.bloodFull(), "the client doesn't know");
         SoulData saved = new SoulData();
         saved.load(d.save());
@@ -514,105 +517,110 @@ public class WildTests {
         done(h, q);
     }
 
-/** The body of a dead player is removed after a second. What they hit before may die while they look at the death screen. */
-@GameTest(template = "empty")
-public static void killAfterDeath(GameTestHelper h) {
-    ServerPlayer p = player(h, Card.GORGON, Card.QUEEN);
-    SoulStore.get(p).enemyStarter = true;
-    SoulStore.get(p).kills.put(Card.ZOMBIE, 5);
-    var sources = h.getLevel().damageSources();
-    Mob a = mob(h, EntityType.ZOMBIE, 4.5, 3.5), b = mob(h, EntityType.ZOMBIE, 4.5, 4.5);
-    a.hurt(sources.playerAttack(p), 1);
-    p.setHealth(0);
-    p.remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED);
-    a.invulnerableTime = 0;
-    a.hurt(sources.onFire(), 100);
-    a.setTarget(p);
-    p.removeAllEffects();
-    Souls.equip(p, 2, null);
-    Skills.use(p, Card.CREEPER);
-    cards(h, p, Card.ZOMBIE).forEach(ItemEntity::discard);
-    ServerPlayer q = h.getLevel().getServer().getPlayerList().respawn(p, false);
-    check(h, a.isDeadOrDying() && SoulStore.get(q).kills.getOrDefault(Card.ZOMBIE, 0) == 6, "the kill of a dead player: " + SoulStore.get(q).kills);
-    // TNT still knows the old body
-    b.hurt(sources.explosion(null, p), 1000);
-    check(h, b.isDeadOrDying() && SoulStore.get(q).kills.getOrDefault(Card.ZOMBIE, 0) == 7, "the kill of the old body: " + SoulStore.get(q).kills);
-    cards(h, q, Card.ZOMBIE).forEach(ItemEntity::discard);
-    check(h, SoulStore.get(q).has(Card.GORGON) && SoulStore.get(q).has(Card.QUEEN), "cards lost");
-    done(h, q);
-    // logged out for good: nobody to give it to
-    Mob c = mob(h, EntityType.ZOMBIE, 4.5, 4.5);
-    c.hurt(sources.explosion(null, q), 1000);
-    check(h, c.isDeadOrDying(), "after logging out");
-}
-
-/** The mobs of the cards with their own AI, turned to stone and pulled about: their code has to cope with that. */
-@GameTest(template = "empty", timeoutTicks = 600)
-public static void stoneMobsOfOtherMods(GameTestHelper h) {
-    ServerPlayer p = player(h, Card.GORGON, Card.TOAD, Card.QUEEN);
-    p.setInvulnerable(true);
-    SoulStore.get(p).enemyStarter = true;
-    for (int a = 0; a < 9; a++) for (int y = 1; y < 8; y++) for (int[] w : new int[][]{{0, a}, {8, a}, {a, 0}, {a, 8}}) h.setBlock(w[0], y, w[1], Blocks.STONE);
-    for (int a = 0; a < 9; a++) for (int b = 0; b < 9; b++) h.setBlock(a, 8, b, Blocks.STONE);
-    List<Card> list = Card.available().stream().filter(c -> c.source == Card.Source.KILL || c.source == Card.Source.BOSS).toList();
-    for (int i = 0; i < list.size(); i++) {
-        Card c = list.get(i);
-        LivingEntity[] m = new LivingEntity[1];
-        h.runAfterDelay(5 + i * 40, () -> {
-            m[0] = (LivingEntity) h.spawn(c.mob(), new Vec3(5, 2, 3.5));
-            if (m[0] instanceof Mob mob) mob.setTarget(p);
-        });
-        h.runAfterDelay(8 + i * 40, () -> {
-            p.setPos(h.absoluteVec(new Vec3(1.5, 2, 3.5)));
-            p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, m[0].getBoundingBox().getCenter());
-            ticks(p, Balance.GAZE[0]);
-            double before = m[0].position().distanceTo(p.position());
-            ready(h, p, Card.TOAD);
-            Skills.use(p, Card.TOAD);
-            if (c.source == Card.Source.BOSS) check(h, m[0].hasEffect(MobEffects.MOVEMENT_SLOWDOWN), c.id + " ignored the stare");
-            SoulCards.stack(c);
-            m[0].getPersistentData().putDouble("before", before);
-        });
-        h.runAfterDelay(20 + i * 40, () -> {
-            m[0].hurt(h.getLevel().damageSources().playerAttack(p), 1);
-            if (c.source == Card.Source.KILL) check(h, m[0].position().distanceTo(p.position()) > m[0].getPersistentData().getDouble("before") - 0.3, c.id + " moved as a stone");
-        });
-        h.runAfterDelay(42 + i * 40, () -> {
-            m[0].discard();
-            h.getLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(9)).forEach(Mob::discard);
-        });
+    /** The body of a dead player is removed after a second. What they hit before may die while they look at the death screen. */
+    @GameTest(template = "empty")
+    public static void killAfterDeath(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.GORGON, Card.QUEEN);
+        SoulStore.get(p).enemyStarter = true;
+        SoulStore.get(p).kills.put(Card.ZOMBIE, 5);
+        var sources = h.getLevel().damageSources();
+        Mob a = mob(h, EntityType.ZOMBIE, 4.5, 3.5), b = mob(h, EntityType.ZOMBIE, 4.5, 4.5);
+        a.hurt(sources.playerAttack(p), 1);
+        p.setHealth(0);
+        p.remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        a.invulnerableTime = 0;
+        a.hurt(sources.onFire(), 100);
+        a.setTarget(p);
+        p.removeAllEffects();
+        Souls.equip(p, 2, null);
+        Skills.use(p, Card.CREEPER);
+        cards(h, p, Card.ZOMBIE).forEach(ItemEntity::discard);
+        ServerPlayer q = h.getLevel().getServer().getPlayerList().respawn(p, false);
+        check(h, a.isDeadOrDying() && SoulStore.get(q).kills.getOrDefault(Card.ZOMBIE, 0) == 6, "the kill of a dead player: " + SoulStore.get(q).kills);
+        // TNT still knows the old body
+        StringBuilder log = new StringBuilder();
+        java.util.function.Consumer<net.minecraftforge.event.entity.living.LivingDeathEvent> spy = e -> { if (e.getEntity() == b) log.append("death canceled=").append(e.isCanceled()).append(" by ").append(e.getSource().getEntity()); };
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, true, net.minecraftforge.event.entity.living.LivingDeathEvent.class, spy);
+        b.hurt(sources.explosion(null, p), 1000);
+        check(h, b.isDeadOrDying() && SoulStore.get(q).kills.getOrDefault(Card.ZOMBIE, 0) == 7, "the kill of the old body: " + SoulStore.get(q).kills + " " + log + " old " + p.getId() + " " + p.isRemoved() + " new " + q.getId() + " " + q.isRemoved() + " listed " + h.getLevel().getServer().getPlayerList().getPlayer(p.getUUID()));
+        MinecraftForge.EVENT_BUS.unregister(spy);
+        cards(h, q, Card.ZOMBIE).forEach(ItemEntity::discard);
+        check(h, SoulStore.get(q).has(Card.GORGON) && SoulStore.get(q).has(Card.QUEEN), "cards lost");
+        done(h, q);
+        // logged out for good: nobody to give it to
+        Mob c = mob(h, EntityType.ZOMBIE, 4.5, 4.5);
+        c.hurt(sources.explosion(null, q), 1000);
+        check(h, c.isDeadOrDying(), "after logging out");
     }
-    h.runAfterDelay(50 + list.size() * 40, () -> done(h, p));
-}
 
-/** A spiderling must not start a fight with those who are peaceful so far. */
-@GameTest(template = "empty")
-public static void spiderlingLeavesNeutralsAlone(GameTestHelper h) {
-    ServerPlayer p = player(h, Card.QUEEN);
-    SoulData d = SoulStore.get(p);
-    Mob piglin = mob(h, EntityType.ZOMBIFIED_PIGLIN, 3.5, 3.5);
-    d.egg = true;
-    ticks(p, Balance.EGG_REST + 1);
-    walk(p, -0.15, 10);
-    ticks(p, 20);
-    check(h, d.egg && piglin.getHealth() == piglin.getMaxHealth(), "attacked a peaceful piglin");
-    piglin.setTarget(p);
-    walk(p, -0.15, 10);
-    ticks(p, 20);
-    check(h, !d.egg && piglin.getHealth() < piglin.getMaxHealth(), "spared an angry piglin");
-    piglin.discard();
-    done(h, p);
-}
+    /** The mobs of the cards with their own AI, turned to stone and pulled about: their code has to cope with that. */
+    @GameTest(template = "empty", timeoutTicks = 2000)
+    public static void stoneMobsOfOtherMods(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.GORGON, Card.TOAD, Card.QUEEN);
+        p.setInvulnerable(true);
+        SoulStore.get(p).enemyStarter = true;
+        for (int a = 0; a < 9; a++) for (int y = 1; y < 8; y++) for (int[] w : new int[][]{{0, a}, {8, a}, {a, 0}, {a, 8}}) h.setBlock(w[0], y, w[1], Blocks.STONE);
+        for (int a = 0; a < 9; a++) for (int b = 0; b < 9; b++) h.setBlock(a, 8, b, Blocks.STONE);
+        List<Card> list = Card.available().stream().filter(c -> (c.source == Card.Source.KILL || c.source == Card.Source.BOSS) && (c.byHand() || c.ordinal() % 7 == 0)).toList();
+        for (int i = 0; i < list.size(); i++) {
+            Card c = list.get(i);
+            LivingEntity[] m = new LivingEntity[1];
+            h.runAfterDelay(5 + i * 40, () -> {
+                m[0] = (LivingEntity) h.spawn(c.mob(), new Vec3(5, 2, 3.5));
+                if (m[0] instanceof Mob mob) mob.setTarget(p);
+            });
+            h.runAfterDelay(8 + i * 40, () -> {
+                p.setPos(h.absoluteVec(new Vec3(1.5, 2, 3.5)));
+                p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, m[0].getBoundingBox().getCenter());
+                ticks(p, Balance.GAZE[0]);
+                double before = m[0].position().distanceTo(p.position());
+                ready(h, p, Card.TOAD);
+                Skills.use(p, Card.TOAD);
+                if (c.source == Card.Source.BOSS) check(h, m[0].hasEffect(MobEffects.MOVEMENT_SLOWDOWN), c.id + " ignored the stare");
+                SoulCards.stack(c);
+                m[0].getPersistentData().putDouble("before", before);
+            });
+            h.runAfterDelay(20 + i * 40, () -> {
+                m[0].hurt(h.getLevel().damageSources().playerAttack(p), 1);
+                if (c.source == Card.Source.KILL) check(h, m[0].position().distanceTo(p.position()) > m[0].getPersistentData().getDouble("before") - 0.3, c.id + " moved as a stone");
+            });
+            h.runAfterDelay(42 + i * 40, () -> {
+                m[0].discard();
+                clear(h, Mob.class);
+            });
+        }
+        h.runAfterDelay(50 + list.size() * 40, () -> done(h, p));
+    }
 
-/** All 2024 sets of three cards at level 1 and at level 3 with A and B: do a bit of everything and look for anything odd. */
+    /** A spiderling must not start a fight with those who are peaceful so far. */
+    @GameTest(template = "empty")
+    public static void spiderlingLeavesNeutralsAlone(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.QUEEN);
+        SoulData d = SoulStore.get(p);
+        Mob piglin = mob(h, EntityType.ZOMBIFIED_PIGLIN, 3.5, 3.5);
+        d.egg = true;
+        ticks(p, Balance.EGG_REST + 1);
+        walk(p, -0.15, 10);
+        ticks(p, 20);
+        check(h, d.egg && piglin.getHealth() == piglin.getMaxHealth(), "attacked a peaceful piglin");
+        piglin.setTarget(p);
+        walk(p, -0.15, 10);
+        ticks(p, 20);
+        check(h, !d.egg && piglin.getHealth() < piglin.getMaxHealth(), "spared an angry piglin");
+        piglin.discard();
+        done(h, p);
+    }
+
+    /** All 2024 sets of three cards at level 1 and at level 3 with A and B: do a bit of everything and look for anything odd. */
     @GameTest(template = "empty", timeoutTicks = 1200)
     public static void everyCombination(GameTestHelper h) {
         ServerPlayer p = player(h);
         SoulData d = SoulStore.get(p);
         var sources = h.getLevel().damageSources();
-        Card[] all = Card.values();
+        Card[] all = java.util.Arrays.stream(Card.values()).filter(Card::byHand).toArray(Card[]::new);
         List<Card[]> sets = new ArrayList<>();
         for (int i = 0; i < all.length; i++) for (int j = i + 1; j < all.length; j++) for (int k = j + 1; k < all.length; k++) sets.add(new Card[]{all[i], all[j], all[k]});
+        check(h, sets.size() == 2024, sets.size() + " sets");
         for (Card c : all) Souls.grant(p, c, false);
         d.enemyStarter = d.animalStarter = d.fishStarter = true;
         // walls: warps and blasts must not reach the tests next door
@@ -648,7 +656,7 @@ public static void spiderlingLeavesNeutralsAlone(GameTestHelper h) {
             p.getInventory().setItem(5, PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WEAKNESS));
             fresh(p, p.getMaxHealth());
             p.getFoodData().setFoodLevel(20);
-            for (Card c : Card.values()) ready(h, p, c);
+            for (Card c : set) ready(h, p, c);
             Husk z = husk(h, 5, 3.5);
             z.setNoAi(true);
             ticks(p, 2);

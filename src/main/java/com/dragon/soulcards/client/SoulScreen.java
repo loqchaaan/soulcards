@@ -19,7 +19,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,7 +32,7 @@ public class SoulScreen extends Screen {
 
     /** Where closing leads back to: the inventory, or null for the game. */
     private final Screen parent;
-    private final Map<Card, LivingEntity> mobs = new EnumMap<>(Card.class);
+    private final Map<Card, LivingEntity> mobs = new java.util.HashMap<>();
     private final List<Card> cards = Card.available();
     private int left, top;
 

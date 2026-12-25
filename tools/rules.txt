@@ -1,0 +1,399 @@
+# One card per line: mob | how to get it | what it does | its weakness. Read by tools/Cards.java, explained in Rule.java.
+# K defeat, W watch or feed, F fish, B boss, S fight next to your own servant, T talk to it.
+# The skills are the ones decided in mob-traits/mobs.json (effect, weakness). "-" = the weakness is already part of the skill.
+@alexsmobs
+grizzly_bear | W | eat.honey: me.might:20 me.steady:20 | bees
+roadrunner | W | speed:40 ?sand ; res.cactus:100 | health:-2
+bone_serpent | K | lavaswim ; burst:100 ?lavaout | swim:-30
+gazelle | W | hurt/8s: me.swift:4 allies.swift:4 | flat:-1
+crocodile | W | hit/6s: web:3 bleed:4 ?water | speed:-5 ?dry
+fly | W | aspd:25 ?nearundead | health:-4
+hummingbird | W | every/4s: me.grow ; speed:20 ?flower | health:-4
+orca | W | aspd:40 ?water | flat:-1 ?dry
+sunbird | W | every/3s: foes.fire:4 ?pure,t.undead ; glide ?pure | -
+gorilla | W | crouch/15s: foes.weak:8 allies.might:8 me.might:8 ?leaves ; crouch/15s: foes.weak:4 allies.might:4 me.might:4 ?!leaves | -
+rattlesnake | W | near.8/15s: me.warn ; hurt: poison:4 | -
+endergrade | W | hover | speed:-10
+hammerhead_shark | W | atk:30 ?t.half | atk:-10 ?t.full
+komodo_dragon | W | hit: poison:4 ; eat.rotten: me.unhunger | food:30
+capuchin_monkey | W | near.10/4s: seek.stone:2 | every/120s: me.nibble
+centipede_head | K | climb ; hit: poison:4 ?dark | atk:-10 ?light
+moose | W | dash: knock:2 ?open ; dash: knock:1 ?!open | -
+mimicube | K | hurt/10s: me.mimic:10 | -
+raccoon | W | every/60s/30%: me.find.shiny ?village | speed:-10 ?holdfood
+blobfish | W | armor:8 ?deep ; armor:4 ?water,!deep | armor:-2 ?dry
+seal | W | swim:30 ; eat.fish/20%: me.find.sea | speed:-10 ?dry
+cockroach | W | death/300s: me.endure ; res.blast:30 | armor:-2 ?light
+shoebill | W | fishing:30 ?calm30 ; luck:2 ?calm30 | -
+elephant | W | land.4/5s: foes.dmg:6 foes.knock:1 | speed:-10
+soul_vulture | K | hit/x5: me.heal:4 ?!sunlit ; hit/x5: me.heal:2 ?sunlit | -
+snow_leopard | W | atk:50 ?t.unaware ; looting:1 ?quiet | -
+spectre | W | key/40s: me.ghost:5 | res.magic:-30 ?ghosting
+crow | W | pick:4 ?!pumpkin | -
+alligator_snapping_turtle | W | burst:100 ?still ; armor:6 ?still | -
+mungus | W | every/2s: me.growlook | died: me.deathboom
+mantis_shrimp | W | flat:5 ?fist ; hit: fire:2 ?fist | -
+guster | K | key/10s: foes.launch:1.2 ?!wet ; res.shot:40 ?!wet | -
+warped_mosco | B | kill: me.regen:5 ; key/12s: foes.dmg:7 foes.knock:1 | food:50
+straddler | K | lavawalk ; arrowspeed:25 | speed:-5 ?!lava
+stradpole | W | bounce | health:-2
+emu | W | dodge:25 | res.melee:-10
+dropbear | K | nofall ; heightatk:8 | climbhunger
+tasmanian_devil | W | key/40s: foes.scare:4 | -
+kangaroo | W | jump:20 ; low50/20s: me.autoeat | speed:-5 ?walk
+cachalot_whale | W | key/20s: me.reveal:10 ; dash: dmg:5 ?water | speed:-20 ?dry
+leafcutter_ant | W | dig.leaf:50 ; dig.wood:50 ; atk:20 ?t.same | atk:-15 ?crowd
+enderiophage | K | hit/8s: doom:10 | eat.chorus: me.undoom
+bald_eagle | W | gaze/8s: seek.feather:6 ?sky | -
+tiger | W | dash/6s: stun:1 dmg:3 me.dash:0.6 me.open:5 | -
+tarantula_hawk | W | hit/8s: stun:1.5 ?t.bug ; hit: wither:3 ?!t.bug,!t.half | -
+void_worm | B | key/12s: me.blink:12 seek.void:6x2 me.pay:2 | -
+frilled_shark | W | hit/70%: bleed:3 ?!light ; hit/35%: bleed:3 ?light | -
+mimic_octopus | W | unseen ?stand,!arid ; key/6s: cycle poison:6 boom:6 beam:6 ?!arid | -
+seagull | W | every/10s: me.chests | eat.any/10%: me.nibble
+froststalker | W | hurt/8s: burst.ice:4x8 ; icewalk | res.fire:-20
+tusklin | W | strong/4s: launch:0.8 | eat.mushroom: me.dull:30
+laviathan | W | res.fire:50 ; armor:6 ?water | speed:-15 ?water
+cosmaw | W | void/300s: me.rescue | flat:-1
+toucan | W | eat.fruit/50%: me.find.sapling | meal.meat:-50
+maned_wolf | W | every/5s: me.lure | hide:-15 ; hide:-20 ?sneak
+anaconda | W | hit/5s: web:2 crush:8 me.root:2 ?t.same | -
+anteater | W | atk:50 ?t.bug ; kill: me.food:3 ?t.bug | atk:-5 ?!t.bug
+rocky_roller | K | ram/3s: dmg:6 knock:1.5 ; armor:4 ?run | swim:-40
+flutter | W | near.10/4s: seek.pollen:3 ?holdflower | res.fire:-20
+gelada_monkey | W | atkally:8 | -
+jerboa | W | sprintleap:30 | health:-4
+comb_jelly | W | night | hide:-20
+cosmic_cod | W | hurt/10s: me.flee:6 allies.flee:6 | wet
+bunfungus | W | eat.carrot: me.regen:8 me.might:20 | speed:-5 ?day
+bison | W | rush:30 ; ram/4s: dmg:5 knock:2 | -
+giant_squid | W | key/5s: grapple me.slow:2 | -
+sea_bear | W | crouch/3s: me.zone.guard:20 | -
+devils_hole_pupfish | W | luck:2 ; cardluck:20 | health:-6
+catfish | W | kill: me.swallow ; key/1s: me.spitout | hurt/30%: me.spill
+flying_fish | W | surf/3s: me.hop:0.9 me.floaty:3 | -
+skelewag | K | aspd:20 ?sword ; reach:1 ?sword,water | -
+rain_frog | W | crouch/1200s: me.rain | jump:-7
+potoo | W | hide:90 ?stand,leaves ; night | -
+mudskipper | W | key/5s: shot.mud:4 ?!arid ; key/5s: shot.mud:2 ?arid | -
+sugar_glider | W | glide ?!heavy ; break.leaf/10%: me.find.seed ?!heavy | -
+farseer | K | key/12s: me.root:1 beam:10 | -
+skreecher | K | key/25s: foes.stun:0.5 me.callall | -
+underminer | K | every/3s: me.oreslook ?under | -
+murmur | K | key/10s: seek.skull:9 me.root:2 me.open:2 | -
+skunk | W | low50/30s: me.zone.stink:6 me.grudge:120 | -
+banana_slug | W | swim:40 ; climb | speed:-10
+blue_jay | W | near.16/10s: me.reveal:6 | hide:-15
+caiman | W | hit/3s: stun:1 | -
+triops | W | night ; every/2s: foes.scare:1 ?t.bug | health:-2
+@goety
+apostle | B | low50/300s: me.heal:4 me.true:30 ; arrow: me.heal:1 ?true ; shot:30 ?true ; key/20s: zone.fire:6 ?true | res.smite:-30 ?true ; wet ?true
+obsidian_monolith | K | key/45s: me.zone.monolith:12 | -
+warlock | K | near.8/20s: seek.wart:5 | atk:-15
+wartling | K | cursed/50%: passfoe | health:-2
+heretic | K | crouchgaze/8s: fire:6 dmg:6 me.root:1 | -
+maverick | K | hit: cycle slow:4 poison:4 weak:4 ; hit: me.open:2 | -
+reprobate | K | key/15s: zone.acid:6 me.dull:10 | -
+crone | B | hit: any slow:4 poison:4 weak:4 wither:4 blind:4 ; hit/10%: any me.might:6 me.swift:6 me.regen:4 | -
+heresiarch | B | key/60s: me.might:20 me.swift:20 allies.might:20 allies.swift:20 me.burnlife:20 | -
+malghast | S | strong/5s: shot.hellfire:6 | res.fireball:-100
+inferno | S | hit: hellburn:5 | res.frost:-30
+damned | K | ram/6s: boom:6 me.pay:1 | -
+vampire_bat | K | drain:10 ?!sunlit | -
+hostile_black_wolf | K | unseen ?foenear,calm,!light ; hit/8s: wither:4 weak:4 ?t.first | -
+black_wolf | S | hit/2s: seek.wolf:3 ?t.same | -
+skeleton_wolf | S | key/25s: me.might:5 allies.might:5 | res.smite:-20
+winter_wolf | S | hit: freeze:3 ; atk:20 ?t.frozen | res.fire:-25
+stormhound | S | hit/2s/50%: stun:0.5 ?!clear ; hit/2s/20%: stun:0.5 ?clear ; speed:25 ?storm | -
+hellhound | S | hit: fire:3 wither:2 ?!water | -
+frayed | K | hit/4s: stun:0.5 ; res.bolt:50 | res:-20 ?water
+frayed_servant | S | hurt/4s: stun:0.5 | hurt/4s: me.slow:1 ?water
+rattled_servant | S | arrow/2s: chain:4 ?drawn,rain ; arrow/2s: chain:2 ?drawn,!rain | -
+hostile_zombie_vindicator | K | atk:20 ?axe ; hit: shieldbreak ?axe | aspd:-10
+zombie_vindicator | S | lowatk:50 ?axe | -
+hostile_skeleton_pillager | K | draw:40 ?xbow,!sunlit | -
+skeleton_pillager | S | phasearrow ?xbow | -
+reaper | K | hit/25%: execute | atk:-10 ?t.full
+reaper_servant | S | kill: me.heal:3 | atk:-15 ?longfight
+wraith | K | hit/4s: zone.ice:3 | res.fire:-25
+wraith_servant | S | near.3/15s: me.zone.ice:4 | res.fire:-15
+border_wraith | K | near.5/6s: cone.ice:3 | -
+border_wraith_servant | S | near.5/6s: cone.ice:5 ?roof ; near.5/6s: cone.ice:2 ?sky | -
+muck_wraith | K | hit/6s: zone.acid:5 ?!rain ; hit/6s: zone.acid:1 ?rain | -
+muck_wraith_servant | S | immune.poison ?swamp ; hit: acid:5 ?swamp ; hit: acid:2 ?!swamp | -
+crypt_slime_servant | S | kill/50%: me.find.bone ; key/5s: me.eatbone:3 | res.smite:-20
+web_spider | K | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed
+web_spider_servant | S | speed:20 ?stuckfoe ; atk:25 ?t.slowed | -
+icy_spider_servant | S | hit: freeze:5 ?t.slowed | -
+bone_spider | K | swing/3s: shot.bone:3 | atk:-10 ?t.near
+bone_spider_servant | S | wardshot/12s: me.negate | hurt: me.delayward:4
+spider_servant | S | reach:1.5 ?dark,run | -
+cave_spider_servant | S | hit: poison:4 | health:-2
+brood_mother_servant | S | climb ; hit: poison:6 | res.bane:-30
+spider_egg | S | died: pal.spider:20x3 | -
+necromancer | K | kill/10s/25%: pal.bone:20 | atk:-15
+necromancer_servant | S | every/5s: allies.might:6 allies.shield:4 ?ally | -
+cairn_necromancer | K | hit/4s: seek.ice:3 | res.fire:-25
+cairn_necromancer_servant | S | crouch/8s: me.zone.ice:5 me.root:2 | -
+mossy_necromancer | K | hit/4s: seek.poison:3 ?!arid ; hit/4s: seek.poison:1.5 ?arid ; atk:15 ?t.poisoned | -
+mossy_necromancer_servant | S | regen:3 ?green,!arid | -
+drowned_necromancer_servant | S | key/20s: rain.trident:6x8 ?wetplace ; key/20s: rain.trident:6x4 ?!wetplace | -
+wither_necromancer | B | key/20s: line.witherfire:5 me.open:10 | -
+wither_necromancer_servant | S | nofire ; immune.wither ; atk:30 ?spared,nether ; atk:15 ?spared,!nether | -
+haunted_armor | K | nobad:80 ; hit/25%: break:5 | res.smite:-30 ; res.lava:-30
+haunted_armor_servant | S | res:15 ?armored | -
+haunted_skull | S | near.10/8s: seek.skull:5 | health:-2
+haunt | S | near.6/5s: slow:3 | speed:-5
+watchling | K | swing/5s: tofront ?run | wet
+watchling_servant | S | allyhurt/8s: tofront | wet
+blastling | K | swing/4s: shot.goo:3x3 | atk:-20 ?t.near ; wet
+blastling_servant | S | farshot:40 | wet
+snareling | K | hit/5s/50%: seek.web:1 | atk:-10 ?!t.slowed ; wet
+snareling_servant | S | hit/3s: stun:1 ?t.fleeing | wet
+endersent | B | res.shot:30 ?eye ; res.magic:30 ?eye | wet
+ender_keeper | B | key/25s: foes.pull foes.dmg:2 me.heal:4 me.lateboom:10 | res.far:-25 ; wet
+vex_servant | S | hit/4s/50%: seek.sword:4 | health:-2
+irk | K | near.12/6s: seek.soul:4 ?!low | -
+irk_servant | S | allydeath/20s: me.heal:4 me.regen:8 | -
+zombie_servant | S | eat.rotten: me.unhunger ; eat.rotten: me.heal:3 ?!sunlit | -
+zombie_villager_servant | S | break.crop: replant | -
+husk_servant | S | hit: hunger:5 weak:4 ?!water | -
+drowned_servant | S | gills ; atk:25 ?trident ; shot:25 ?trident | atk:-5 ?dry
+frozen_zombie_servant | S | snowball: dmg:3 slow:4 | res.fire:-25
+jungle_zombie_servant | S | hit: poison:3 ?!cold | -
+blackguard_servant | S | kbres:100 ; strong: knock:1.5 ; shieldsave:50 | speed:-10
+blackguard_variant_servant | S | armor:4 ; lowres:25 | speed:-15
+skeleton_servant | S | draw:25 | res.smite:-15
+stray_servant | S | arrow: slow:4 | res.fire:-20
+wither_skeleton_servant | S | hit: wither:4 ?sword ; arrow: fire:4 | res.frost:-30
+mossy_skeleton_servant | S | arrow: poison:4 | res.fire:-20
+sunken_skeleton_servant | S | waterarrow | draw:-20 ?xbow,dry
+skeleton_villager_servant | S | burst:40 ?swap | -
+vanguard_servant | S | ward/30s: me.negate ; reach:0.5 | armor:-3 ?spent
+phantom_servant | S | heightatk:8 ?!sunlit | -
+prisoner | S | dig.stone:60 ; dig.ore:60 ; break.ore/15%: me.moreore | food:100
+neollager | S | growth:20 | atk:-10 ?!lv10
+pillager_servant | S | shot:25 ?back | atk:-10
+piker | K | reach:1 | atk:-15 ?t.close
+piker_servant | S | atk:30 ?t.coming,!run | -
+imperial_guard_servant | S | armor:8 ?stand | -
+signaler_servant | S | near.16/15s: me.warn ; key/20s: allies.swift:8 me.swift:8 | atk:-10
+vindicator_servant | S | atk:20 ?axe ; hit: shieldbreak ?axe | armor:-2
+vindicator_chef_servant | S | cook ; meal:25 | -
+mountaineer_servant | S | climb ; kbres:50 | atk:-5 ?ground
+crusher | K | strong/3s: splash.dmg:5 | aspd:-15
+crusher_servant | S | every/10s: me.mend:2 ?calm | -
+royal_guard_servant | S | res.front:20 ; strong: knock:1 | res.back:-20
+evoker_servant | S | swing/6s: line.fang:6 ?sneak | atk:-20
+geomancer_servant | S | key/15s: pillar:10 me.root:1 | -
+iceologer_servant | S | hit/6s/50%: rain.ice:6x1 | res.fire:-20
+cryologer | K | near.6/4s: foes.freeze:4 foes.slow:4 ?half ; near.6/4s: foes.freeze:2 foes.slow:2 ?hurt,!half | -
+cryologer_servant | S | big/30s: wall.ice:6 | res.fire:-15
+wind_caller_servant | S | key/12s: foes.launch:1.2 | kbres:-50
+storm_caster | K | res.bolt:100 ; bolted: me.swift:8 ; strong/4s: chain:4 ; strong/4s: me.pay:1 ?water | -
+storm_caster_servant | S | hit/1s: bolt:4 ?storm | -
+ripper | K | atk:20 ?t.away | atk:-5 ?!t.away
+ripper_servant | S | atk:20 ?t.friend | -
+trampler | K | ram/5s: stun:1 | speed:-20 ?starting
+trampler_servant | S | key/6s: me.root:1 me.latedash:1.8 ; ram/2s: dmg:5 knock:1.5 | -
+ravaged | S | rage:2 | -
+ravager | S | block/8s: foes.knock:2 foes.dmg:2 ; big/8s: foes.knock:2 foes.dmg:2 | speed:-5
+armored_ravager | K | armorby | wear.armor:50
+zombie_ravager | S | armor:4 ?!sunlit ; debuff:-50 ?!sunlit | speed:-10
+witch_servant | S | fairpotion | -
+warlock_servant | S | hurt/20s: seek.wart:4 me.shed | -
+heretic_servant | S | every/2s: allies.heal:1 ?sneak | -
+maverick_servant | S | low50/60s: me.regen:6 me.swift:6 | -
+reprobate_servant | S | buff:50 | debuff:20
+twilight_goat | S | dash: knock:3 ?ranfar | -
+snapper | S | aspd:40 ?water | -
+gnasher | S | hit: mark:5 ?water | atk:-10 ?dry
+guardian_servant | S | gaze/5s: beam:6 | -
+elder_guardian_servant | S | near.8/4s: foes.fatigue:5 ?water ; near.4/4s: foes.fatigue:5 ?dry | -
+bear_servant | S | strong/4s: cone.slash:4 mark:4 splash.mark:4 | speed:-5
+polar_bear_servant | S | res.frost:100 ; armor:5 ?cold | speed:-5 ?hot
+hoglin_servant | S | strong/4s: launch:1.1 ?nether ; strong/4s: launch:1.1 ?!nether,!low | -
+burning_hoglin | S | speed:25 ?fire ; ram/4s: boom:7 ?fire | -
+black_beast | S | hit: prey ; atk:25 ?t.prey | atk:-15 ?!t.prey
+beast_head | S | swing/8s: seek.wolf:6 | -
+whisperer | S | hit/5s/50%: web:2 | res.fire:-30
+wavewhisperer | S | hit/4s: web:3 ?water | -
+leapleaf | S | land.1/3s: foes.dmg:4 me.slow:1 | res.fire:-20
+stone_ministrosity | S | pierce:20 ; speed:5 | health:-2
+redstone_ministrosity | S | nofire ; speed:20 ?fire | speed:-15 ?water
+ice_golem | S | strong/3s/50%: foes.freeze:4 foes.dmg:3 | res.fire:-35
+squall_golem | S | atk:20 ?sky ; armor:5 ?sky | -
+redstone_golem | S | crouch/6s: me.mine:8 | speed:-5
+hostile_redstone_golem | B | hurt/8s/50%: me.mine:8 me.pay:1 | -
+redstone_monstrosity | S | health:10 ; armor:4 ; strong/6s: foes.dmg:6 foes.knock:1 | speed:-20
+hostile_redstone_monstrosity | B | low50/60s: pal.cube:20x3 me.open:10 | -
+redstone_cube | S | every/2s: me.oremem ?under | -
+grave_golem | S | keepdrops | speed:-10
+blaze_servant | S | strong/5s: shot.fire:3x3 | wet
+wildfire | S | plates:4 ; burned/3s: me.heal:2 | -
+mini_ghast | S | near.12/5s: seek.fire:3 | health:-1
+ghast_servant | S | key/12s: shot.bomb:10 | armor:-3 ; res.fireball:-100
+slime_servant | S | nofall ; jump:20 | atk:-5
+magma_cube_servant | S | lavawalk ; jump:10 ; res.fire:50 | atk:-10 ?water
+tropical_slime_servant | S | halfbreath ; every/5s: allies.air:10 | armor:-2 ?arid
+zpiglin_servant | S | nofire ; piglinfear | res.frost:-20
+zpiglin_brute_servant | S | atk:30 ?gold ; goldsave:60 | -
+bound_evoker | S | swing/4s: fangdown:5 ?air | res.smite:-20
+bound_geomancer | S | sneakair/5s: me.airstep:1 | -
+bound_iceologer | S | hurt/8s: rain.ice:6x1 | res.fire:-25
+bound_cryologer | S | debuff:-40 ; hurt/4s: freeze:4 | buff:-20
+bound_wind_caller | S | glide ; airsteer | atk:-5 ?ground
+bound_storm_caster | S | hurt/x4: chain:8 ; hurt/x4: me.pay:1 ?water | -
+insect_swarm | S | near.4/2s: foes.poison:3 | res.fire:-30
+carrion_maggot | S | kill/3s: me.shield:4 | speed:-5
+carrion_fly | S | kill: pal.maggot:30 | -
+quick_growing_vine | S | key/15s: wall.vine:8 ?!hot ; key/15s: wall.vine:3 ?hot | -
+quick_growing_kelp | S | key/10s: wall.vine:8 ?water | -
+poison_quill_vine | S | near.10/2s: seek.poison:3 ?stand | res.fire:-20
+poison_anemone | S | near.2/3s: poison:4 ?water ; near.10/4s: seek.poison:3 ?water | -
+gulf_tentacle | S | key/10s: cone.whip:7 ?wetplace ; key/10s: cone.whip:4 ?!wetplace | -
+volcano | S | key/25s: volcano:5 | -
+totemic_wall | S | key/20s: wall.stone:6 | -
+totemic_bomb | S | key/12s: pillar:12 | -
+glacial_wall | S | key/20s: wall.ice:6 ?!hot ; key/20s: wall.ice:2 ?hot | -
+doppelganger | S | key/30s: me.decoy:10 | -
+sprite | S | near.8/6s/50%: stun:1 | hide:-20
+sorcerer | K | key/8s: any shot.fire:5 shot.ice:5 me.heal:3 me.swift:6 ?!lv15 ; key/8s: any shot.fire:8 shot.ice:8 chain:8 me.heal:4 rain.ice:5x4 foes.knock:2 ?lv15 | -
+envioker | K | hit/6s: seek.sword:3x3 | atk:-10
+tormentor | K | unseen ?calm ; burst:30 ?calm | -
+inquillager | K | res.magic:50 ; atk:25 ?t.caster | buff:-20
+conquillager | K | arrow/2s: poison:5 weak:5 splash.poison:5 splash.weak:5 | atk:-20
+preacher | K | every/3s: allies.healworst:1 | atk:-25
+minister | B | key/60s: allies.might:30 allies.swift:30 me.might:30 me.swift:30 foes.weak:30 | armor:-3 ?spent
+vizier | B | low30/90s: me.drainallies:12 | -
+vizier_clone | K | runstart/5s: lateseek.sword:5 | armor:-2
+wight | B | hit/8s: splash.blind:4 pal.ghost:5 ?!light ; hit/8s: splash.blind:4 ?light | -
+skull_lord | B | every/60s: me.shield:12 | res:-30 ?shieldlost
+bone_lord | K | hit: freeze:5 ?sword | -
+@iceandfire
+fire_dragon | B | breath/10s: cone.fire:3 ?!water ; nofire ?!water | res:-25 ?water
+ice_dragon | B | breath/10s: cone.ice:3 ; gills | res.fire:-50
+lightning_dragon | B | breath/10s: beam:4 chain:3 ?!day ; breath/10s: beam:2.8 chain:2 ?day ; res.bolt:100 | -
+hippogryph | W | airjump:1 ; airjumphigh:60 | res:-20 ?air
+pixie | W | hit/20s/40%: pickpocket ?t.unaware | health:-4
+cyclops | B | flat:3 ; strong/4s: launch:1.2 | res.head:-100
+siren | K | key/25s: foes.charm:5 | speed:-10 ?dry
+deathworm | W | crouch/10s: me.burrow:3 ?soil | res.blast:-100
+cockatrice | W | stare/1s: witherstack:3 ?!blinded | -
+stymphalian_bird | K | swing/4s: shot.feather:3x4 | atk:-30 ?low
+troll | K | res.shot:50 ; regen:3 ?!sunlit ; kbres:50 | speed:-25 ?sunlit
+myrmex_worker | W | dig:20 ; pick:4 | atk:-15
+myrmex_soldier | W | atkally:6 ; armorally:2 | -
+myrmex_sentinel | W | unseen ?still ; burst:200 ?still ; hit: poison:6 ?ambush | atk:-10 ?!still
+myrmex_royal | W | key/30s: me.fly:5 ; flown: foes.poison:5 me.slow:3 | -
+myrmex_queen | B | low50/60s: pal.ant:20x3 | speed:-10
+myrmex_swarmer | W | hit/3s/40%: pal.ant:6 | res.blast:-20
+amphithere | W | hurt/5s: foes.knock:1.5 | res.shot:-30
+sea_serpent | B | surf/4s: me.hop:1.1 ; land.1/4s: foes.dmg:8 ?surfed | atk:-15 ?longdry
+hydra | B | lowregen:10 ?!fire ; lowaspd:30 | -
+ghost | K | res.shot:100 ?!sunlit ; nofall ?!sunlit ; nopush ?run,!sunlit | res.silver:-30
+dread_thrall | K | kill/30%: pal.bone:20 | res.smite:-30
+dread_ghoul | K | streakaspd:8 | food:25
+dread_beast | K | speed:25 ?weakfoe,run | health:-2
+dread_scuttler | K | pierce:30 ; climb | res.bane:-30
+dread_lich | K | near.12/5s: seek.ice:4 | atk:-20
+dread_knight | K | block/3s: me.ready:5 ; burst:40 ?ready ; hit: freeze:4 ?ready | speed:-10
+dread_horse | W | res:30 ?ride ; mountres:30 | -
+@mutantmonsters
+mutant_creeper | B | land.4/5s: me.boom:12 ?!cat ; res.blast:100 ?!cat ; blasted: me.heal:4 ?!cat | -
+creeper_minion | W | hit/4s/30%: boom:6 | res.fire:-25
+mutant_enderman | B | crouch/1s: me.load ; swing: shot.stone:6 ?loaded | wet
+endersoul_clone | K | ward/10s/50%: me.negate | health:-2
+mutant_skeleton | B | triple | res:-20 ?low
+mutant_snow_golem | W | strong/5s: shot.iceball:6 ; icewalk | every/4s: me.pay:1 ?arid
+mutant_zombie | B | death/300s: me.revive:25 ?!fire | -
+spider_pig | W | sneakair/5s: me.dash:1.2 ; land.1/3s: foes.web:3 ?dashed ; immune.poison | carrots
+@farlanders
+farlander | T | price:20 ; trade/15%: me.find.shiny | wet
+elder_farlander | T | hit: knock:1.5 ; xp:25 | speed:-10 ; wet
+wanderer | T | hide:50 ?stand,calm | -
+ender_guardian | K | dodge:25 ; shot:20 | atk:-15 ; wet
+looter | K | hit/25%: disarm | wear:50
+rebel | K | atk:15 ?t.strong ; hit/3s: poison:2 | atk:-15 ?t.weak
+enderminion | W | regen:4 ?off.goldapple ; atk:20 ?off.blaze ; speed:20 ?off.sugar ; jump:30 ?off.rabbit ; res.fire:50 ?off.magma ; night ?off.glow ; armor:4 ?off.iron | -
+mystic_enderminion | W | hit/4s/50%: seek.fire:4 | health:-4
+mystic_enderman | K | hurt/4s: any blind:4 slow:4 weak:4 | wet
+classic_enderman | K | stare/2s: slow:3 miss:3 | wet
+fanmade_enderman | K | speed:25 ?sneakup ; atk:25 ?t.behind | atk:-15 ?t.facing
+ender_golem | B | low30/120s: me.flee:12 me.heal:4 me.regen:8 me.dull:10 | wet
+titan | B | low50/90s: me.might:11 me.tough:11 me.swift:11 me.regen:11 me.after:21 | res.front:-20 ?after
+@exoticbirds
+booby | W | speed:25 ?sand | -
+budgerigar | W | aspd:12 ?creature | -
+cardinal | W | atk:15 ?cold | -
+cassowary | W | atk:20 ?ally ; strong: knock:1 ?ally | -
+cockatoo | W | hurt/10s: stun:1 | -
+crane | W | res:10 ?walk | -
+duck | W | waterwalk ; swim:25 | -
+flamingo | W | regen:5 ?still5 | -
+gouldianfinch | W | luck:1 ?day | health:-2
+gull | W | glide ?sea | -
+heron | W | burst:40 ?rise | atk:-10 ?run
+hummingbird | W | speed:20 ?flower ; aspd:15 ?flower | health:-4
+kingfisher | W | plunge.4/5s: me.find.fish ?!arid | -
+kookaburra | W | kill/5s: foes.stun:0.8 | hide:-20
+macaw | W | buff:10 | debuff:10
+magpie | W | kill/15%: me.find.shiny | hide:-30 ?goldarmor
+ostrich | W | rush:30 ; step:1 | -
+owl | W | every/6s: me.reveal:7 ?dark | -
+peafowl | W | every/2s: foes.slow:3 ?longsneak | speed:-20 ?sneak
+pelican | W | every/60s: me.find.fish ?nearwater | speed:-5 ?dry
+penguin | W | speed:40 ?ice ; swim:40 | speed:-10 ?!ice,dry
+pigeon | W | key/300s: me.stash | -
+roadrunner | W | speed:12 ?run ; speed:20 ?run,sand ; res.cactus:100 | armor:-2
+robin | W | regen:4 ?snow | -
+swan | W | res:15 ?float | -
+toucan | W | break.leaf/12%: me.find.fruit | meal.meat:-10
+woodpecker | W | streakpierce:8 ; dig.wood:40 | -
+cloud_phoenix | W | death/600s: me.revive:30 me.floaty:10 me.dull:60 | -
+desert_phoenix | W | death/600s: me.revive:30 foes.blind:8 ?!rain | -
+ender_phoenix | W | death/600s: me.revive:30 me.flee:12 | wet
+fire_phoenix | W | death/600s: me.revive:30 foes.fire:8 foes.dmg:6 foes.knock:1 | wet
+nether_phoenix | W | death/600s: me.revive:30 me.ready:30 ; hit: fire:4 ?ready | wet
+skeleton_phoenix | W | death/600s: me.revive:30 burst.bone:6x10 | res.smite:-25
+snowy_phoenix | W | death/600s: me.revive:30 foes.freeze:6 | res.fire:-25
+twilight_phoenix | W | death/600s: me.revive:30 me.unseen:10 ?!day ; death/600s: me.revive:10 me.unseen:10 ?day | -
+water_phoenix | W | death/600s: me.revive:30 me.clean ?!nether | -
+@aquaculture
+arapaima | F | armor:2 | speed:-5 ?dry
+arrau_turtle | F | armor:4 ; swim:10 | speed:-10
+atlantic_cod | F | speed:15 ?cold | -
+atlantic_halibut | F | res:15 ?sneak | speed:-20 ?sneak
+atlantic_herring | F | armorally:2 | -
+bayad | F | night ?water | food:20 ?arid,day
+blackfish | F | hide:50 ?night,water | -
+bluegill | F | food:-30 ?water | health:-1
+boulti | F | food:-35 ?arid | -
+box_turtle | F | res:40 ?stand,sneak | noattack ?stand,sneak
+brown_shrooma | F | eat.mushroom: me.heal:3 ?shroomland ; eat.mushroom: me.heal:1.5 ?!shroomland | -
+brown_trout | F | noflow | res.lava:-10
+capitaine | F | boat:25 | -
+carp | F | surf/2s: me.hop:1 | -
+catfish | F | atk:20 ?water,ground | swim:-5 ?!ground
+gar | F | reach:0.5 | armor:-2
+jellyfish | F | hurt/4s: dmg:2 stun:0.5 | speed:-10 ?dry
+muskellunge | F | dash/4s: dmg:4 me.slow:2 | -
+pacific_halibut | F | hide:80 ?water,stand | -
+perch | F | swimsteer | -
+pink_salmon | F | speed:20 ?home | -
+piranha | F | atk:20 ?t.half | atk:-10 ?t.full
+pollock | F | atk:20 ?rain,water | -
+rainbow_trout | F | armor:4 ?cold ; speed:20 ?river ; swim:25 ?river | -
+red_grouper | F | meal:20 | eatspeed:-25
+red_shrooma | F | eat.mushroom: me.leaping:20 ?shroomland ; eat.mushroom: me.leaping:10 ?!shroomland | -
+smallmouth_bass | F | nopull | armor:-1
+starshell_turtle | F | res:10 ?night ; shine ?night | -
+synodontis | F | speed:20 ?roof | -
+tambaqui | F | dig.leaf:60 ; dig.wood:20 ; meal.plant:25 | meal.meat:-10
+@goblintraders
+goblin_trader | T | kill/8%: me.find.shiny ?under ; meal.apple:50 | hurt/10%: me.root:0.5
+vein_goblin_trader | T | looting:1 ?lava,!water ; res.fire:50 ?!water | -
+@aqupdcaracal
+caracal | W | nofall ; heightatk:6 | health:-2
+@gravestone
+player_ghost | K | died: pal.ghost:30 | res.smite:-15

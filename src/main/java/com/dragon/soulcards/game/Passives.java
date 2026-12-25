@@ -285,7 +285,7 @@ final class Passives {
         if (d.egg || d.cooldown(Card.QUEEN.id, now) > 0 || !p.isAlive()) return;
         d.egg = true;
         d.startCooldown(Card.QUEEN.id, now, Balance.EGG_COOLDOWN);
-        Souls.sync(p);
+        Souls.syncState(p);
         Souls.tell(p, Component.translatable("message.soulcards.egg").withStyle(ChatFormatting.LIGHT_PURPLE));
         p.level().playSound(null, p, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 0.8F, 1.4F);
     }
@@ -308,7 +308,7 @@ final class Passives {
         if (target == null) return;
         d.egg = false;
         Shot.spiderling(p, d, target, 1);
-        Souls.sync(p);
+        Souls.syncState(p);
     }
 
     // ---- gorgon
@@ -379,6 +379,10 @@ final class Passives {
 
     private static final Map<LivingEntity, Long> SLIMED = new WeakHashMap<>();
 
+    static void mark(LivingEntity e, int ticks) {
+        SLIMED.put(e, e.level().getGameTime() + ticks);
+    }
+
     static boolean isSlimed(LivingEntity e) {
         Long until = SLIMED.get(e);
         return until != null && e.level().getGameTime() < until;
@@ -397,7 +401,7 @@ final class Passives {
             boolean full = d.bloodFull();
             Souls.tell(p, Component.translatable(full ? "message.soulcards.blood_full" : "message.soulcards.blood", d.blood, d.bloodMax()).withStyle(ChatFormatting.RED));
             if (full) p.playNotifySound(SoundEvents.HONEY_DRINK, SoundSource.PLAYERS, 1, 0.7F);
-            Souls.sync(p);
+            Souls.syncState(p);
         }
         if (!target.isAlive()) return;
         if (d.has(Card.ICY_SPIDER)) target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, d.at(Card.ICY_SPIDER, Balance.ICY_SLOW)), p);

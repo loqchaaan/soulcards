@@ -24,6 +24,8 @@ public final class Net {
                 .encoder(EquipPacket::write).decoder(EquipPacket::new).consumerMainThread(EquipPacket::handle).add();
         CHANNEL.messageBuilder(UseSkillPacket.class, 3, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(UseSkillPacket::write).decoder(UseSkillPacket::new).consumerMainThread(UseSkillPacket::handle).add();
+        CHANNEL.messageBuilder(SwingPacket.class, 5, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SwingPacket::write).decoder(SwingPacket::new).consumerMainThread(SwingPacket::handle).add();
         CHANNEL.messageBuilder(CardActionPacket.class, 4, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(CardActionPacket::write).decoder(CardActionPacket::new).consumerMainThread(CardActionPacket::handle).add();
     }

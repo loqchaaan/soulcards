@@ -8,12 +8,15 @@ import com.dragon.soulcards.network.SyncPacket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ambient.AmbientCreature;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.WaterAnimal;
@@ -30,7 +33,13 @@ public final class Souls {
     private Souls() {}
 
     public static void sync(ServerPlayer p) {
-        Net.send(p, new SyncPacket(SoulStore.get(p).forClient()));
+        Net.send(p, new SyncPacket(true, SoulStore.get(p).save()));
+        syncState(p);
+    }
+
+    /** Waiting times and stored things: small, sent often. */
+    static void syncState(ServerPlayer p) {
+        Net.send(p, new SyncPacket(false, SoulStore.get(p).state(p.level().getGameTime())));
     }
 
     /** Short line above the hotbar. */
@@ -56,7 +65,12 @@ public final class Souls {
     }
 
     private static boolean rollRainbow(ServerPlayer p) {
-        return p.getRandom().nextDouble() < Balance.RAINBOW_CHANCE;
+        return p.getRandom().nextDouble() < Balance.RAINBOW_CHANCE * luck(p);
+    }
+
+    /** The rarest fish of all brings a little luck with cards. */
+    private static double luck(ServerPlayer p) {
+        return 1 + Perks.sum(p, SoulStore.get(p), "cardluck") / 100;
     }
 
     /** A glowing card on the ground that only this player can pick up. */
@@ -81,7 +95,10 @@ public final class Souls {
             if (!d.owns(Card.CREEPER)) drop(p, Card.CREEPER, dead.position());
         }
         Card c = Card.byMob(dead.getType());
-        if (c == null || c.source != Card.Source.KILL) return;
+        // friendly ones only if they attacked; those that are fished, talked to or fight for the player have their own ways too
+        if (c == null || c.source == Card.Source.BOSS || c.source == Card.Source.TALK || c.source == Card.Source.FISH) return;
+        if (c.source == Card.Source.WATCH && !(dead instanceof Mob m && m.getTarget() == p)) return;
+        if (Skills.isPet(p, dead)) return;
         double chance;
         if (d.owns(c)) {
             boolean spawner = dead instanceof Mob m && m.getSpawnType() == MobSpawnType.SPAWNER;
@@ -89,8 +106,22 @@ public final class Souls {
         } else {
             chance = Balance.firstChance(d.kills.merge(c, 1, Integer::sum));
         }
-        if (p.getRandom().nextDouble() < chance) drop(p, c, dead.position());
+        if (p.getRandom().nextDouble() < chance * luck(p)) drop(p, c, dead.position());
         if (!d.owns(c)) sync(p);
+    }
+
+    /** Someone died: servants (and summoned things) of the player nearby have fought along. killer = the servant or its master. */
+    static void onServants(LivingEntity dead, Entity killer) {
+        if (!(dead instanceof Enemy) && !(dead instanceof Mob)) return;
+        if (!(dead.level() instanceof ServerLevel level) || killer == null) return;
+        ServerPlayer p = Events.real(killer);
+        if (p == null && killer instanceof OwnableEntity o && o.getOwnerUUID() != null) p = Events.real(level.getServer().getPlayerList().getPlayer(o.getOwnerUUID()));
+        if (p == null || Skills.isPet(p, dead)) return;
+        SoulData d = SoulStore.get(p);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, dead.getBoundingBox().inflate(24), e -> e instanceof OwnableEntity)) {
+            Card c = Card.byMob(e.getType());
+            if (c != null && c.source == Card.Source.SERVANT && !d.owns(c) && p.getUUID().equals(((OwnableEntity) e).getOwnerUUID())) grant(p, c, rollRainbow(p));
+        }
     }
 
     /** A boss is dead: called for everyone who took part. */
@@ -106,7 +137,7 @@ public final class Souls {
             if (!d.owns(Card.CHICKEN)) grant(p, Card.CHICKEN, rollRainbow(p));
         }
         Card c = Card.byMob(animal.getType());
-        if (c != null && c.source == Card.Source.WATCH && !d.owns(c)) grant(p, c, rollRainbow(p));
+        if (c != null && (c.source == Card.Source.WATCH || c.source == Card.Source.FISH || c.source == Card.Source.TALK) && !d.owns(c)) grant(p, c, rollRainbow(p));
     }
 
     /** Something came out of the water on the fishing rod. */
@@ -144,7 +175,7 @@ public final class Souls {
     private static boolean wantsToWatch(SoulData d, LivingEntity e) {
         if (!e.isAlive()) return false;
         Card c = Card.byMob(e.getType());
-        if (c != null) return c.source == Card.Source.WATCH && (!d.owns(c) || !d.animalStarter);
+        if (c != null) return (c.source == Card.Source.WATCH || c.source == Card.Source.FISH) && (!d.owns(c) || !d.animalStarter);
         return !d.animalStarter && (e instanceof Animal || e instanceof AmbientCreature || e instanceof WaterAnimal);
     }
 
@@ -190,6 +221,7 @@ public final class Souls {
         SoulData d = SoulStore.get(p);
         if (!d.equip(slot, c)) return;
         d.unequipped();
+        Things.unguard(p, d);
         sync(p);
     }
 }

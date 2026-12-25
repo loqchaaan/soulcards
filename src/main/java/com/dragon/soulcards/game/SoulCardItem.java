@@ -24,13 +24,24 @@ import java.util.List;
 public class SoulCardItem extends Item {
     /** Whose drop it is: nobody else can pick it up. */
     static final String OWNER = "SoulOwner";
-    private static final String RAINBOW = "SoulRainbow";
+    private static final String RAINBOW = "SoulRainbow", CARD = "SoulCard";
 
-    public final Card card;
+    /** Null for the one item that stands for all listed cards: there the stack knows which one it is. */
+    private final Card card;
 
     public SoulCardItem(Card card) {
         super(new Properties().stacksTo(16).rarity(Rarity.RARE).fireResistant());
         this.card = card;
+    }
+
+    /** The card of this stack, or null (not a card, or one that no longer exists). */
+    public static Card of(ItemStack stack) {
+        if (!(stack.getItem() instanceof SoulCardItem i)) return null;
+        return i.card != null ? i.card : stack.hasTag() ? Card.byId(stack.getTag().getString(CARD)) : null;
+    }
+
+    public static void setCard(ItemStack stack, Card c) {
+        stack.getOrCreateTag().putString(CARD, c.id);
     }
 
     public static void makeRainbow(ItemStack stack) {
@@ -47,7 +58,8 @@ public class SoulCardItem extends Item {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.translatable(isRainbow(stack) ? "item.soulcards.rainbow_card" : "item.soulcards.card", card.title());
+        Card c = of(stack);
+        return Component.translatable(isRainbow(stack) ? "item.soulcards.rainbow_card" : "item.soulcards.card", c == null ? "?" : c.title());
     }
 
     @Override
@@ -58,10 +70,12 @@ public class SoulCardItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        Card c = of(stack);
+        if (c == null) return InteractionResultHolder.pass(stack);
         if (player instanceof ServerPlayer p) {
             boolean rainbow = isRainbow(stack);
             stack.shrink(1);
-            Souls.grant(p, card, rainbow);
+            Souls.grant(p, c, rainbow);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

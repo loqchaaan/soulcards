@@ -73,6 +73,7 @@ public final class Skills {
             fail(p, Component.translatable("message.soulcards.cooldown", c.title(), (wait + 19) / 20));
             return;
         }
+        if (!c.byHand()) Perks.key(p, d, c);
         if (c == Card.CREEPER) startFuse(p, d);
         if (c == Card.ENDERMAN) warp(p, d);
         if (c == Card.PLATYPUS) sense(p, d);
@@ -87,7 +88,7 @@ public final class Skills {
 
     private static void cooldown(ServerPlayer p, SoulData d, String skill, int ticks) {
         d.startCooldown(skill, p.level().getGameTime(), ticks);
-        Souls.sync(p);
+        Souls.syncState(p);
     }
 
     // ---- creeper
@@ -320,7 +321,7 @@ public final class Skills {
         return null;
     }
 
-    private static int find(ServerPlayer p, Predicate<ItemStack> what) {
+    static int find(ServerPlayer p, Predicate<ItemStack> what) {
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (what.test(p.getInventory().getItem(i))) return i;
         return -1;
     }
@@ -378,13 +379,21 @@ public final class Skills {
         if (prey == null) return;
         d.egg = false;
         Shot.spiderling(p, d, prey, Balance.CRADLE_DAMAGE);
-        Souls.sync(p);
+        Souls.syncState(p);
         discover(p, d, Combo.BLOOD_CRADLE);
+    }
+
+    /** Free sight from a place to someone: skills leave those behind walls and in the caves below alone. */
+    static boolean sees(Level level, Vec3 at, LivingEntity e) {
+        if (e.getBoundingBox().inflate(0.3).contains(at)) return true;
+        for (double up : new double[]{0.7, 1.6}) for (Vec3 to : new Vec3[]{e.getEyePosition(), e.getBoundingBox().getCenter()})
+            if (level.clip(new ClipContext(at.add(0, up, 0), to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e)).getType() == HitResult.Type.MISS) return true;
+        return false;
     }
 
     /** Leaves those alone who are peaceful until someone hurts them (endermen, zombified piglins). */
     static LivingEntity nearestFoe(ServerPlayer p, Vec3 at, double range) {
-        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && !(e instanceof NeutralMob n && n.getTarget() != p) && e.distanceToSqr(at) <= range * range)
+        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && !(e instanceof NeutralMob n && n.getTarget() != p) && e.distanceToSqr(at) <= range * range && sees(p.level(), at, e))
                 .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(at))).orElse(null);
     }
 
@@ -424,7 +433,7 @@ public final class Skills {
     private static final DustParticleOptions TONGUE = new DustParticleOptions(new Vector3f(0.95F, 0.45F, 0.55F), 0.8F);
 
     /** Not what lies there for show (it can never be picked up), and not the cards of other players. */
-    private static boolean mayLick(ServerPlayer p, ItemEntity e) {
+    static boolean mayLick(ServerPlayer p, ItemEntity e) {
         return e.isAlive() && !e.getItem().isEmpty() && e.pickupDelay != 32767 && SoulCardItem.mayPickUp(e.getItem(), p);
     }
 
@@ -445,7 +454,7 @@ public final class Skills {
         if (dug && d.has(Combo.TREASURE_TONGUE) && Passives.hideTreasure(p, d)) discover(p, d, Combo.TREASURE_TONGUE);
     }
 
-    private static void pull(ServerPlayer p, SoulData d, LivingEntity foe) {
+    static void pull(ServerPlayer p, SoulData d, LivingEntity foe) {
         Vec3 way = p.position().subtract(foe.position());
         double far = Math.sqrt(way.x * way.x + way.z * way.z), v = Math.max(0, far - 1.3) / 7;
         if (far > 0.01) foe.setDeltaMovement(way.x / far * v, 0.35 + Math.max(0, way.y) * 0.1, way.z / far * v);
@@ -536,6 +545,7 @@ public final class Skills {
     public static void tick(ServerPlayer p) {
         SoulData d = SoulStore.get(p);
         Souls.tickWatching(p, d);
+        Perks.tick(p, d);
         Passives.tick(p, d);
         tickFuse(p, d);
         tickClimbing(p, d);

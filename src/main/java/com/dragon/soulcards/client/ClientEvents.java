@@ -3,17 +3,23 @@ package com.dragon.soulcards.client;
 import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
+import com.dragon.soulcards.game.Perks;
 import com.dragon.soulcards.game.Skills;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.network.Net;
+import com.dragon.soulcards.network.SwingPacket;
 import com.dragon.soulcards.network.UseSkillPacket;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -22,6 +28,7 @@ import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -88,6 +95,7 @@ public final class ClientEvents {
         SoulHud.tick();
         while (OPEN.consumeClick()) if (mc.screen == null) mc.setScreen(new SoulScreen(null));
         skillKey();
+        listed(p);
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger() || p.isFallFlying() || p.isInWater() || p.isInLava()) {
             jumpBefore = p.input.jumping;
             return;
@@ -128,7 +136,7 @@ public final class ClientEvents {
     /** Returns true if the jump key was used up for a jump off the wall. */
     private static boolean climb(LocalPlayer p, boolean jump) {
         SoulData d = ClientSoul.DATA;
-        if (!d.has(Card.SPIDER) || p.onClimbable()) return false;
+        if (!d.has(Card.SPIDER) && !Perks.has(p, d, "climb") || p.onClimbable()) return false;
         Vec3 v = p.getDeltaMovement();
         if (jump && !p.onGround() && d.hasB(Card.SPIDER) && Skills.touchingWall(p)) {
             Vec3 look = p.getLookAngle();
@@ -158,11 +166,13 @@ public final class ClientEvents {
             return;
         }
         // a wearable elytra opens with the same key: leave the jump key to it
-        if (p.getAbilities().mayfly || !d.has(Card.CHICKEN) || p.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(p)) return;
+        int listed = (int) Perks.sum(p, d, "airjump") > 0 ? 1 : 0;
+        if (p.getAbilities().mayfly || !d.has(Card.CHICKEN) && listed == 0 || p.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(p)) return;
         Vec3 v = p.getDeltaMovement();
-        if (jump && jumpsUsed < (d.hasA(Card.CHICKEN) ? 2 : 1)) {
+        if (jump && jumpsUsed < (d.hasA(Card.CHICKEN) ? 2 : d.has(Card.CHICKEN) ? 1 : 0) + listed) {
             jumpsUsed++;
-            p.setDeltaMovement(v.x, d.at(Card.CHICKEN, Balance.DOUBLE_JUMP), v.z);
+            double up = d.has(Card.CHICKEN) ? d.at(Card.CHICKEN, Balance.DOUBLE_JUMP) : 0.5;
+            p.setDeltaMovement(v.x, up * (1 + Math.min(100, Perks.sum(p, d, "airjumphigh")) / 100), v.z);
             p.resetFallDistance();
             p.playSound(SoundEvents.PHANTOM_FLAP, 0.4F, 1.6F);
             for (int i = 0; i < 8; i++) {
@@ -173,11 +183,85 @@ public final class ClientEvents {
         }
     }
 
-    /** Kiwi: jumps are a little lower. */
+    private static int hovered;
+
+    /** The listed cards that move the player. */
+    private static void listed(LocalPlayer p) {
+        SoulData d = ClientSoul.DATA;
+        if (p.isSpectator() || p.getAbilities().flying) return;
+        Vec3 v = p.getDeltaMovement();
+        float forward = p.input.forwardImpulse, side = p.input.leftImpulse;
+        if (p.getVehicle() instanceof Boat b && b.getControllingPassenger() == p) {
+            double more = Perks.sum(p, d, "boat");
+            Vec3 m = b.getDeltaMovement();
+            if (more > 0 && b.isInWater() && forward > 0 && m.horizontalDistance() < 0.4 * (1 + more / 100)) b.setDeltaMovement(m.x * (1 + more / 1000), m.y, m.z * (1 + more / 1000));
+        }
+        if (p.isPassenger() || p.isFallFlying()) return;
+        boolean flying = p.level().getGameTime() < d.flyUntil;
+        if (p.onGround() || p.isInWater()) hovered = 0;
+        // rising slowly while the jump key is held: two seconds, or as long as the wedding flight lasts
+        if (!p.onGround() && !p.isInWater() && p.input.jumping && (flying || hovered < 40 && Perks.has(p, d, "hover"))) {
+            if (v.y < 0.16) p.setDeltaMovement(v.x, Math.min(0.16, v.y + 0.11), v.z);
+            if (!flying) hovered++;
+        } else if (flying && !p.onGround() && !p.isShiftKeyDown() && v.y < -0.05) {
+            p.setDeltaMovement(v.x, -0.05, v.z);
+        }
+        boolean steer = !p.onGround() && !p.isInWater() && (flying || Perks.has(p, d, "airsteer"));
+        if ((steer || p.isInWater() && Perks.has(p, d, "swimsteer")) && (forward != 0 || side != 0)) {
+            // turns at once instead of drifting on
+            v = p.getDeltaMovement();
+            double yaw = Math.toRadians(p.getYRot()), speed = Math.max(v.horizontalDistance(), flying ? 0.32 : 0.12);
+            Vec3 way = new Vec3(side * Math.cos(yaw) - forward * Math.sin(yaw), 0, forward * Math.cos(yaw) + side * Math.sin(yaw)).normalize().scale(speed);
+            p.setDeltaMovement(v.x + (way.x - v.x) * 0.25, v.y, v.z + (way.z - v.z) * 0.25);
+        }
+        if (p.isInWater() && Perks.has(p, d, "noflow")) {
+            FluidState f = p.level().getFluidState(p.blockPosition());
+            Vec3 flow = f.getFlow(p.level(), p.blockPosition());
+            if (flow.lengthSqr() > 0) p.setDeltaMovement(p.getDeltaMovement().subtract(flow.normalize().scale(0.014)));
+        }
+        // the ghost runs right through others: nobody pushes it off its way
+        if (p.isSprinting() && forward > 0 && Perks.has(p, d, "nopush") && !p.level().getEntities(p, p.getBoundingBox()).isEmpty()) {
+            v = p.getDeltaMovement();
+            Vec3 way = Vec3.directionFromRotation(0, p.getYRot()).scale(p.onGround() ? 0.16 : 0.28);
+            p.setDeltaMovement(way.x, v.y, way.z);
+        }
+        surface(p, d);
+    }
+
+    /** Walking on water or lava, unless sneaking or diving. */
+    private static void surface(LocalPlayer p, SoulData d) {
+        Vec3 v = p.getDeltaMovement();
+        if (p.isShiftKeyDown() || v.y > 0) return;
+        BlockPos at = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
+        if (p.level().getFluidState(at).isEmpty()) at = at.below();
+        FluidState f = p.level().getFluidState(at);
+        if (f.isEmpty() || !p.level().getFluidState(at.above()).isEmpty()) return;
+        if (!Perks.has(p, d, f.is(FluidTags.LAVA) ? "lavawalk" : f.is(FluidTags.WATER) ? "waterwalk" : "-")) return;
+        double top = at.getY() + f.getHeight(p.level(), at);
+        if (p.getY() < top - 0.35 || p.getY() + v.y > top + 0.02) return;
+        p.setPos(p.getX(), top + 0.01, p.getZ());
+        p.setDeltaMovement(v.x, 0, v.z);
+        p.setOnGround(true);
+        p.resetFallDistance();
+    }
+
+    /** Some skills start from a swing at nothing. */
+    @SubscribeEvent
+    public static void swing(PlayerInteractEvent.LeftClickEmpty e) {
+        if (!(e.getEntity() instanceof LocalPlayer)) return;
+        for (Card c : ClientSoul.DATA.slots) if (c != null && c.swings()) {
+            Net.CHANNEL.sendToServer(new SwingPacket());
+            return;
+        }
+    }
+
+    /** Kiwi: jumps are a little lower; others jump higher, or further while running. */
     @SubscribeEvent
     public static void jumped(LivingEvent.LivingJumpEvent e) {
-        if (!(e.getEntity() instanceof LocalPlayer p) || !ClientSoul.DATA.has(Card.KIWI)) return;
+        if (!(e.getEntity() instanceof LocalPlayer p)) return;
+        SoulData d = ClientSoul.DATA;
         Vec3 v = p.getDeltaMovement();
-        p.setDeltaMovement(v.x, v.y * Balance.KIWI_JUMP, v.z);
+        double up = (d.has(Card.KIWI) ? Balance.KIWI_JUMP : 1) * (1 + Perks.sum(p, d, "jump") / 100), far = p.isSprinting() ? 1 + Perks.sum(p, d, "sprintleap") / 100 : 1;
+        if (up != 1 || far != 1) p.setDeltaMovement(v.x * far, v.y * up, v.z * far);
     }
 }
