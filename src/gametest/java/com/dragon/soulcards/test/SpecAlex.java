@@ -29,6 +29,15 @@ class SpecAlex extends Spec {
         block(x, 3, z, Blocks.GLOWSTONE);
     }
 
+    /** Walks round the enemy, from one angle to another. */
+    private void round(double from, double to) {
+        for (double d = 0; d <= Math.abs(to - from); d += 5) {
+            double w = Math.toRadians(from + Math.signum(to - from) * d);
+            p.setPos(t.getX() + Math.cos(w) * 3, p.getY(), t.getZ() + Math.sin(w) * 3);
+            tick(1);
+        }
+    }
+
     private int age(int x, int z) {
         var s = level.getBlockState(zero.offset(x, 0, z));
         return s.is(Blocks.WHEAT) ? s.getValue(CropBlock.AGE) : -1;
@@ -166,13 +175,41 @@ class SpecAlex extends Spec {
             eq(0.9, speed(), "speed");
             yes(Probe.sum(p, "hover") > 0, "can't hover"); // the rising itself: ClientSmoke
         });
-        // 体力が半分以下の敵へのダメージ+30% / 体力満タンの敵へのダメージ-10%
+        // 敵の周りをぐるっと1周すると、その敵への次の一撃が2倍 / 途中で殴られると、回った分が消える
         c("alexsmobs:hammerhead_shark", () -> {
-            eq(4.5, hit(5), "full health");
-            t.setHealth(20);
-            eq(5, more(t, 5), "a little hurt");
-            t.setHealth(12);
-            eq(6.5, more(t, 5), "half");
+            eq(5, hit(5), "without going round");
+            round(0, 330);
+            eq(5, hit(5), "not quite round");
+            round(330, 365);
+            a = foe(EntityType.VINDICATOR, 12, 4);
+            eq(5, hit(a, 5), "someone else");
+            eq(10, hit(5), "all the way round");
+            eq(5, hit(5), "the hit after that");
+            // the other way round, and back and forth
+            round(5, -360);
+            eq(10, hit(5), "the other way round");
+            for (int i = 0; i < 4; i++) {
+                round(0, 170);
+                round(170, 0);
+            }
+            eq(5, hit(5), "back and forth");
+            Probe.reset(p);
+            tick(1);
+            round(0, 300);
+            lost(by(t), 1);
+            round(300, 420);
+            eq(5, hit(5), "hit on the way");
+            round(60, 420);
+            eq(10, hit(5), "round again after that");
+            // warping past it is not going round
+            Probe.reset(p);
+            tick(1);
+            for (int i = 0; i < 12; i++) {
+                double w = i * Math.PI / 2;
+                p.setPos(t.getX() + Math.cos(w) * 3, p.getY(), t.getZ() + Math.sin(w) * 3);
+                tick(1);
+            }
+            eq(5, hit(5), "warping round");
         });
         // 攻撃に毒。腐った肉を安全に食べられる / 満腹度の減りが早い
         c("alexsmobs:komodo_dragon", () -> {

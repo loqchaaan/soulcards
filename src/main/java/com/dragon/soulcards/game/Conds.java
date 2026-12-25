@@ -158,6 +158,9 @@ final class Conds {
             case "dashed" -> since(v.dashed, now, 60);
             case "spared" -> since(v.spared, now, 160);
             case "shieldlost" -> since(v.shieldLost, now, 200);
+            case "swords" -> d.swords > 0;
+            case "wearing" -> v.worn > 0 && v.on(card.id + "/worn", now);
+            case "beat" -> v.beats == 3 && inRhythm(v, now);
             case "loaded" -> v.loaded > 0;
             case "drawn" -> v.drawn;
             case "blinded" -> p.hasEffect(MobEffects.BLINDNESS) || p.hasEffect(MobEffects.DARKNESS);
@@ -205,6 +208,8 @@ final class Conds {
             case "unaware" -> t instanceof Mob m && m.getTarget() != p && (v.streakId != t.getId() || v.streak <= 1);
             case "first" -> v.streakId == t.getId() && v.streak == 1;
             case "same" -> v.streakId == t.getId() && v.streak >= 2;
+            case "circled" -> v.circledId == t.getId();
+            case "wall" -> wallBehind(t, p);
             case "prey" -> v.preyId == t.getId();
             case "friend" -> p instanceof ServerPlayer s && Skills.friendHit(t, s);
             case "caster" -> caster(t);
@@ -222,6 +227,24 @@ final class Conds {
     }
 
     // ---- small things
+
+    /** About a second since the last hit, and about as long as the pause before that. */
+    static boolean inRhythm(Live v, long now) {
+        long pause = now - v.beatAt;
+        return pause >= 14 && pause <= 27 && (v.beats < 2 || Math.abs(pause - v.pause) <= 5);
+    }
+
+    /** Something solid right behind the enemy, seen from the player. */
+    private static boolean wallBehind(LivingEntity t, Player p) {
+        Vec3 way = t.position().subtract(p.position()).multiply(1, 0, 1);
+        if (way.lengthSqr() < 0.0001) return false;
+        way = way.normalize();
+        // chest height: a step on the ground is no wall
+        var box = t.getBoundingBox().contract(0.1, 0, 0.1);
+        box = new net.minecraft.world.phys.AABB(box.minX, box.minY + box.getYsize() * 0.6, box.minZ, box.maxX, box.maxY, box.maxZ);
+        for (double far = 0.3; far <= 1.3; far += 0.25) if (t.level().getBlockCollisions(t, box.move(way.scale(far))).iterator().hasNext()) return true;
+        return false;
+    }
 
     private static BlockState under(Player p) {
         return p.level().getBlockState(BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ()));

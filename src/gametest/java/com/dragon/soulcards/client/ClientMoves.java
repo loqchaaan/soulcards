@@ -243,6 +243,7 @@ final class ClientMoves {
             cmd("kill @e[type=cow]");
             cmd("give @s fishing_rod");
         });
+        night();
         // someone else's rod (here one of our own, hooked to ourselves) tugs once
         compare("tug of a fishing rod", field, 15, () -> {
             try {
@@ -263,6 +264,44 @@ final class ClientMoves {
             }
             each = () -> top = Math.max(top, p().getX() - startX);
         }, 12, () -> top, (a, b) -> a > 0.3 && b < a * 0.75, "aquaculture:smallmouth_bass");
+    }
+
+    /** A whole night in a real bed, then one that is left early. */
+    private void night() {
+        if (!"night in bed".contains(System.getProperty("soulcards.only", ""))) return;
+        for (boolean stay : new boolean[]{true, false}) {
+            step(0, () -> {
+                keys(false, false, false, false);
+                each = () -> {};
+                Net.CHANNEL.sendToServer(new EquipPacket(0, Card.byId("aqupdcaracal:caracal").ordinal()));
+                cmd("kill @e[type=item]");
+                cmd("clear @s");
+                cmd("effect clear @s");
+                cmd("gamerule doDaylightCycle true");
+                cmd("time set 14000");
+                place(200, G, 200, 0, 0);
+                cmd("setblock 200 -60 202 red_bed[part=foot,facing=south]");
+                cmd("setblock 200 -60 203 red_bed[part=head,facing=south]");
+            });
+            step(25, () -> {
+                var at = new net.minecraft.core.BlockPos(200, -60, 202);
+                mc.gameMode.useItemOn(p(), net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false));
+            });
+            step(40, () -> {
+                yes(p().isSleeping(), "aqupdcaracal:caracal: can't fall asleep");
+                if (!stay) p().connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(p(), net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
+            });
+            step(110, () -> {
+                int n = p().getInventory().items.stream().mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+                for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p().getBoundingBox().inflate(6))) n += e.getItem().getCount();
+                yes(!p().isSleeping() && n == (stay ? 1 : 0), "aqupdcaracal:caracal " + (stay ? "in the morning" : "up again in the night") + ": " + n + " presents, asleep " + p().isSleeping());
+                cmd("gamerule doDaylightCycle false");
+                cmd("time set midnight");
+                cmd("setblock 200 -60 202 air");
+                cmd("kill @e[type=item]");
+                cmd("give @s fishing_rod");
+            });
+        }
     }
 
     /** One client tick. Returns true when finished. */

@@ -59,7 +59,7 @@ final class Acts {
     static final double AROUND = 5.5, FRIENDS = 10, SPLASH = 3;
 
     /** Verbs without a scope that work without an enemy. */
-    private static final Set<String> FREE = Set.of("shot", "cone", "beam", "latebeam", "line", "rain", "pillar", "volcano", "wall", "zone", "pal", "burst", "replant", "fangdown", "grapple", "passfoe", "tofront", "boom", "chain", "seek", "lateseek");
+    private static final Set<String> FREE = Set.of("shot", "cone", "beam", "latebeam", "line", "rain", "pillar", "volcano", "wall", "zone", "pal", "burst", "replant", "fangdown", "grapple", "passfoe", "tofront", "boom", "chain", "seek", "lateseek", "loosesword");
 
     /** Does everything the rule says. t = the enemy it is about, or null. Returns false if there was nobody to do it to. */
     static boolean run(Rule r, ServerPlayer p, SoulData d, LivingEntity t) {
@@ -78,7 +78,7 @@ final class Acts {
 
     /** Is there an enemy it needs but doesn't have? */
     static boolean needsEnemy(Rule r) {
-        return r.acts().stream().anyMatch(a -> a.scope().equals("splash") || a.scope().isEmpty() && (!FREE.contains(a.verb()) || Set.of("seek", "tofront", "boom", "chain").contains(a.verb())));
+        return r.acts().stream().anyMatch(a -> a.scope().equals("splash") || a.scope().isEmpty() && (!FREE.contains(a.verb()) || Set.of("seek", "tofront", "boom", "chain", "loosesword").contains(a.verb())));
     }
 
     private static boolean one(Rule r, Rule.Act a, ServerPlayer p, SoulData d, LivingEntity t, double power) {
@@ -492,6 +492,17 @@ final class Acts {
                     break;
                 }
             }
+            case "loosesword" -> {
+                if (d.swords == 0) Souls.tell(p, Component.translatable("message.soulcards.no_swords").withStyle(ChatFormatting.GRAY));
+                if (t == null || d.swords == 0) return false;
+                for (int i = 0; i < d.swords; i++) {
+                    double w = Math.PI * 2 / d.swords * i;
+                    Things.add(new Things.Seek(p, p.position().add(Math.cos(w) * 0.8, 2, Math.sin(w) * 0.8), t, "sword", n, power));
+                }
+                d.swords = 0;
+                Souls.syncState(p);
+                sound(p, SoundEvents.TRIDENT_THROW, 1.3F);
+            }
             case "replant" -> {} // done where the block was broken
             default -> throw new IllegalStateException(r.card().id + " can't do " + a.verb());
         }
@@ -645,6 +656,32 @@ final class Acts {
             }
             case "steady" -> v.set("steady", now, n);
             case "ghost" -> v.set("ghost", now, n);
+            case "sword" -> {
+                if (d.swords >= 5) return false;
+                d.swords++;
+                level.playSound(null, p, SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 0.6F, 1.2F + d.swords * 0.12F);
+                Souls.syncState(p);
+            }
+            case "wear" -> {
+                // t = whoever has just fallen
+                double armor = t == null ? 0 : Math.min(20, t.getArmorValue());
+                // a worse one is left lying: otherwise zombies would keep the armour of a knight on for ever
+                if (armor <= 0 || v.on(id + "/worn", now) && armor < v.worn) return false;
+                v.worn = armor;
+                v.set(id + "/worn", now, a.num());
+                level.playSound(null, p, SoundEvents.ARMOR_EQUIP_CHAIN, SoundSource.PLAYERS, 1, 0.8F);
+                Souls.tell(p, Component.translatable("message.soulcards.worn", (int) v.worn).withStyle(ChatFormatting.AQUA));
+            }
+            case "gift" -> {
+                BlockPos bed = p.getSleepingPos().orElse(p.blockPosition());
+                for (ItemStack s : loot(level, "gift")) {
+                    ItemEntity e = new ItemEntity(level, bed.getX() + 0.5, bed.getY() + 0.8, bed.getZ() + 0.5, s, 0, 0.1, 0);
+                    e.setDefaultPickUpDelay();
+                    level.addFreshEntity(e);
+                }
+                p.playNotifySound(SoundEvents.CAT_PURREOW, SoundSource.PLAYERS, 1, 0.8F);
+                p.sendSystemMessage(Component.translatable("message.soulcards.gift").withStyle(ChatFormatting.GOLD));
+            }
             case "bite" -> {
                 d.biteUntil = now + Math.round(n * 20);
                 Souls.syncState(p);

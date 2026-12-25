@@ -570,6 +570,12 @@ public final class PerkEvents {
             else if (extra < 0) p.getFoodData().setFoodLevel(Math.max(1, p.getFoodData().getFoodLevel() + extra));
         }
         if (f != null && (f.isMeat() || s.is(ItemTags.FISHES))) Perks.fire(p, d, "eat.meat", null);
+        double share = Perks.sum(p, d, "sharedrink") / 100;
+        if (share > 0 && s.is(Items.POTION)) for (LivingEntity o : Acts.friends(p)) for (MobEffectInstance m : PotionUtils.getMobEffects(s)) {
+            // for half as long; what works at once works half as well
+            if (m.getEffect().isInstantenous()) m.getEffect().applyInstantenousEffect(p, p, o, m.getAmplifier(), share);
+            else o.addEffect(new MobEffectInstance(m.getEffect(), Math.max(20, (int) (m.getDuration() * share)), m.getAmplifier()), p);
+        }
         if (s.is(Items.HONEY_BOTTLE)) Perks.fire(p, d, "eat.honey", null);
         if (s.is(Items.ROTTEN_FLESH)) Perks.fire(p, d, "eat.rotten", null);
         if (s.is(ItemTags.FISHES)) Perks.fire(p, d, "eat.fish", null);
@@ -578,6 +584,14 @@ public final class PerkEvents {
         if (s.is(Items.MUSHROOM_STEW) || s.is(Items.SUSPICIOUS_STEW) || s.is(Items.RABBIT_STEW)) Perks.fire(p, d, "eat.mushroom", null);
         if (s.is(Items.APPLE) || s.is(Items.GOLDEN_APPLE) || s.is(Items.MELON_SLICE) || s.is(Items.SWEET_BERRIES) || s.is(Items.GLOW_BERRIES) || s.is(Items.CHORUS_FRUIT)
                 || s.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, new net.minecraft.resources.ResourceLocation("forge", "fruits")))) Perks.fire(p, d, "eat.fruit", null);
+    }
+
+    /** The night is over. Getting up earlier or being woken by a hit comes with other flags. */
+    @SubscribeEvent
+    public static void morning(net.minecraftforge.event.entity.player.PlayerWakeUpEvent e) {
+        ServerPlayer p = real(e.getEntity());
+        if (p == null || e.wakeImmediately() || e.updateLevel() || !p.isSleepingLongEnough()) return;
+        Perks.fire(p, SoulStore.get(p), "morning", null);
     }
 
     @SubscribeEvent

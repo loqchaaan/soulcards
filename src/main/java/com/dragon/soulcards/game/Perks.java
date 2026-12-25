@@ -157,7 +157,7 @@ public final class Perks {
         for (Rule r : rules(d)) for (Rule.Stat s : r.stats()) {
             int i = switch (s.name()) {
                 case "health" -> 0;
-                case "armor", "armorally", "armorby" -> 1;
+                case "armor", "armorally", "armorby", "wornarmor" -> 1;
                 case "speed", "rush", "growth", "sneakspeed" -> 2;
                 case "aspd", "lowaspd", "streakaspd" -> 3;
                 case "luck" -> 4;
@@ -171,6 +171,7 @@ public final class Perks {
             switch (s.name()) {
                 case "armorally" -> x *= Math.min(3, Conds.meet(p, d, now).allies);
                 case "armorby" -> x *= material(p);
+                case "wornarmor" -> x *= v.worn;
                 // the closer to someone who looks away, in four steps
                 case "sneakspeed" -> x *= Math.ceil(Math.max(0, 1 - Conds.meet(p, d, now).sneakUpFar / 16) * 4) / 4;
                 case "rush" -> x *= Math.min(10, v.run / 10) / 10.0;
@@ -450,6 +451,11 @@ public final class Perks {
 
     private static void around(ServerPlayer p, SoulData d, Live v, long now) {
         boolean near = false, ram = false, look = false;
+        if (has(p, d, "circle")) circle(p, v);
+        if (d.swords > 0) for (int i = 0; i < d.swords && now % 3 == 0; i++) {
+            double w = now * 0.1 + Math.PI * 2 / d.swords * i;
+            Things.puff(p.serverLevel(), "sword", p.position().add(Math.cos(w) * 0.8, 2 + Math.sin(now * 0.15 + i) * 0.15, Math.sin(w) * 0.8), 2, 0.04);
+        }
         for (Rule r : rules(d)) {
             switch (r.trigger()) {
                 case "every" -> {
@@ -485,6 +491,54 @@ public final class Perks {
         if (p.isShiftKeyDown() && !v.wasSneaking && !p.onGround() && !p.isInWater() && !p.getAbilities().flying) fire(p, d, "sneakair", null);
         if (p.getY() < p.level().getMinBuildHeight() - 20) fire(p, d, "void", null);
         if (v.on("grudge", now) && every(p, 40)) p.serverLevel().sendParticles(p, ParticleTypes.SMOKE, false, p.getX(), p.getY() + 1, p.getZ(), 2, 0.3, 0.4, 0.3, 0);
+    }
+
+    /** Round the prey: once all the way, either direction, close enough to be a threat. */
+    private static void circle(ServerPlayer p, Live v) {
+        LivingEntity t = v.roundId >= 0 && p.level().getEntity(v.roundId) instanceof LivingEntity e && e.isAlive() && Skills.isFoe(p, e) && e.distanceTo(p) < 9 ? e : null;
+        if (t == null) {
+            t = Skills.nearestFoe(p, p.position(), 7);
+            v.roundId = t == null ? -1 : t.getId();
+            v.round = 0;
+            if (t == null) return;
+            v.roundAt = Math.atan2(p.getZ() - t.getZ(), p.getX() - t.getX());
+            return;
+        }
+        double at = Math.atan2(p.getZ() - t.getZ(), p.getX() - t.getX()), step = at - v.roundAt;
+        if (step > Math.PI) step -= Math.PI * 2;
+        if (step < -Math.PI) step += Math.PI * 2;
+        v.roundAt = at;
+        if (v.circledId == t.getId()) return;
+        // jumping over it or warping past is not going round
+        if (Math.abs(step) < 0.8) v.round += step;
+        double part = Math.abs(v.round) / (Math.PI * 2);
+        if (part >= 1) {
+            v.circledId = t.getId();
+            v.round = 0;
+            p.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 1, 0.8F);
+            Souls.tell(p, Component.translatable("message.soulcards.circled").withStyle(ChatFormatting.RED));
+            Things.puff(p.serverLevel(), "wart", t.position().add(0, t.getBbHeight() + 0.3, 0), 12, 0.3);
+        } else if (part > 0.15 && ++v.beat % 8 == 0) {
+            int done = (int) (part * 10);
+            Souls.tell(p, Component.translatable("message.soulcards.circling", "■".repeat(done) + "□".repeat(10 - done)));
+        }
+    }
+
+    /** One more hit: in time with the ones before, or the first of a new row. */
+    private static void beat(ServerPlayer p, Live v, long now) {
+        // the others of one sweep
+        if (v.beatAt == now) return;
+        boolean good = v.beats > 0 && Conds.inRhythm(v, now);
+        if (good) {
+            v.pause = (int) (now - v.beatAt);
+            v.beats++;
+        } else {
+            v.beats = 1;
+        }
+        v.beatAt = now;
+        p.playNotifySound(SoundEvents.NOTE_BLOCK_XYLOPHONE.value(), SoundSource.PLAYERS, 0.7F, 0.7F + v.beats * 0.2F);
+        // the fourth was the strong one
+        if (v.beats >= 4) v.beats = 0;
     }
 
     /** Dragons: as long as the player crouches, at most five seconds, then a rest. */
@@ -572,6 +626,8 @@ public final class Perks {
             // a prepared hit is used up, and so is standing still
             for (Rule r : rules(d)) if (r.stats().stream().anyMatch(s -> s.name().equals("burst"))) v.until.remove(r.card().id + "/ready");
             v.still = 0;
+            if (v.circledId == t.getId()) v.circledId = -1;
+            if (has(p, d, "rhythm")) beat(p, v, now);
         } else {
             fire(p, d, how, t);
         }
@@ -588,6 +644,7 @@ public final class Perks {
         v.stare = 0;
         if (v.until.remove("decoy") != null) p.playNotifySound(SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 0.6F);
         if (!any(d)) return;
+        if (melee) v.round = 0;
         // hurt = by any attack, struck = only by a blow from close by, not by arrows
         fire(p, d, "hurt", attacker);
         if (melee) fire(p, d, "struck", attacker);

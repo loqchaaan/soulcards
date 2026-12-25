@@ -557,7 +557,7 @@ public class SoulTests {
     }
 
     /** With both cards and a line in the water the platypus key calls a fish. */
-    @GameTest(template = "empty", timeoutTicks = 300)
+    @GameTest(template = "empty", timeoutTicks = 400)
     public static void electricFloat(GameTestHelper h) {
         ServerPlayer p = player(h, Card.PLATYPUS, Card.MINNOW);
         for (int x = 3; x < 8; x++) for (int z = 1; z < 6; z++) for (int y = 0; y < 2; y++) h.setBlock(x, y, z, y == 0 ? Blocks.STONE : Blocks.WATER);
@@ -575,9 +575,11 @@ public class SoulTests {
             check(h, hook.timeUntilLured == 20 && p.getInventory().countItem(Items.REDSTONE) == 1, "no fish called");
             check(h, SoulStore.get(p).combos.contains(Combo.ELECTRIC_FLOAT), "combo not recorded");
         });
-        h.runAfterDelay(20 + 20 + 80 + 5, () -> {
-            // it has bitten by now (20 to come, up to 80 to swim over)
-            check(h, hook.nibble > 0 || hook.timeUntilLured > 0 || hook.timeUntilHooked > 0, "the fish never came");
+        boolean[] bitten = {false};
+        h.onEachTick(() -> bitten[0] |= hook.nibble > 0);
+        // 20 ticks to come, up to 80 to swim over; where no sky is seen (as here) everything takes about twice as long
+        h.runAfterDelay(20 + 2 * (20 + 80) + 60, () -> {
+            check(h, bitten[0], "the fish never bit");
             hook.discard();
             done(h, p);
         });

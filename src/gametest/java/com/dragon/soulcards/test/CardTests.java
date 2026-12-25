@@ -818,11 +818,11 @@ public class CardTests {
     public static void effectsAndFood(GameTestHelper h) {
         ServerPlayer p = player(h);
         room(h);
-        wear(p, "goety:reprobate_servant");
+        wear(p, "exoticbirds:macaw");
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200));
-        check(h, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration() == 300, "good effect: " + p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration());
+        check(h, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration() == 220, "good effect: " + p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration());
         p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
-        check(h, p.getEffect(MobEffects.WEAKNESS).getDuration() == 240, "bad effect: " + p.getEffect(MobEffects.WEAKNESS).getDuration());
+        check(h, p.getEffect(MobEffects.WEAKNESS).getDuration() == 220, "bad effect: " + p.getEffect(MobEffects.WEAKNESS).getDuration());
         p.removeAllEffects();
         wear(p, "iceandfire:dread_knight", "alexsmobs:komodo_dragon");
         p.setHealth(10);

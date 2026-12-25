@@ -14,7 +14,7 @@ sunbird | W | every/3s: foes.fire:4 ?pure,t.undead ; glide ?pure | -
 gorilla | W | crouch/15s: foes.weak:8 allies.might:8 me.might:8 ?leaves ; crouch/15s: foes.weak:4 allies.might:4 me.might:4 ?!leaves | -
 rattlesnake | W | near.8/15s: me.warn ; hurt: poison:4 | -
 endergrade | W | hover | speed:-10
-hammerhead_shark | W | atk:30 ?t.half | atk:-10 ?t.full
+hammerhead_shark | W | circle ; burst:100 ?t.circled | -
 komodo_dragon | W | hit: poison:4 ; eat.rotten: me.unhunger | food:30
 capuchin_monkey | W | near.10/4s: seek.stone:2 | every/120s: me.nibble
 centipede_head | K | climb ; hit: poison:4 ?dark | atk:-10 ?light
@@ -204,7 +204,7 @@ witch_servant | S | fairpotion | -
 warlock_servant | S | struck/20s: seek.wart:4 me.shed | -
 heretic_servant | S | every/2s: allies.heal:1 ?sneak | -
 maverick_servant | S | low50/60s: me.regen:6 me.swift:6 | -
-reprobate_servant | S | buff:50 | debuff:20
+reprobate_servant | S | sharedrink:50 | -
 twilight_goat | S | dash: knock:3 ?ranfar | -
 snapper | S | hit/1.5s: swarm:2 ?water | -
 gnasher | S | hit: mark:5 ?water | atk:-10 ?dry
@@ -259,7 +259,7 @@ glacial_wall | S | key/20s: wall.ice:6 ?!hot ; key/20s: wall.ice:2 ?hot | -
 doppelganger | S | key/30s: me.decoy:10 | -
 sprite | S | near.8/6s/50%: stun:1 | hide:-20 ; shine
 sorcerer | K | key/8s: any shot.fire:5 shot.ice:5 me.heal:3 me.swift:6 ?!lv15 ; key/8s: any shot.fire:8 shot.ice:8 chain:8 me.heal:4 rain.ice:5x4 foes.knock:2 ?lv15 | -
-envioker | K | hit/6s: seek.sword:3x3 | atk:-10
+envioker | K | struck: me.sword ; key/1s: loosesword:4 | res:-20 ?swords
 tormentor | K | unseen ?calm ; burst:30 ?calm | -
 inquillager | K | res.magic:50 ; atk:25 ?t.caster | buff:-20
 conquillager | K | arrow/2s: poison:5 weak:5 splash.poison:5 splash.weak:5 | atk:-20
@@ -292,7 +292,7 @@ amphithere | W | struck/5s: foes.knock:1.5 | res.shot:-30
 sea_serpent | B | surf/4s: me.hop:1.1 ; land.1/4s: foes.dmg:8 ?surfed | atk:-15 ?longdry
 hydra | B | lowregen:10 ?!fire ; lowaspd:30 | -
 ghost | K | res.shot:100 ?!sunlit ; nofall ?!sunlit ; nopush ?run,!sunlit | res.silver:-30
-dread_thrall | K | kill/30%: pal.bone:20 | res.smite:-30
+dread_thrall | K | kill: me.wear:30 ; wornarmor ?wearing | speed:-15 ?wearing
 dread_ghoul | K | streakaspd:8 | food:25
 dread_beast | K | speed:25 ?weakfoe,run | health:-2
 dread_scuttler | K | pierce:30 ; climb | res.bane:-30
@@ -327,7 +327,7 @@ booby | W | speed:25 ?sand | -
 budgerigar | W | aspd:12 ?creature | -
 cardinal | W | atk:15 ?cold | -
 cassowary | W | atk:20 ?ally ; strong: knock:1 ?ally | -
-cockatoo | W | struck/10s: stun:1 | -
+cockatoo | W | rhythm ; burst:60 ?beat | -
 crane | W | res:10 ?walk | -
 duck | W | waterwalk ; swim:25 | -
 flamingo | W | regen:5 ?still5 | -
@@ -375,7 +375,7 @@ brown_trout | F | noflow | res.lava:-10
 capitaine | F | boat:25 | -
 carp | F | surf/2s: me.hop:1 | -
 catfish | F | atk:20 ?water,ground | swim:-5 ?!ground
-gar | F | reach:0.5 | armor:-2
+gar | F | dash/2s: stun:1 ?t.wall | -
 jellyfish | F | struck/4s: dmg:2 stun:0.5 | speed:-10 ?dry
 muskellunge | F | dash/4s: dmg:4 me.slow:2 | -
 pacific_halibut | F | hide:80 ?water,stand | -
@@ -394,6 +394,6 @@ tambaqui | F | dig.leaf:60 ; dig.wood:20 ; meal.plant:25 | meal.meat:-10
 goblin_trader | T | kill/8%: me.find.shiny ?under ; meal.apple:50 | struck/10%: me.root:0.5
 vein_goblin_trader | T | looting:1 ?lava,!water ; res.fire:50 ?!water | -
 @aqupdcaracal
-caracal | W | nofall ; heightatk:6 | health:-2
+caracal | W | morning: me.gift | health:-2
 @gravestone
 player_ghost | K | died: pal.ghost:30 | res.smite:-15

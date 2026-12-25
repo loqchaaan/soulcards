@@ -209,6 +209,10 @@ public final class SoulData {
         live.counts.clear();
         live.loaded = 0;
         biteUntil = 0;
+        swords = 0;
+        live.roundId = live.circledId = -1;
+        live.round = 0;
+        live.beats = 0;
         if (!has(Card.CREEPER)) fuse = 0;
         if (!has(Card.MOSQUITO)) blood = 0;
         if (!has(Card.QUEEN)) egg = false;
@@ -276,6 +280,7 @@ public final class SoulData {
         t.putInt("plates", live.plates);
         t.putInt("loaded", live.loaded);
         t.putInt("belly", belly.size());
+        t.putInt("swords", swords);
         t.putLong("fly", live.until.getOrDefault("fly", 0L));
         t.putLong("bite", biteUntil);
         return t;
@@ -283,6 +288,8 @@ public final class SoulData {
 
     /** Client: how much there is of something the HUD shows. */
     public int plates, loaded, bellySize;
+    /** Envioker: swords in the air, waiting. On both sides. */
+    public int swords;
     public long flyUntil;
     /** Vampire bat: the second jump works until then. On both sides. */
     public long biteUntil;
@@ -297,6 +304,7 @@ public final class SoulData {
         plates = t.getInt("plates");
         loaded = t.getInt("loaded");
         bellySize = t.getInt("belly");
+        swords = t.getInt("swords");
         flyUntil = t.getLong("fly");
         biteUntil = t.getLong("bite");
     }

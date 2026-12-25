@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:empty",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        { "type": "minecraft:item", "name": "minecraft:rabbit", "weight": 16 },
+        { "type": "minecraft:item", "name": "minecraft:chicken", "weight": 16 },
+        { "type": "minecraft:item", "name": "minecraft:feather", "weight": 12 },
+        { "type": "minecraft:item", "name": "minecraft:rabbit_hide", "weight": 12 },
+        { "type": "minecraft:item", "name": "minecraft:string", "weight": 10 },
+        { "type": "minecraft:item", "name": "minecraft:rabbit_foot", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:gold_ingot", "weight": 8 },
+        { "type": "minecraft:item", "name": "minecraft:phantom_membrane", "weight": 7 },
+        { "type": "minecraft:item", "name": "minecraft:emerald", "weight": 6 },
+        { "type": "minecraft:item", "name": "minecraft:name_tag", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:diamond", "weight": 2 }
+      ]
+    }
+  ]
+}

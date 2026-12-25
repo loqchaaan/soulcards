@@ -60,6 +60,12 @@ public final class Probe {
         d.startCooldown("revive", p.level().getGameTime(), 0);
         d.standing = 0;
         d.standingFor = null;
+        d.swords = 0;
+        v.roundId = v.circledId = -1;
+        v.round = 0;
+        v.beats = 0;
+        v.beatAt = Live.NEVER;
+        v.worn = 0;
         d.biteUntil = 0;
         d.belly.clear();
         d.lastOre = null;
@@ -76,6 +82,10 @@ public final class Probe {
         SoulData d = SoulStore.get(p);
         for (Rule r : Perks.rules(d)) if (r.trigger().equals(trigger) && Conds.all(r, p, d, t)) return r.chance();
         return 0;
+    }
+
+    public static int swords(ServerPlayer p) {
+        return SoulStore.get(p).swords;
     }
 
     public static int standing(ServerPlayer p) {

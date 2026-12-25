@@ -56,20 +56,16 @@ class SpecBirds extends Spec {
             eq(6, hit(5), "with a friend");
             yes(push(t) > n * 1.2, "kick " + push(t) + ", before " + n);
         });
-        // 殴られると、相手を一瞬だけひるませる / 連続では出せない（10秒待ち）
-        c("exoticbirds:cockatoo", () -> {
-            lost(by(t), 1);
-            yes(stone(t), "doesn't flinch");
-            a = foe(EntityType.VINDICATOR, 2, 2);
-            lost(by(a), 1);
-            no(stone(a), "twice in a row");
-        }).then(195, () -> {
-            lost(by(a), 1);
-            no(stone(a), "before 10 s");
-        }).then(8, () -> {
-            lost(by(a), 1);
-            yes(stone(a), "after 10 s");
-        });
+        // 約1秒の同じ間隔で殴り続けると、4回目の一撃+60% / 間隔が乱れると最初から
+        c("exoticbirds:cockatoo", () -> eq(5, hit(5), "first")).then(19, () -> eq(5, hit(5), "second")).then(19, () -> eq(5, hit(5), "third")).then(19, () -> eq(8, hit(5), "fourth"))
+                .then(19, () -> eq(5, hit(5), "a new row, first")).then(16, () -> eq(5, hit(5), "second")).then(17, () -> eq(5, hit(5), "third, a bit faster")).then(16, () -> eq(8, hit(5), "fourth"))
+                // much too fast
+                .then(40, () -> hit(5)).then(5, () -> hit(5)).then(5, () -> hit(5)).then(5, () -> eq(5, hit(5), "fourth, hammering away"))
+                // a pause in the middle
+                .then(40, () -> hit(5)).then(19, () -> hit(5)).then(19, () -> hit(5)).then(45, () -> eq(5, hit(5), "after a long pause"))
+                .then(19, () -> eq(5, hit(5), "that was the first of a new row")).then(19, () -> eq(5, hit(5), "third of it")).then(19, () -> eq(8, hit(5), "fourth of it"))
+                // uneven: 15, then 26 ticks
+                .then(40, () -> hit(5)).then(14, () -> hit(5)).then(25, () -> hit(5)).then(14, () -> eq(5, hit(5), "uneven"));
         // 走らずに歩いている間、受けるダメージ-10% / 走ると能力が切れる
         c("exoticbirds:crane", () -> {
             walk(0.2, 3);
@@ -439,11 +435,29 @@ class SpecBirds extends Spec {
             eq(5, hit(5), "swimming");
             eq(0.95, swim(), "swimming speed");
         });
-        // 攻撃が届く距離が少し伸びる / 防御力が少し下がる
+        // 壁ぎわの敵を走って突くと、壁に縫いとめて1秒動けなくする / 壁のない場所では能力なし
         c("aquaculture:gar", () -> {
-            between(0.2, 1, reach(), "reach");
-            yes(armorChange() < 0, "armor");
-        });
+            p.setSprinting(true);
+            hit(1);
+            no(stone(t), "in the open");
+            // a step on the ground is no wall, a wall beside or before it doesn't help
+            block(4, 0, 0, Blocks.STONE);
+            Probe.forgetWaiting(p);
+            hit(1);
+            no(stone(t), "at a low step");
+            block(4, 0, 0, Blocks.AIR);
+            for (int y = 0; y < 3; y++) block(3, y, 2, Blocks.STONE);
+            hit(1);
+            no(stone(t), "beside a wall");
+            for (int y = 0; y < 3; y++) block(4, y, 0, Blocks.STONE);
+            t.setPos(at(3, 0, 0));
+            p.setSprinting(false);
+            hit(1);
+            no(stone(t), "without running");
+            p.setSprinting(true);
+            hit(1);
+            yes(stone(t), "not pinned to the wall");
+        }).then(17, () -> yes(stone(t), "loose before a second is over")).then(5, () -> no(stone(t), "still pinned after a second"));
         // 触れてきた敵に小さなダメージを返し、一瞬しびれさせる / 地上では移動速度-10%
         c("aquaculture:jellyfish", () -> {
             eq(0.9, speed(), "on land");

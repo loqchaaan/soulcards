@@ -267,17 +267,26 @@ class SpecOthers extends Spec {
             p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 1000));
             p.setRemainingFireTicks(1000);
         }).then(100, () -> eq(10, p.getHealth(), "while burning"));
-        // 倒した敵が、ときどき20秒だけ味方として起き上がる / 受けるアンデッド特効ダメージ+30%
+        // 敵を倒すと、その敵の防御力を30秒だけ自分がまとう / まとっている間、足が遅くなる
         c("iceandfire:dread_thrall", () -> {
-            smite(1.3);
-            int n = 0;
-            for (int i = 0; i < 20; i++) {
-                kill();
-                n = Probe.pals(p, "bone");
-            }
-            between(1, 16, n, "risen of 20");
-            t.discard();
-        }).then(380, () -> yes(Probe.pals(p, "bone") > 0, "gone before 20 s")).then(30, () -> eq(0, Probe.pals(p, "bone"), "still there after 20 s"));
+            fall(0);
+            eq(0, armor(), "from someone without armor");
+            eq(1, speed(), "speed before");
+            fall(12);
+            eq(12, armor(), "armor of a knight");
+            yes(speed() < 0.95, "speed in it");
+        }).then(400, () -> {
+            // someone worse must not make it last longer
+            fall(4);
+            eq(12, armor(), "after a worse one");
+        }).then(190, () -> eq(12, armor(), "before 30 s")).then(20, () -> {
+            eq(0, armor(), "after 30 s");
+            eq(1, speed(), "speed after 30 s");
+            fall(4);
+            eq(4, armor(), "the worse one on its own");
+            fall(15);
+            eq(15, armor(), "a better one");
+        });
         // 同じ敵を続けて殴るほど攻撃が速くなる / 空腹が減りやすい
         c("iceandfire:dread_ghoul", () -> {
             yes(hunger() > 1.1, "hunger");
@@ -640,15 +649,17 @@ class SpecOthers extends Spec {
             eq(4, took(p.damageSources().inFire(), 4), "fire in water");
             eq(0, net.minecraftforge.common.ForgeHooks.getLootingLevel(t, p, s), "loot in water");
         });
-        // 落下のダメージを受けず、高い所から跳びかかった一撃が強くなる / 最大体力ハート1個ぶん減少
+        // ベッドで朝まで眠ると、枕元に贈り物が1つ置いてある / 最大体力ハート1個ぶん減少
         c("aqupdcaracal:caracal", () -> {
             eq(18, health(), "health");
-            land(15);
-            eq(18, p.getHealth(), "a fall");
-            eq(5, hit(5), "on the ground");
-            p.fallDistance = 6;
-            yes(hit(5) > 5.8, "from 6 blocks");
-            p.fallDistance = 0;
+            sleep(false, true);
+            eq(0, allItems(), "after getting up in the night");
+            sleep(true, true);
+            eq(0, allItems(), "after being woken by a hit");
+            sleep(false, false);
+            var got = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4));
+            eq(1, got.size(), "presents in the morning");
+            yes(!got.isEmpty() && got.get(0).position().distanceTo(at(1, 0.6, 1)) < 1.2, "not by the pillow");
         });
         // 倒れた場所に自分の幽霊が残り、しばらく周りのモンスターと戦う / アンデッド特効のダメージ+15%
         c("gravestone:player_ghost", () -> {
@@ -657,6 +668,34 @@ class SpecOthers extends Spec {
             no(die(), "doesn't die");
             eq(1, Probe.pals(p, "ghost"), "ghosts");
         }).then(150, () -> yes(missing(t) >= 4, "it did " + missing(t)));
+    }
+
+    /** An enemy with this much armor falls. */
+    private void fall(double armor) {
+        Mob z = foe(EntityType.VINDICATOR, 5, 3);
+        z.getAttribute(Attributes.ARMOR).setBaseValue(armor);
+        z.hurt(p.damageSources().playerAttack(p), 1000);
+        z.discard();
+        tick(1);
+    }
+
+    /** A night in bed and how it ends. */
+    private void sleep(boolean atOnce, boolean byItself) {
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(9)).forEach(net.minecraft.world.entity.Entity::discard);
+        go(1, 0.6, 1);
+        p.startSleeping(zero.offset(1, 0, 1));
+        try {
+            for (var f : net.minecraft.world.entity.player.Player.class.getDeclaredFields()) if (f.getName().equals("sleepCounter")) {
+                f.setAccessible(true);
+                f.setInt(p, 100);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        p.stopSleepInBed(atOnce, byItself);
+        go(0, 0, 0);
+        p.setPose(net.minecraft.world.entity.Pose.STANDING);
+        tick(1);
     }
 
     private void left(Item i) {

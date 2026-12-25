@@ -31,6 +31,14 @@ final class Live {
     int preyId = -1, gazeId = -1, gaze, stareId = -1, stare;
     /** How many things the last rain dropped. */
     int falling;
+    /** Hammerhead: whom the player goes round, how far so far (radians, both ways), and who has been gone round. */
+    int roundId = -1, circledId = -1;
+    double round, roundAt;
+    /** Cockatoo: hits in the same rhythm, the last one, and how long the last pause was. */
+    int beats, pause;
+    long beatAt = NEVER;
+    /** Dread thrall: the armour of the last enemy. */
+    double worn;
     int rage, loaded, plates, breath;
     double mimic, regen;
     Vec3 safe;

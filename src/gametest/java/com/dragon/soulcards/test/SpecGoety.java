@@ -1164,12 +1164,24 @@ class SpecGoety extends Spec {
             wounded(9);
             yes(p.hasEffect(MobEffects.REGENERATION), "not after a minute");
         });
-        // 自分にかかる良い薬の時間が1.5倍になる / 悪い薬も1.2倍長くなる
+        // ポーションを飲むと、近くの味方やペットにも同じ効果が半分の時間かかる / 悪い効果も分けてしまう
         c("goety:reprobate_servant", () -> {
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1000));
-            eq(1500, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration(), "good");
-            p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1000));
-            eq(1200, p.getEffect(MobEffects.WEAKNESS).getDuration(), "bad");
+            a = friend(1, 2);
+            b = friend(20, 5);
+            drink(Potions.SWIFTNESS);
+            eq(PotionUtils.getMobEffects(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.SWIFTNESS)).get(0).getDuration() / 40.0, left(a, MobEffects.MOVEMENT_SPEED), "seconds for the pet");
+            hasnt(b, MobEffects.MOVEMENT_SPEED, "the pet far away");
+            hasnt(t, MobEffects.MOVEMENT_SPEED, "the enemy");
+            drink(Potions.POISON);
+            yes(a.hasEffect(MobEffects.POISON), "keeps the bad ones to itself");
+            hasnt(t, MobEffects.POISON, "the enemy");
+            a.removeAllEffects();
+            a.setHealth(5);
+            drink(Potions.HEALING);
+            between(6, 8, a.getHealth(), "healing (4) half as strong");
+            a.removeAllEffects();
+            eat(Items.HONEY_BOTTLE);
+            yes(a.getActiveEffects().isEmpty(), "shares other drinks");
         });
         // 8マス以上走ってからの攻撃が、敵を大きく突き飛ばす / 短い距離では能力なし
         c("goety:twilight_goat", () -> {
@@ -1667,11 +1679,29 @@ class SpecGoety extends Spec {
             again();
             use();
         }, () -> yes(did("key"), "no spell"));
-        // 攻撃のあと、魔法の剣が3本飛んで敵を追う / 近くで殴る攻撃力-10%
+        // 殴られるたびに剣が1本浮かび（最大5本）、技キーで全部飛ばす / 剣が浮いている間、受けるダメージが増える
         c("goety:envioker", () -> {
-            eq(4.5, hit(5), "attack");
+            eq(5, took(by(t), 5), "without a sword");
+            eq(1, Probe.swords(p), "swords after one hit");
+            yes(took(by(t), 5) > 5.4, "with a sword");
+            lost(shotBy(t), 0.1F);
+            eq(2, Probe.swords(p), "swords after two hits and an arrow");
+            for (int i = 0; i < 6; i++) lost(by(t), 0.1F);
+            eq(5, Probe.swords(p), "at most");
+            use();
+            eq(0, Probe.swords(p), "left");
+            eq(5, took(shotBy(t), 5), "after throwing them");
+        }).then(30, () -> {
+            n = missing(t);
+            yes(n >= 15, "five swords did " + n);
             t.setHealth(24);
-        }).then(30, () -> yes(missing(t) >= 6, "swords did " + missing(t)));
+            lost(by(t), 0.1F);
+            use();
+        }).then(30, () -> {
+            eq(n / 5, missing(t), "one sword, five did " + n);
+            t.setHealth(24);
+            use();
+        }).then(30, () -> eq(0, missing(t), "without a sword"));
         // 攻撃していない間は姿が薄く、現れて最初の一撃+30% / 攻撃直後の2秒はよく見える
         c("goety:tormentor", () -> {}).then(10, () -> {
             yes(p.hasEffect(MobEffects.INVISIBILITY), "can be seen");
@@ -1816,6 +1846,10 @@ class SpecGoety extends Spec {
         int out = 0;
         for (int i = 0; i < 40; i++) if (took(by(e), 1) == 0) out++;
         return out;
+    }
+
+    private void drink(net.minecraft.world.item.alchemy.Potion what) {
+        net.minecraftforge.event.ForgeEventFactory.onItemUseFinish(p, PotionUtils.setPotion(new ItemStack(Items.POTION), what), 0, ItemStack.EMPTY);
     }
 
     private void throwPotion(net.minecraft.world.item.alchemy.Potion what) {
