@@ -24,6 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -381,8 +382,9 @@ public final class Skills {
         discover(p, d, Combo.BLOOD_CRADLE);
     }
 
+    /** Leaves those alone who are peaceful until someone hurts them (endermen, zombified piglins). */
     static LivingEntity nearestFoe(ServerPlayer p, Vec3 at, double range) {
-        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && e.distanceToSqr(at) <= range * range)
+        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range), e -> isFoe(p, e) && !(e instanceof NeutralMob n && n.getTarget() != p) && e.distanceToSqr(at) <= range * range)
                 .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(at))).orElse(null);
     }
 

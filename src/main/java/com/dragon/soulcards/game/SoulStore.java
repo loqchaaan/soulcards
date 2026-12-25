@@ -26,6 +26,8 @@ public final class SoulStore {
     private SoulStore() {}
 
     public static SoulData get(ServerPlayer p) {
+        // a second after death the body is removed and its data locked, but the player still looks at the death screen
+        if (!p.getCapability(CAP).isPresent()) p.reviveCaps();
         return p.getCapability(CAP).orElseThrow(() -> new IllegalStateException("no soul data on " + p));
     }
 

@@ -44,9 +44,13 @@ import net.minecraftforge.fml.common.Mod;
 public final class Events {
     private Events() {}
 
-    /** The real player on the server, or null (client side, fake players of machines). */
+    /**
+     * The real player on the server, or null (client side, fake players of machines, logged out).
+     * Fire, TNT and the like may still know the body from before the last death: that means the player of today.
+     */
     private static ServerPlayer real(Object o) {
-        return o instanceof ServerPlayer p && !(p instanceof FakePlayer) ? p : null;
+        if (!(o instanceof ServerPlayer p) || p instanceof FakePlayer) return null;
+        return p.isRemoved() ? p.server.getPlayerList().getPlayer(p.getUUID()) : p;
     }
 
     private static boolean melee(DamageSource s, ServerPlayer p) {

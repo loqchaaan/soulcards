@@ -133,6 +133,7 @@ public final class Souls {
             case CHOOSE_B -> d.choose(c, true);
         };
         if (!done) return;
+        d.blood = Math.min(d.blood, d.bloodMax());
         if (what == CardActionPacket.Action.UPGRADE || what == CardActionPacket.Action.UPGRADE_SHARDS) {
             p.playNotifySound(SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.5F, 1.6F);
             p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.3F);
