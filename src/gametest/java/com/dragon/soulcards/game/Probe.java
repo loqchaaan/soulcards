@@ -161,6 +161,10 @@ public final class Probe {
         return Perks.acting != 0 || Skills.followUp;
     }
 
+    public static boolean stun(ServerPlayer p, LivingEntity e, int ticks) {
+        return Passives.stun(p, e, ticks);
+    }
+
     public static boolean stunned(LivingEntity e) {
         return Passives.isStunned(e);
     }

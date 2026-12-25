@@ -62,9 +62,19 @@ public final class ClientSmoke {
     }
 
     private static List<Card> all;
+    private static ClientMoves moves;
 
     private static void run(Minecraft mc) throws ReflectiveOperationException {
         all = Card.available();
+        if (moves != null) {
+            if (!moves.tick()) return;
+            moves = null;
+            if (Boolean.getBoolean("soulcards.movesonly")) {
+                say("OK");
+                mc.stop();
+                return;
+            }
+        }
         int s = step++;
         if (s == 0) {
             say("in the world, " + all.size() + " cards");
@@ -78,24 +88,26 @@ public final class ClientSmoke {
             long owned = all.stream().filter(ClientSoul.DATA::owns).count();
             if (owned != all.size()) throw new IllegalStateException("the client knows of " + owned + " cards");
             ClientSoul.FANFARES.clear();
+            moves = new ClientMoves();
+        } else if (s == 3) {
             mc.setScreen(new SoulScreen(null));
-        } else if (s < 3 + all.size()) {
+        } else if (s < 4 + all.size()) {
             // the codex: this card on the right, and the page it is on
             if (!(mc.screen instanceof SoulScreen)) throw new IllegalStateException("the codex closed");
-            field(SoulScreen.class, "chosen").set(null, all.get(s - 3));
-            field(SoulScreen.class, "scroll").set(null, Math.max(0, Math.min((s - 3) / 6, (all.size() + 5) / 6 - 4)));
-        } else if (s == 3 + all.size()) {
+            field(SoulScreen.class, "chosen").set(null, all.get(s - 4));
+            field(SoulScreen.class, "scroll").set(null, Math.max(0, Math.min((s - 4) / 6, (all.size() + 5) / 6 - 4)));
+        } else if (s == 4 + all.size()) {
             say("codex done, not drawn: " + field(SoulScreen.class, "BROKEN").get(null));
             mc.setScreen(new InventoryScreen(mc.player));
-        } else if (s < 4 + all.size() + 70) {
+        } else if (s < 5 + all.size() + 70) {
             field(InventoryCards.class, "open").set(null, s % 3);
-            field(InventoryCards.class, "scroll").set(null, s - 4 - all.size());
-        } else if (s == 4 + all.size() + 70) {
+            field(InventoryCards.class, "scroll").set(null, s - 5 - all.size());
+        } else if (s == 5 + all.size() + 70) {
             say("inventory done");
             mc.setScreen(null);
         } else {
             // every card in use: running, jumping, sneaking, the skill key, a swing
-            int n = s - 5 - all.size() - 70, card = n / 6, part = n % 6;
+            int n = s - 6 - all.size() - 70, card = n / 6, part = n % 6;
             if (card >= all.size()) {
                 say("OK, walked with all cards");
                 mc.stop();

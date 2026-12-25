@@ -611,6 +611,53 @@ public class WildTests {
         done(h, p);
     }
 
+    /** The soul of an ender mutant jumps about by itself, even while it is stone: it has to be back in its place at once, every time. */
+    @GameTest(template = "empty", timeoutTicks = 900)
+    public static void stoneSoulStaysPut(GameTestHelper h) {
+        Card c = Card.byId("mutantmonsters:endersoul_clone");
+        if (!c.isAvailable()) {
+            h.succeed();
+            return;
+        }
+        ServerPlayer p = player(h, Card.GORGON);
+        p.setInvulnerable(true);
+        for (int a = 0; a < 9; a++) for (int y = 1; y < 8; y++) for (int[] w : new int[][]{{0, a}, {8, a}, {a, 0}, {a, 8}}) h.setBlock(w[0], y, w[1], Blocks.STONE);
+        for (int a = 0; a < 9; a++) for (int b = 0; b < 9; b++) h.setBlock(a, 8, b, Blocks.STONE);
+        Mob[] m = new Mob[1];
+        Vec3[] stone = new Vec3[1];
+        int[] n = new int[4]; // ticks as stone, of those away from the place, at most in a row, now in a row
+        h.onEachTick(() -> {
+            if (p.isRemoved()) return;
+            if (m[0] == null || m[0].isRemoved()) {
+                m[0] = (Mob) h.spawn(c.mob(), new Vec3(5, 2, 3.5));
+                stone[0] = null;
+            }
+            m[0].setTarget(p);
+            boolean is = com.dragon.soulcards.game.Probe.stunned(m[0]);
+            if (!is) {
+                stone[0] = null;
+                // it vanishes by itself too soon to be stared at for long, so the stone comes at once
+                if (com.dragon.soulcards.game.Probe.stun(p, m[0], 20)) stone[0] = m[0].position();
+                return;
+            }
+            if (stone[0] == null) return;
+            n[0]++;
+            if (m[0].position().distanceTo(stone[0]) > 0.5) {
+                n[1]++;
+                n[2] = Math.max(n[2], ++n[3]);
+            } else {
+                n[3] = 0;
+            }
+        });
+        h.runAfterDelay(800, () -> {
+            System.out.println("SPEC endersoul clone: " + n[0] + " ticks as stone, " + n[1] + " of them out of place, at most " + n[2] + " in a row");
+            check(h, n[0] >= 60, "only " + n[0] + " ticks as stone");
+            check(h, n[2] <= 1, "out of its place for " + n[2] + " ticks");
+            m[0].discard();
+            done(h, p);
+        });
+    }
+
     /** All 2024 sets of three cards at level 1 and at level 3 with A and B: do a bit of everything and look for anything odd. */
     @GameTest(template = "empty", timeoutTicks = 1200)
     public static void everyCombination(GameTestHelper h) {

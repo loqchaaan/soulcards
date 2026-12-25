@@ -136,7 +136,8 @@ public final class PerkEvents {
 
     private static boolean kind(String name, DamageSource s, LivingEntity by, ServerPlayer p) {
         Entity direct = s.getDirectEntity();
-        ItemStack weapon = by == null ? ItemStack.EMPTY : by.getMainHandItem();
+        // what is in the hand only counts for a blow with it, not for an arrow or a spell
+        ItemStack weapon = by == null || direct != by ? ItemStack.EMPTY : by.getMainHandItem();
         return switch (name) {
             case "fire" -> s.is(DamageTypeTags.IS_FIRE);
             case "lava" -> s.is(DamageTypes.LAVA);
