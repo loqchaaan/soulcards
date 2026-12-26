@@ -118,8 +118,7 @@ public final class Events {
         p.take(e.getItem(), n);
         e.getItem().discard();
         e.setCanceled(true);
-        boolean rainbow = SoulCardItem.isRainbow(e.getItem().getItem());
-        for (int i = 0; i < n; i++) Souls.grant(p, c, rainbow);
+        Souls.collect(p, e.getItem().getItem(), n);
     }
 
     @SubscribeEvent

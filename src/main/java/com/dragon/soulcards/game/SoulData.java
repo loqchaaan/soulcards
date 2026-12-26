@@ -47,8 +47,19 @@ public final class SoulData {
     public final Card[] slots = new Card[SLOTS];
     public final Set<Combo> combos = EnumSet.noneOf(Combo.class);
     public int shards;
+    /** How many spare cards of this player others have taken into their collection. */
+    public int given;
     /** The cards given for the very first enemy, animal and catch. */
     public boolean enemyStarter, animalStarter, fishStarter;
+
+    /** Sets of cards to change into, and how long their names may be. */
+    public static final int LOADOUTS = 6, NAME_LENGTH = 12;
+
+    /** Three cards (or fewer) kept under a name; an empty name shows as a number. */
+    public record Loadout(String name, List<Card> cards) {}
+
+    /** null = nothing kept there. */
+    public final Loadout[] loadouts = new Loadout[LOADOUTS];
 
     private record Cooldown(long ready, int length) {}
     /** Skill id -> when it is ready again (game time). */
@@ -247,6 +258,13 @@ public final class SoulData {
         return true;
     }
 
+    /** Spare cards leave the collection to become items. Returns how many. */
+    public int takeOut(Card c, int most) {
+        int n = Math.min(spare(c), most);
+        if (n > 0) copies.merge(c, -n, Integer::sum);
+        return Math.max(0, n);
+    }
+
     public boolean usesSecond(Card c) {
         return second.contains(c);
     }
@@ -291,6 +309,65 @@ public final class SoulData {
         if (c != null) for (int i = 0; i < SLOTS; i++) if (slots[i] == c) slots[i] = null;
         slots[slot] = c;
         return true;
+    }
+
+    // ---- saved sets
+
+    /** What is in the three slots, with null for the empty ones. */
+    private List<Card> worn() {
+        return new ArrayList<>(java.util.Arrays.asList(slots));
+    }
+
+    /** Keeps the cards in use. Not when there are none. The name stays. */
+    public boolean keep(int i) {
+        if (i < 0 || i >= LOADOUTS || worn().stream().allMatch(java.util.Objects::isNull)) return false;
+        loadouts[i] = new Loadout(loadouts[i] == null ? "" : loadouts[i].name, worn());
+        return true;
+    }
+
+    public boolean rename(int i, String name) {
+        if (i < 0 || i >= LOADOUTS || loadouts[i] == null) return false;
+        String s = net.minecraft.SharedConstants.filterText(name).strip();
+        // not in the middle of a character that is made of two
+        if (s.length() > NAME_LENGTH) s = s.substring(0, Character.isHighSurrogate(s.charAt(NAME_LENGTH - 1)) ? NAME_LENGTH - 1 : NAME_LENGTH);
+        loadouts[i] = new Loadout(s, loadouts[i].cards);
+        return true;
+    }
+
+    public boolean forget(int i) {
+        if (i < 0 || i >= LOADOUTS || loadouts[i] == null) return false;
+        loadouts[i] = null;
+        return true;
+    }
+
+    /** The cards in use are the ones of this set, in whatever slots. */
+    public boolean wears(int i) {
+        return i >= 0 && i < LOADOUTS && loadouts[i] != null && new HashSet<>(worn()).equals(new HashSet<>(padded(loadouts[i].cards)));
+    }
+
+    private static List<Card> padded(List<Card> cards) {
+        List<Card> out = new ArrayList<>(cards);
+        while (out.size() < SLOTS) out.add(null);
+        return out;
+    }
+
+    /** Puts all cards of the set on at once. Returns false if that changes nothing. */
+    public boolean wear(int i) {
+        if (i < 0 || i >= LOADOUTS || loadouts[i] == null || wears(i)) return false;
+        List<Card> cards = padded(loadouts[i].cards);
+        for (int s = 0; s < SLOTS; s++) slots[s] = cards.get(s) != null && owns(cards.get(s)) ? cards.get(s) : null;
+        return true;
+    }
+
+    /** The next kept set after the one in use (or the first one), -1 if there is none to change into. */
+    public int nextLoadout() {
+        int now = -1;
+        for (int i = 0; i < LOADOUTS; i++) if (wears(i)) now = i;
+        for (int n = 1; n <= LOADOUTS; n++) {
+            int i = (now + n) % LOADOUTS;
+            if (loadouts[i] != null && !wears(i)) return i;
+        }
+        return -1;
     }
 
     /** How much blood fits in. */
@@ -361,6 +438,16 @@ public final class SoulData {
         since.forEach((c, at) -> gained.putLong(c.id, at));
         t.put("since", gained);
         t.putInt("shards", shards);
+        t.putInt("given", given);
+        ListTag sets = new ListTag();
+        for (int i = 0; i < LOADOUTS; i++) if (loadouts[i] != null) {
+            CompoundTag s = new CompoundTag();
+            s.putInt("at", i);
+            s.putString("name", loadouts[i].name);
+            for (int k = 0; k < SLOTS; k++) if (loadouts[i].cards.get(k) != null) s.putString("card" + k, loadouts[i].cards.get(k).id);
+            sets.add(s);
+        }
+        t.put("loadouts", sets);
         cooldowns(t);
         for (int i = 0; i < SLOTS; i++) if (slots[i] != null) t.putString("slot" + i, slots[i].id);
         ListTag found = new ListTag();
@@ -452,6 +539,14 @@ public final class SoulData {
         for (String k : gained.getAllKeys()) if (Card.byId(k) != null) since.put(Card.byId(k), gained.getLong(k));
         revision++;
         shards = t.getInt("shards");
+        given = t.getInt("given");
+        java.util.Arrays.fill(loadouts, null);
+        for (Tag s : t.getList("loadouts", Tag.TAG_COMPOUND)) {
+            CompoundTag set = (CompoundTag) s;
+            List<Card> cards = new ArrayList<>();
+            for (int k = 0; k < SLOTS; k++) cards.add(Card.byId(set.getString("card" + k)));
+            if (set.getInt("at") >= 0 && set.getInt("at") < LOADOUTS) loadouts[set.getInt("at")] = new Loadout(set.getString("name"), cards);
+        }
         loadCooldowns(t);
         for (int i = 0; i < SLOTS; i++) {
             Card c = Card.byId(t.getString("slot" + i));

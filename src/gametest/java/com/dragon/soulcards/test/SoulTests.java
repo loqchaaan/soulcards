@@ -9,6 +9,8 @@ import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.game.SoulStore;
 import com.dragon.soulcards.game.Souls;
+import com.dragon.soulcards.network.CardActionPacket;
+import com.dragon.soulcards.network.LoadoutPacket;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -672,5 +674,107 @@ public class SoulTests {
         check(h, copy.owns(Card.WOLF) && !copy.isNew(Card.CREEPER) && copy.since(Card.WOLF) == 0 && !copy.isFavourite(Card.BAT), "old worlds: nothing is new, no dates");
         done(h, p);
         h.succeed();
+    }
+
+    /** Saved sets: kept, named, put on at once, saved with the player; only from what is owned. */
+    @GameTest(template = "empty")
+    public static void loadouts(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.BAT, Card.WOLF, Card.MOSQUITO);
+        SoulData d = SoulStore.get(p);
+        Souls.loadout(p, 0, LoadoutPacket.Action.SAVE, "");
+        check(h, d.loadouts[0] != null && d.wears(0) && d.nextLoadout() == -1, "not kept");
+        Souls.loadout(p, 0, LoadoutPacket.Action.RENAME, " \u00a7cボス用 ");
+        check(h, d.loadouts[0].name().equals("cボス用"), "name: " + d.loadouts[0].name());
+        Souls.loadout(p, 0, LoadoutPacket.Action.RENAME, "あいうえおかきくけこさしすせそ");
+        check(h, d.loadouts[0].name().length() == SoulData.NAME_LENGTH, "too long a name");
+        Souls.loadout(p, 0, LoadoutPacket.Action.RENAME, "探検用");
+        d.blood = 2;
+        Souls.equip(p, 0, null);
+        Souls.equip(p, 1, null);
+        Souls.equip(p, 2, null);
+        Souls.loadout(p, 1, LoadoutPacket.Action.SAVE, "");
+        check(h, d.loadouts[1] == null, "kept a set of nothing");
+        Souls.grant(p, Card.SPIDER, false);
+        Souls.equip(p, 1, Card.SPIDER);
+        Souls.loadout(p, 4, LoadoutPacket.Action.SAVE, "");
+        check(h, !d.wears(0) && d.wears(4) && d.nextLoadout() == 0, "next after the fifth is the first");
+        Souls.loadout(p, 0, LoadoutPacket.Action.WEAR, "");
+        check(h, d.slots[0] == Card.BAT && d.slots[1] == Card.WOLF && d.slots[2] == Card.MOSQUITO, "not put on");
+        check(h, d.nextLoadout() == 4, "next after the first is the fifth");
+        // the same three in other slots are still this set
+        Souls.equip(p, 0, Card.WOLF);
+        Souls.equip(p, 1, Card.BAT);
+        check(h, d.wears(0), "the order of the slots matters");
+        d.blood = 2;
+        Souls.loadout(p, 0, LoadoutPacket.Action.WEAR, "");
+        check(h, d.blood == 2, "putting on what is worn already empties the cards");
+        Souls.loadout(p, 4, LoadoutPacket.Action.WEAR, "");
+        check(h, d.slots[0] == null && d.slots[1] == Card.SPIDER && d.slots[2] == null && d.blood == 0, "a set of one card, or the blood is still there");
+        SoulData e = new SoulData();
+        e.load(d.save());
+        check(h, e.loadouts[0].equals(d.loadouts[0]) && e.loadouts[0].name().equals("探検用") && e.loadouts[1] == null && e.wears(4), "lost when saved");
+        // nobody may use it to get at cards they don't have
+        SoulData none = new SoulData();
+        none.loadouts[0] = new SoulData.Loadout("", java.util.Arrays.asList(Card.BAT, null, null));
+        none.wear(0);
+        check(h, none.slots[0] == null, "a card nobody owns");
+        for (LoadoutPacket.Action a : LoadoutPacket.Action.values()) for (int i : new int[]{-1, SoulData.LOADOUTS, 99}) Souls.loadout(p, i, a, "x");
+        Souls.loadout(p, 4, LoadoutPacket.Action.CLEAR, "");
+        check(h, d.loadouts[4] == null && d.slots[1] == Card.SPIDER, "forgetting a set");
+        done(h, p);
+    }
+
+    private static int held(ServerPlayer p, Card c) {
+        int n = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (SoulCardItem.of(p.getInventory().getItem(i)) == c) n += p.getInventory().getItem(i).getCount();
+        return n;
+    }
+
+    /** Spare cards as items: never the last one, none lost and none made, and whoever takes them gets them. */
+    @GameTest(template = "empty")
+    public static void givingCards(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.BAT), friend = player(h);
+        SoulData d = SoulStore.get(p), f = SoulStore.get(friend);
+        // other mods hand out books
+        p.getInventory().clearContent();
+        Souls.act(p, Card.BAT, CardActionPacket.Action.TAKE);
+        Souls.act(p, Card.WOLF, CardActionPacket.Action.TAKE_ALL);
+        check(h, held(p, Card.BAT) == 0 && d.copies(Card.BAT) == 1, "the only one was taken out");
+        for (int i = 0; i < 20; i++) d.add(Card.BAT);
+        d.makeRainbow(Card.BAT);
+        Souls.act(p, Card.BAT, CardActionPacket.Action.TAKE);
+        check(h, held(p, Card.BAT) == 1 && d.spare(Card.BAT) == 19, "one: " + held(p, Card.BAT) + ", left " + d.spare(Card.BAT));
+        Souls.act(p, Card.BAT, CardActionPacket.Action.TAKE_ALL);
+        check(h, held(p, Card.BAT) == 17 && d.spare(Card.BAT) == 3, "a stack: " + held(p, Card.BAT) + ", left " + d.spare(Card.BAT));
+        // full: nothing happens, in creative mode too
+        for (int i = 0; i < 36; i++) if (SoulCardItem.of(p.getInventory().getItem(i)) == null) p.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
+        for (int i = 0; i < 36; i++) if (p.getInventory().getItem(i).getCount() < 16) p.getInventory().getItem(i).setCount(16);
+        int before = held(p, Card.BAT);
+        for (GameType mode : new GameType[]{GameType.SURVIVAL, GameType.CREATIVE}) {
+            p.setGameMode(mode);
+            Souls.act(p, Card.BAT, CardActionPacket.Action.TAKE);
+            check(h, held(p, Card.BAT) == before && d.spare(Card.BAT) == 3, "taken out into a full inventory, " + mode);
+        }
+        p.setGameMode(GameType.SURVIVAL);
+        // thrown to a friend
+        ItemStack stack = SoulCards.stack(Card.BAT);
+        for (int i = 0; i < 36; i++) if (SoulCardItem.of(p.getInventory().getItem(i)) == Card.BAT) stack = p.getInventory().getItem(i);
+        ItemEntity thrown = p.drop(stack.split(4), false, true);
+        thrown.setNoPickUpDelay();
+        thrown.playerTouch(friend);
+        check(h, !thrown.isAlive() && f.copies(Card.BAT) == 4 && !f.isRainbow(Card.BAT) && d.given == 4, "the friend has " + f.copies(Card.BAT) + ", given " + d.given);
+        // back into the own collection: not a gift
+        ItemEntity own = p.drop(stack.split(2), false, true);
+        own.setNoPickUpDelay();
+        own.playerTouch(p);
+        check(h, d.spare(Card.BAT) == 5 && d.given == 4, "own cards back: " + d.spare(Card.BAT));
+        // handed over by a chest and used
+        friend.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack.split(1));
+        friend.getMainHandItem().use(h.getLevel(), friend, net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(h, f.copies(Card.BAT) == 5 && friend.getMainHandItem().isEmpty() && d.given == 5, "used: " + f.copies(Card.BAT));
+        SoulData e = new SoulData();
+        e.load(d.save());
+        check(h, e.given == 5, "the number of gifts is lost");
+        done(h, p, friend);
     }
 }

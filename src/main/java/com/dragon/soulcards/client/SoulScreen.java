@@ -4,9 +4,11 @@ import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.Combo;
 import com.dragon.soulcards.game.SoulData;
+import com.dragon.soulcards.game.Souls;
 import com.dragon.soulcards.network.CardActionPacket;
 import com.dragon.soulcards.network.CardActionPacket.Action;
 import com.dragon.soulcards.network.EquipPacket;
+import com.dragon.soulcards.network.LoadoutPacket;
 import com.dragon.soulcards.network.Net;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,10 +39,13 @@ public class SoulScreen extends Screen {
 
     private static Card chosen = Card.CREEPER;
     private static int scroll;
-    private enum Window { NONE, SORT, FILTER }
+    private enum Window { NONE, SORT, FILTER, LOADOUTS }
     private Window window = Window.NONE;
     private final Codex codex = Codex.get();
     private EditBox searchBox;
+    /** Saved sets: which one is being named, and what has to be clicked a second time (set * 2, + 1 to forget it). -1 = none. */
+    private EditBox nameBox;
+    private int naming = -1, justNamed = -1, sure = -1;
 
     /** Where closing leads back to: the inventory, or null for the game. */
     private final Screen parent;
@@ -116,6 +121,9 @@ public class SoulScreen extends Screen {
             changed();
         });
         addRenderableWidget(searchBox);
+        naming = -1;
+        nameBox = new EditBox(font, 0, 0, 72, 14, Component.translatable("screen.soulcards.loadout.name"));
+        nameBox.setMaxLength(SoulData.NAME_LENGTH);
         arrange();
     }
 
@@ -179,8 +187,8 @@ public class SoulScreen extends Screen {
         // what lies under a window doesn't light up
         grid(g, d, window == Window.NONE ? mx : -1, my);
         combos(g, d);
-        // the window to sort takes the place of the chosen card, so that the cards stay in view
-        if (window != Window.SORT) detail(g, d);
+        // the windows to sort and with the saved sets take the place of the chosen card, so that the cards stay in view
+        if (window != Window.SORT && window != Window.LOADOUTS) detail(g, d);
         Button hovered = draw(g, buttons, window == Window.NONE ? mx : -1, my);
         super.render(g, mx, my, partial);
         if (window != Window.NONE) {
@@ -188,8 +196,10 @@ public class SoulScreen extends Screen {
             g.pose().translate(0, 0, 500);
             inWindow.clear();
             if (window == Window.SORT) sortWindow(g);
+            else if (window == Window.LOADOUTS) loadoutWindow(g, d);
             else filterWindow(g);
             hovered = draw(g, inWindow, mx, my);
+            if (naming >= 0) nameBox.render(g, mx, my, partial);
             g.pose().popPose();
         }
         if (hovered == null || hovered.tip == null) return;
@@ -289,10 +299,12 @@ public class SoulScreen extends Screen {
     private final List<Button> inWindow = new ArrayList<>();
     private static final int SORT_H = 134, FILTER_Y = 18;
 
-    private int windowX() { return window == Window.SORT ? detailX() : left; }
-    private int windowY() { return top + (window == Window.SORT ? GRID_Y - 14 : FILTER_Y); }
-    private int windowW() { return window == Window.SORT ? detailW() : W; }
-    private int windowH() { return window == Window.SORT ? SORT_H : H - FILTER_Y; }
+    /** On the right, in the place of the chosen card. */
+    private boolean aside() { return window == Window.SORT || window == Window.LOADOUTS; }
+    private int windowX() { return aside() ? detailX() : left; }
+    private int windowY() { return top + (window == Window.SORT ? GRID_Y - 14 : window == Window.LOADOUTS ? 8 : FILTER_Y); }
+    private int windowW() { return aside() ? detailW() : W; }
+    private int windowH() { return window == Window.SORT ? SORT_H : window == Window.LOADOUTS ? H - 16 : H - FILTER_Y; }
 
     private void chip(int x, int y, int w, Component label, Component tip, boolean marked, Runnable action) {
         // a name that had to shrink can be read in the tooltip
@@ -331,6 +343,67 @@ public class SoulScreen extends Screen {
             for (Codex.Section s : page.sections()) codex.folded.remove(s.id());
             changed();
         });
+    }
+
+    private static void send(int set, LoadoutPacket.Action what, String name) {
+        Net.CHANNEL.sendToServer(new LoadoutPacket(set, what, name));
+    }
+
+    /** Six sets of three cards: put on, keep, name, forget. */
+    private void loadoutWindow(GuiGraphics g, SoulData d) {
+        int x = windowX(), y = windowY(), w = windowW(), third = (w - 12) / 3;
+        box(g, x, y, w, windowH(), 0xFF161420, 0xFF8A84A8);
+        g.drawString(font, Component.translatable("screen.soulcards.loadouts"), x + 5, y + 5, TEXT);
+        y += 17;
+        boolean any = d.slots[0] != null || d.slots[1] != null || d.slots[2] != null;
+        for (int i = 0; i < SoulData.LOADOUTS; i++, y += 33) {
+            int set = i;
+            SoulData.Loadout l = d.loadouts[i];
+            if (l == null) {
+                inWindow.add(new Button(x + 4, y, w - 8, 16, Component.translatable("screen.soulcards.loadout.save"), Component.translatable("screen.soulcards.loadout.save.tip"), any, false, () -> send(set, LoadoutPacket.Action.SAVE, "")));
+                continue;
+            }
+            Component name = Souls.loadoutName(l, i);
+            if (naming == i) nameBox.setPosition(x + 5, y + 1);
+            else inWindow.add(new Button(x + 4, y, 74, 16, name, Component.translatable("screen.soulcards.loadout.wear.tip"), true, d.wears(i), () -> send(set, LoadoutPacket.Action.WEAR, "")));
+            for (int s = 0; s < SoulData.SLOTS; s++) {
+                Card c = l.cards().get(s);
+                inWindow.add(new Button(x + 81 + s * 18, y, 17, 16, Component.empty(), c == null ? null : c.title(), false, false, () -> {}));
+                if (c != null) g.renderItem(SoulHud.stack(c), x + 81 + s * 18, y);
+            }
+            twice(x + 4, y + 18, third, "save", i * 2, any && !d.wears(i), () -> send(set, LoadoutPacket.Action.SAVE, ""));
+            inWindow.add(new Button(x + 6 + third, y + 18, third, 12, Component.translatable("screen.soulcards.loadout.rename" + (naming == i ? ".done" : "")), null, true, naming == i, () -> {
+                if (justNamed == set) return;
+                naming = set;
+                nameBox.setValue(l.name());
+                nameBox.setFocused(true);
+                nameBox.moveCursorToEnd();
+            }));
+            twice(x + 8 + third * 2, y + 18, third, "forget", i * 2 + 1, true, () -> send(set, LoadoutPacket.Action.CLEAR, ""));
+        }
+    }
+
+    /** What would lose something asks first. */
+    private void twice(int x, int y, int w, String what, int id, boolean enabled, Runnable action) {
+        inWindow.add(new Button(x, y, w, 12, Component.translatable("screen.soulcards.loadout." + (sure == id ? "sure" : what.equals("save") ? "replace" : what)), what.equals("save") ? Component.translatable("screen.soulcards.loadout.replace.tip") : null, enabled, sure == id, () -> {
+            if (sure == id) {
+                sure = -1;
+                action.run();
+            } else {
+                sure = id;
+            }
+        }));
+    }
+
+    private void named() {
+        if (naming >= 0) send(naming, LoadoutPacket.Action.RENAME, nameBox.getValue());
+        naming = -1;
+    }
+
+    private void closeWindow() {
+        named();
+        sure = -1;
+        window = Window.NONE;
     }
 
     private void filterWindow(GuiGraphics g) {
@@ -385,6 +458,7 @@ public class SoulScreen extends Screen {
     private void combos(GuiGraphics g, SoulData d) {
         int all = 0;
         for (Combo c : Combo.values()) if (c.isAvailable()) all++;
+        buttons.add(new Button(left + 96, top + 177, 62, 12, Component.translatable("screen.soulcards.loadouts"), Component.translatable("screen.soulcards.loadouts.tip"), true, window == Window.LOADOUTS, () -> window = Window.LOADOUTS));
         int y = top + 179;
         g.drawString(font, Component.translatable("screen.soulcards.combos", d.combos.size(), Math.max(all, d.combos.size())), left + 8, y, DIM);
         for (Combo c : d.combos) {
@@ -420,7 +494,8 @@ public class SoulScreen extends Screen {
         int spare = d.spare(c), half = w / 2 - 1;
         if (spare > 0) {
             by -= 16;
-            buttons.add(new Button(x, by, w, 14, Component.translatable("screen.soulcards.dismantle", spare), Component.translatable("screen.soulcards.dismantle.tip"), true, false, () -> act(c, Action.DISMANTLE)));
+            buttons.add(new Button(x, by, half, 14, Component.translatable("screen.soulcards.dismantle"), Component.translatable("screen.soulcards.dismantle.tip"), true, false, () -> act(c, Action.DISMANTLE)));
+            buttons.add(new Button(x + w - half, by, half, 14, Component.translatable("screen.soulcards.take", spare), Component.translatable("screen.soulcards.take.tip"), true, false, () -> act(c, hasShiftDown() ? Action.TAKE_ALL : Action.TAKE)));
         }
         if (level < Balance.MAX_LEVEL) {
             by -= 16;
@@ -532,8 +607,15 @@ public class SoulScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         if (window != Window.NONE) {
             if (button == 0) {
+                if (naming >= 0 && nameBox.mouseClicked(mx, my, button)) return true;
+                // a click on anything else ends the naming, and the question
+                justNamed = naming;
+                named();
+                int before = sure;
                 if (press(inWindow, mx, my)) sound();
-                else if (!in(mx, my, windowX(), windowY(), windowW(), windowH())) window = Window.NONE;
+                else if (!in(mx, my, windowX(), windowY(), windowW(), windowH())) closeWindow();
+                justNamed = -1;
+                if (before == sure) sure = -1;
             }
             return true;
         }
@@ -609,7 +691,7 @@ public class SoulScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double by) {
-        if (window == Window.FILTER || mx >= left + 164 || maxScroll() == 0) return super.mouseScrolled(mx, my, by);
+        if (window == Window.FILTER || window == Window.LOADOUTS || mx >= left + 164 || maxScroll() == 0) return super.mouseScrolled(mx, my, by);
         scroll = Mth.clamp(scroll - (int) Math.signum(by) * (hasShiftDown() ? GRID_H : CELL + 1), 0, maxScroll());
         return true;
     }
@@ -617,6 +699,7 @@ public class SoulScreen extends Screen {
     @Override
     public void tick() {
         searchBox.tick();
+        nameBox.tick();
         if (revision != ClientSoul.DATA.revision) arrange();
         // it is on the right now: no longer new
         if (window == Window.NONE) see(chosen);
@@ -628,13 +711,25 @@ public class SoulScreen extends Screen {
 
     @Override
     public void removed() {
+        named();
         codex.save();
     }
 
     @Override
+    public boolean charTyped(char c, int mods) {
+        return naming >= 0 ? nameBox.charTyped(c, mods) : super.charTyped(c, mods);
+    }
+
+    @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (naming >= 0) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) naming = -1;
+            else if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) named();
+            else nameBox.keyPressed(key, scan, mods);
+            return true;
+        }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && window != Window.NONE) {
-            window = Window.NONE;
+            closeWindow();
             return true;
         }
         if (!searchBox.isFocused() && ClientEvents.OPEN.matches(key, scan)) {

@@ -3,6 +3,7 @@ package com.dragon.soulcards.game;
 import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.network.CardActionPacket;
 import com.dragon.soulcards.network.FanfarePacket;
+import com.dragon.soulcards.network.LoadoutPacket;
 import com.dragon.soulcards.network.Net;
 import com.dragon.soulcards.network.SyncPacket;
 import net.minecraft.ChatFormatting;
@@ -171,6 +172,10 @@ public final class Souls {
                 d.seen(c);
                 return;
             }
+            case TAKE, TAKE_ALL -> {
+                takeOut(p, d, c, what == CardActionPacket.Action.TAKE_ALL);
+                return;
+            }
         }
         boolean done = switch (what) {
             case UPGRADE -> d.upgrade(c, false);
@@ -237,9 +242,71 @@ public final class Souls {
     public static void equip(ServerPlayer p, int slot, Card c) {
         SoulData d = SoulStore.get(p);
         if (!d.equip(slot, c)) return;
+        changed(p, d);
+    }
+
+    private static void changed(ServerPlayer p, SoulData d) {
         d.unequipped();
         Vanilla.unequipped(p, d);
         Things.unguard(p, d);
         sync(p);
+    }
+
+    /** The buttons of the saved sets. */
+    public static void loadout(ServerPlayer p, int i, LoadoutPacket.Action what, String name) {
+        SoulData d = SoulStore.get(p);
+        if (what == LoadoutPacket.Action.WEAR) {
+            if (!p.isAlive() || !d.wear(i)) return;
+            changed(p, d);
+            p.playNotifySound(SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1, 1.2F);
+            tell(p, Component.translatable("message.soulcards.loadout", loadoutName(d.loadouts[i], i)).withStyle(ChatFormatting.AQUA));
+            return;
+        }
+        boolean done = switch (what) {
+            case SAVE -> d.keep(i);
+            case RENAME -> d.rename(i, name);
+            case CLEAR -> d.forget(i);
+            default -> false;
+        };
+        if (done) sync(p);
+    }
+
+    /** The given name, or "Set 1". */
+    public static net.minecraft.network.chat.MutableComponent loadoutName(SoulData.Loadout l, int i) {
+        return l == null || l.name().isEmpty() ? Component.translatable("screen.soulcards.loadout", i + 1) : Component.literal(l.name());
+    }
+
+    /** Spare cards become items to hand over, put into a chest or throw to a friend. */
+    private static void takeOut(ServerPlayer p, SoulData d, Card c, boolean all) {
+        if (!p.isAlive() || d.spare(c) == 0) return;
+        ItemStack stack = SoulCards.stack(c);
+        SoulCardItem.setGiver(stack, p);
+        stack.setCount(all ? Math.min(d.spare(c), stack.getMaxStackSize()) : 1);
+        int wanted = stack.getCount();
+        // in creative mode what doesn't fit would just vanish
+        if (!p.getAbilities().instabuild || p.getInventory().getFreeSlot() >= 0) p.getInventory().add(stack);
+        int got = wanted - stack.getCount();
+        if (got == 0) {
+            tell(p, Component.translatable("message.soulcards.no_space").withStyle(ChatFormatting.RED));
+            return;
+        }
+        d.takeOut(c, got);
+        p.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5F, 1.2F);
+        sync(p);
+    }
+
+    /** A card item is taken into the collection: found, or from someone else. */
+    static void collect(ServerPlayer p, ItemStack stack, int n) {
+        Card c = SoulCardItem.of(stack);
+        if (c == null) return;
+        for (int i = 0; i < n; i++) grant(p, c, SoulCardItem.isRainbow(stack));
+        java.util.UUID giver = SoulCardItem.giver(stack);
+        if (giver == null || giver.equals(p.getUUID())) return;
+        p.sendSystemMessage(Component.translatable("message.soulcards.gift", SoulCardItem.giverName(stack), c.title(), n).withStyle(ChatFormatting.AQUA));
+        ServerPlayer from = p.server.getPlayerList().getPlayer(giver);
+        if (from == null) return;
+        SoulStore.get(from).given += n;
+        from.sendSystemMessage(Component.translatable("message.soulcards.gift_taken", p.getDisplayName(), c.title(), n).withStyle(ChatFormatting.AQUA));
+        sync(from);
     }
 }

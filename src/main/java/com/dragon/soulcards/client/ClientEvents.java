@@ -8,6 +8,7 @@ import com.dragon.soulcards.game.Skills;
 import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.game.Vanilla;
+import com.dragon.soulcards.network.LoadoutPacket;
 import com.dragon.soulcards.network.MovePacket;
 import com.dragon.soulcards.network.Net;
 import com.dragon.soulcards.network.SwingPacket;
@@ -48,6 +49,8 @@ import java.util.List;
 public final class ClientEvents {
     static final KeyMapping OPEN = new KeyMapping("key.soulcards.open", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.KEY_K, "key.categories.soulcards");
     static final KeyMapping SKILL = new KeyMapping("key.soulcards.skill", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.KEY_V, "key.categories.soulcards");
+    /** Changes into the next saved set. */
+    static final KeyMapping LOADOUT = new KeyMapping("key.soulcards.loadout", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, InputConstants.KEY_U, "key.categories.soulcards");
     /** Holding the skill key this long switches to the next skill instead of using it. */
     private static final int HOLD = 8;
 
@@ -66,6 +69,7 @@ public final class ClientEvents {
         public static void keys(RegisterKeyMappingsEvent e) {
             e.register(OPEN);
             e.register(SKILL);
+            e.register(LOADOUT);
         }
 
         /** One item for hundreds of cards: which picture, in which colour. */
@@ -119,6 +123,9 @@ public final class ClientEvents {
         if (p == null || mc.isPaused()) return;
         SoulHud.tick();
         while (OPEN.consumeClick()) if (mc.screen == null) mc.setScreen(new SoulScreen(null));
+        boolean change = false;
+        while (LOADOUT.consumeClick()) change = true;
+        if (change) nextLoadout(p);
         skillKey();
         listed(p);
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger() || p.isFallFlying() || p.isInWater() || p.isInLava()) {
@@ -128,6 +135,12 @@ public final class ClientEvents {
         boolean jump = p.input.jumping && !jumpBefore;
         jumpBefore = p.input.jumping;
         if (!climb(p, jump)) airJump(p, jump);
+    }
+
+    private static void nextLoadout(LocalPlayer p) {
+        int next = ClientSoul.DATA.nextLoadout();
+        if (next >= 0) Net.CHANNEL.sendToServer(new LoadoutPacket(next, LoadoutPacket.Action.WEAR));
+        else p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.soulcards.no_loadout"), true);
     }
 
     private static void skillKey() {

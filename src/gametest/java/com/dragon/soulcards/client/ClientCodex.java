@@ -4,6 +4,7 @@ import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.game.SoulStore;
+import com.dragon.soulcards.game.Souls;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
@@ -276,6 +277,126 @@ final class ClientCodex {
             Codex.get().filters.clear();
             Codex.get().save();
             mc.setScreen(null);
+        });
+        loadouts();
+    }
+
+    private void onServer(java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> what) {
+        mc.getSingleplayerServer().execute(() -> what.accept(mc.getSingleplayerServer().getPlayerList().getPlayers().get(0)));
+    }
+
+    /** Saved sets and taking cards out: in the codex, with the key, next to the inventory. */
+    private void loadouts() {
+        steps.add(() -> onServer(p -> {
+            SoulData d = SoulStore.get(p);
+            for (int i = 0; i < SoulData.LOADOUTS; i++) d.forget(i);
+            for (int i = 0; i < 3; i++) d.add(Card.BAT);
+            Souls.equip(p, 0, Card.BAT);
+            Souls.equip(p, 1, Card.WOLF);
+            Souls.equip(p, 2, null);
+        }));
+        wait(10);
+        steps.add(() -> {
+            mc.setScreen(new SoulScreen(null));
+            screen().show(Card.BAT);
+        });
+        steps.add(() -> {});
+        steps.add(() -> {
+            layout(false, "card with spare ones");
+            press(false, text("take", ClientSoul.DATA.spare(Card.BAT)));
+        });
+        wait(10);
+        steps.add(() -> {
+            int n = 0;
+            for (var s : mc.player.getInventory().items) if (com.dragon.soulcards.game.SoulCardItem.of(s) == Card.BAT) n += s.getCount();
+            yes(n == 1, "taken out: " + n);
+            onServer(p -> p.getInventory().clearOrCountMatchingItems(s -> com.dragon.soulcards.game.SoulCardItem.of(s) == Card.BAT, -1, p.inventoryMenu.getCraftSlots()));
+            press(false, text("loadouts"));
+        });
+        steps.add(() -> {});
+        steps.add(() -> {
+            layout(true, "empty sets");
+            press(true, text("loadout.save"));
+        });
+        wait(10);
+        steps.add(() -> {
+            layout(true, "one set");
+            yes(ClientSoul.DATA.wears(0) && server().wears(0), "the first set is kept and marked");
+            press(true, text("loadout.rename"));
+        });
+        steps.add(() -> {});
+        steps.add(() -> {
+            for (char c : "釣り用kv".toCharArray()) screen().charTyped(c, 0);
+            // the key of the codex is only a letter now
+            screen().keyPressed(ClientEvents.OPEN.getKey().getValue(), 0, 0);
+            screen().keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE, 0, 0);
+            screen().keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE, 0, 0);
+            press(true, text("loadout.rename.done"));
+            yes((int) get(screen(), "naming") == -1, "the naming is over");
+        });
+        wait(10);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.loadouts[0].name().equals("釣り用"), "name: " + ClientSoul.DATA.loadouts[0].name());
+            // begun and left with escape: nothing changes, and the window stays
+            press(true, text("loadout.rename"));
+            screen().charTyped('x', 0);
+            screen().keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            yes(get(screen(), "window").toString().equals("LOADOUTS"), "escape only ends the naming");
+            onServer(p -> Souls.equip(p, 2, Card.CREEPER));
+        });
+        wait(10);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.loadouts[0].name().equals("釣り用") && !ClientSoul.DATA.wears(0), "another card: no longer this set");
+            press(true, text("loadout.save"));
+        });
+        wait(10);
+        steps.add(() -> press(true, "釣り用"));
+        wait(10);
+        steps.add(() -> {
+            layout(true, "two sets");
+            yes(ClientSoul.DATA.wears(0) && !ClientSoul.DATA.has(Card.CREEPER), "changed back into the first one");
+            press(true, text("loadout.forget"));
+        });
+        wait(5);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.loadouts[0] != null, "forgotten without asking");
+            // a click on nothing takes the question back
+            screen().mouseClicked(n(screen(), "left") + 170, n(screen(), "top") + 12, 0);
+        });
+        steps.add(() -> press(true, text("loadout.forget")));
+        wait(5);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.loadouts[0] != null, "the question was taken back");
+            screen().mouseClicked(n(screen(), "left") - 5, n(screen(), "top") + 100, 0);
+            yes(get(screen(), "window").toString().equals("NONE"), "a click beside it closes the window");
+            mc.setScreen(null);
+        });
+        steps.add(() -> net.minecraft.client.KeyMapping.click(ClientEvents.LOADOUT.getKey()));
+        wait(10);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.wears(1), "the key changes into the second set");
+            mc.setScreen(new InventoryScreen(mc.player));
+        });
+        steps.add(() -> {});
+        steps.add(() -> {
+            var s = (InventoryScreen) mc.screen;
+            s.mouseClicked(0, 0, 0);
+            net.minecraftforge.client.ForgeHooksClient.onScreenMouseClickedPre(s, s.getGuiLeft() + 4 * 22 + 5, s.getGuiTop() - 18, 0);
+            yes(n(InventoryCards.class, "open") == 4, "the sets are open");
+        });
+        steps.add(() -> {});
+        steps.add(() -> {
+            var s = (InventoryScreen) mc.screen;
+            net.minecraftforge.client.ForgeHooksClient.onScreenMouseClickedPre(s, s.getGuiLeft() + 4 * 22 + 20, s.getGuiTop() - 1 + 10, 0);
+        });
+        wait(10);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.wears(0) && n(InventoryCards.class, "open") == -1, "changed next to the inventory");
+            mc.setScreen(null);
+            onServer(p -> {
+                for (int i = 0; i < SoulData.LOADOUTS; i++) SoulStore.get(p).forget(i);
+                Souls.sync(p);
+            });
         });
     }
 

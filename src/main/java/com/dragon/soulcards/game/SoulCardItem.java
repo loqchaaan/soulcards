@@ -24,6 +24,7 @@ import java.util.List;
 public class SoulCardItem extends Item {
     /** Whose drop it is: nobody else can pick it up. */
     static final String OWNER = "SoulOwner";
+    private static final String GIVER = "SoulGiver", GIVER_NAME = "SoulGiverName";
     private static final String RAINBOW = "SoulRainbow", CARD = "SoulCard";
 
     /** Null for the one item that stands for all listed cards: there the stack knows which one it is. */
@@ -48,6 +49,20 @@ public class SoulCardItem extends Item {
         stack.getOrCreateTag().putBoolean(RAINBOW, true);
     }
 
+    /** Who has taken it out of their collection. */
+    static void setGiver(ItemStack stack, Player p) {
+        stack.getOrCreateTag().putUUID(GIVER, p.getUUID());
+        stack.getOrCreateTag().putString(GIVER_NAME, p.getGameProfile().getName());
+    }
+
+    static java.util.UUID giver(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().hasUUID(GIVER) ? stack.getTag().getUUID(GIVER) : null;
+    }
+
+    static String giverName(ItemStack stack) {
+        return stack.hasTag() ? stack.getTag().getString(GIVER_NAME) : "";
+    }
+
     public static boolean isRainbow(ItemStack stack) {
         return stack.hasTag() && stack.getTag().getBoolean(RAINBOW);
     }
@@ -64,6 +79,7 @@ public class SoulCardItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        if (giver(stack) != null) lines.add(Component.translatable("item.soulcards.card.from", giverName(stack)).withStyle(net.minecraft.ChatFormatting.AQUA));
         lines.add(Component.translatable("item.soulcards.card.use").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
@@ -73,9 +89,8 @@ public class SoulCardItem extends Item {
         Card c = of(stack);
         if (c == null) return InteractionResultHolder.pass(stack);
         if (player instanceof ServerPlayer p) {
-            boolean rainbow = isRainbow(stack);
-            stack.shrink(1);
-            Souls.grant(p, c, rainbow);
+            ItemStack one = stack.split(1);
+            Souls.collect(p, one, 1);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
