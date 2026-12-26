@@ -229,7 +229,14 @@ public final class Vanilla {
             case "packatk" -> {
                 int full = 0;
                 for (ItemStack s : p.getInventory().items) if (!s.isEmpty()) full++;
-                yield full * 2 < p.getInventory().items.size() ? 0 : full / (double) p.getInventory().items.size();
+                int all = p.getInventory().items.size();
+                SoulData d = SoulStore.get(p);
+                if (d.has(Combo.TWO_LOADS)) {
+                    // the bag counts too, and with both full it is 35% instead of 25%
+                    int more = full + Combos.bag(d);
+                    yield more * 2 < all ? 0 : Math.max(full * 2 < all ? 0 : full / (double) all, 1.4 * more / (all + d.bag.getContainerSize()));
+                }
+                yield full * 2 < all ? 0 : full / (double) all;
             }
             case "streamatk" -> v.on("stream", now) ? v.stream / 100 : 0;
             case "hungeratk" -> 1 - p.getFoodData().getFoodLevel() / 20.0;
@@ -298,6 +305,7 @@ public final class Vanilla {
             out *= 1 - Math.min(80, wool) / 100;
             p.spawnAtLocation(Items.WHITE_WOOL);
             sound(p, SoundEvents.SHEEP_SHEAR, 1);
+            Combos.shed(p, d);
         }
         return out;
     }
@@ -415,7 +423,7 @@ public final class Vanilla {
                     return false;
                 }
                 v.noise = 0;
-                sonic(p, (float) n);
+                sonic(p, d, (float) n);
             }
             case "crystal" -> {
                 Things.each(Crystal.class, p).forEach(Things::remove);
@@ -425,15 +433,17 @@ public final class Vanilla {
                 sound(p, SoundEvents.AMETHYST_BLOCK_PLACE, 0.7F);
             }
             case "barter" -> {
-                InteractionHand h = p.getMainHandItem().is(Items.GOLD_INGOT) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-                if (!p.getItemInHand(h).is(Items.GOLD_INGOT)) {
+                InteractionHand h = p.getMainHandItem().is(Items.GOLD_INGOT) || Combos.deal(p, d, p.getMainHandItem()) > 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+                int times = Combos.deal(p, d, p.getItemInHand(h));
+                if (times == 0 && !p.getItemInHand(h).is(Items.GOLD_INGOT)) {
                     tell(p, "no_gold", ChatFormatting.RED);
                     return false;
                 }
                 if (!p.getAbilities().instabuild) p.getItemInHand(h).shrink(1);
-                for (ItemStack s : level.getServer().getLootData().getLootTable(BuiltInLootTables.PIGLIN_BARTERING).getRandomItems(new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, p).create(LootContextParamSets.PIGLIN_BARTER)))
+                for (int i = 0; i < Math.max(1, times); i++) for (ItemStack s : level.getServer().getLootData().getLootTable(BuiltInLootTables.PIGLIN_BARTERING).getRandomItems(new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, p).create(LootContextParamSets.PIGLIN_BARTER)))
                     if (!p.getInventory().add(s) && !s.isEmpty()) p.drop(s, false);
                 sound(p, SoundEvents.PIGLIN_ADMIRING_ITEM, 1);
+                if (times > 0) Combos.dealt(p, d);
             }
             case "shop" -> {
                 WanderingTrader t = EntityType.WANDERING_TRADER.create(level);
@@ -515,7 +525,9 @@ public final class Vanilla {
                 }
                 Vec3 from = p.getEyePosition().subtract(0, 0.25, 0), to = e.getBoundingBox().getCenter();
                 for (double f = 0.1; f <= 1; f += 0.1) Things.puff(p.serverLevel(), "wart", from.lerp(to, f), 1, 0);
+                boolean burning = e.isOnFire();
                 Skills.freshDamage(p, e, e.getMaxHealth() * 10);
+                Combos.gulped(p, d, e, burning);
                 p.getFoodData().eat(4, 0.3F);
                 sound(p, SoundEvents.FROG_EAT, 0.8F);
             }
@@ -828,6 +840,7 @@ public final class Vanilla {
         SoulData d = SoulStore.get(p);
         if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.isInWater() || side == 0) return;
         d.live.side = Integer.signum(side);
+        Combos.beforeHop(p, d);
         Perks.fire(p, d, "sidestep", null);
     }
 
@@ -1046,6 +1059,7 @@ public final class Vanilla {
             Things.puff(q.serverLevel(), "fish", q.position().add(0, 0.4, 0), 10, 0.4);
             return true;
         }));
+        Things.add(new Things.Later(p, (int) (seconds * 20), Combos::gotUp));
         sound(p, SoundEvents.AXOLOTL_SPLASH, 0.8F);
         tell(p, "playdead", ChatFormatting.LIGHT_PURPLE);
     }
@@ -1089,13 +1103,14 @@ public final class Vanilla {
         }
     }
 
-    private static void sonic(ServerPlayer p, float damage) {
+    private static void sonic(ServerPlayer p, SoulData d, float damage) {
         Vec3 from = p.getEyePosition(), to = from.add(p.getLookAngle().scale(15));
         for (int i = 1; i <= 15; i++) {
             Vec3 v = from.lerp(to, i / 15.0);
             p.serverLevel().sendParticles(ParticleTypes.SONIC_BOOM, v.x, v.y, v.z, 1, 0, 0, 0, 0);
         }
         p.level().playSound(null, p, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2, 1);
+        List<LivingEntity> hit = new java.util.ArrayList<>();
         boolean before = Skills.followUp;
         Skills.followUp = true;
         try {
@@ -1104,11 +1119,13 @@ public final class Vanilla {
                 if (!box.contains(from) && box.clip(from, to).isEmpty()) continue;
                 e.invulnerableTime = 0;
                 e.hurt(p.damageSources().sonicBoom(p), damage);
+                hit.add(e);
                 e.knockback(1, from.x - e.getX(), from.z - e.getZ());
             }
         } finally {
             Skills.followUp = before;
         }
+        Combos.echo(p, d, hit, damage);
     }
 
     // ---- shots of others
@@ -1145,6 +1162,7 @@ public final class Vanilla {
             h.yPower = pull.y;
             h.zPower = pull.z;
         }
+        Combos.threefold(p, SoulStore.get(p), from, way);
         // an arrow still finishes the step it was on
         if (mid && o instanceof AbstractArrow) o.setPos(from.subtract(was));
         o.hasImpulse = o.hurtMarked = true;

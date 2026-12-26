@@ -45,6 +45,7 @@ final class SoulCommands {
     private static int reset(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         SoulStore.get(p).load(new SoulData().save());
+        p.refreshTabListName();
         Souls.sync(p);
         c.getSource().sendSuccess(() -> Component.translatable("message.soulcards.reset"), false);
         return 1;

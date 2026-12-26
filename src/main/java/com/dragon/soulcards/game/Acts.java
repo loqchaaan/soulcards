@@ -355,6 +355,7 @@ final class Acts {
                     if (to.length() > 1.5 && to.normalize().dot(look) < 0.75 || !p.hasLineOfSight(e)) continue;
                     Skills.freshDamage(p, e, n);
                     Things.touch(p, e, kind, power);
+                    if (r.trigger().equals("breath")) Combos.breathed(p, d, r.card(), e, kind);
                 }
                 if (p.tickCount % 3 == 0 || r.cooldown() > 0 && !r.trigger().equals("breath")) sound(p, kind.equals("fire") ? SoundEvents.BLAZE_SHOOT : SoundEvents.PLAYER_ATTACK_SWEEP, 1);
             }
@@ -546,6 +547,7 @@ final class Acts {
             p.teleportTo(v.x, v.y, v.z);
             p.resetFallDistance();
             p.level().playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1.2F);
+            Resonances.warped(p);
             return true;
         }
         return false;
@@ -727,7 +729,10 @@ final class Acts {
                 p.setHealth(1);
                 level.playSound(null, p, SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.5F, 1.6F);
             }
-            case "boom" -> Skills.boom(p, p.position().add(0, 0.4, 0), 4, (float) n, true);
+            case "boom" -> {
+                Skills.boom(p, p.position().add(0, 0.4, 0), 4, (float) n, true);
+                Combos.parent(p, d, r.card());
+            }
             case "deathboom" -> {
                 // the weakness of the mungus: this one hurts everybody but doesn't touch blocks
                 level.explode(null, p.getX(), p.getY() + 0.5, p.getZ(), 2, Level.ExplosionInteraction.NONE);
@@ -1022,11 +1027,20 @@ final class Acts {
     /** What the player holds flies home, into a chest near the bed. */
     private static boolean stash(ServerPlayer p) {
         ItemStack s = p.getMainHandItem();
-        ServerLevel level = p.getRespawnPosition() == null ? null : p.server.getLevel(p.getRespawnDimension());
-        if (s.isEmpty() || level == null) {
+        if (!sendHome(p, s)) {
             Souls.tell(p, Component.translatable(s.isEmpty() ? "message.soulcards.stash_empty" : "message.soulcards.stash_home").withStyle(ChatFormatting.RED));
             return false;
         }
+        Souls.tell(p, Component.translatable("message.soulcards.stashed").withStyle(ChatFormatting.GREEN));
+        p.level().playSound(null, p, SoundEvents.PARROT_FLY, SoundSource.PLAYERS, 1, 1);
+        return true;
+    }
+
+    /** Into the chests and barrels near the bed. Takes away from the stack what has found room; false = nothing has. */
+    static boolean sendHome(ServerPlayer p, ItemStack s) {
+        ServerLevel level = p.getRespawnPosition() == null ? null : p.server.getLevel(p.getRespawnDimension());
+        if (s.isEmpty() || level == null) return false;
+        boolean any = false;
         for (BlockPos b : BlockPos.withinManhattan(p.getRespawnPosition(), 10, 4, 10)) {
             BlockState state = level.getBlockState(b);
             Container box = state.getBlock() instanceof ChestBlock c ? ChestBlock.getContainer(c, state, level, b, true) : level.getBlockEntity(b) instanceof BarrelBlockEntity x ? x : null;
@@ -1045,13 +1059,10 @@ final class Acts {
                 }
             }
             box.setChanged();
-            if (s.getCount() == before) continue;
-            Souls.tell(p, Component.translatable("message.soulcards.stashed").withStyle(ChatFormatting.GREEN));
-            p.level().playSound(null, p, SoundEvents.PARROT_FLY, SoundSource.PLAYERS, 1, 1);
-            return true;
+            any |= s.getCount() < before;
+            if (s.isEmpty()) break;
         }
-        Souls.tell(p, Component.translatable("message.soulcards.stash_home").withStyle(ChatFormatting.RED));
-        return false;
+        return any;
     }
 
     /** Ore drops once more, unless it was taken as a block. */

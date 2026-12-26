@@ -30,6 +30,8 @@ public final class Net {
                 .encoder(MovePacket::write).decoder(MovePacket::new).consumerMainThread(MovePacket::handle).add();
         CHANNEL.messageBuilder(LoadoutPacket.class, 7, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(LoadoutPacket::write).decoder(LoadoutPacket::new).consumerMainThread(LoadoutPacket::handle).add();
+        CHANNEL.messageBuilder(ShowPacket.class, 8, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ShowPacket::write).decoder(ShowPacket::new).consumerMainThread(ShowPacket::handle).add();
         CHANNEL.messageBuilder(CardActionPacket.class, 4, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(CardActionPacket::write).decoder(CardActionPacket::new).consumerMainThread(CardActionPacket::handle).add();
     }

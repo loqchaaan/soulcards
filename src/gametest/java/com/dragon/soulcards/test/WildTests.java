@@ -484,7 +484,8 @@ public class WildTests {
             if (cow.hasEffect(MobEffects.WEAKNESS)) weak++;
             cow.discard();
         }
-        check(h, weak == 3, weak + " cows of one sweep");
+        // three from the horn, and the last drop of the lyrebird
+        check(h, weak == 4, weak + " cows of one sweep");
         ItemStack potion = PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.SWIFTNESS);
         ForgeEventFactory.onItemUseFinish(p, potion, 0, ItemStack.EMPTY);
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 0));

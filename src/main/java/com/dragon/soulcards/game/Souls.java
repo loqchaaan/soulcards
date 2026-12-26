@@ -34,11 +34,35 @@ public final class Souls {
     private Souls() {}
 
     public static void sync(ServerPlayer p) {
+        goals(p);
         var all = SoulStore.get(p).save();
         // what is in the bag only matters when it is open, and it may be a lot
         all.remove("bag");
         Net.send(p, new SyncPacket(true, all));
         syncState(p);
+    }
+
+    /** Whatever changes the collection comes through sync: the moment to look whether a goal is reached. */
+    private static void goals(ServerPlayer p) {
+        List<Goal> now = SoulStore.get(p).reach();
+        // someone who has collected for long gets a lot at once
+        if (now.size() <= 2) for (Goal g : now) Net.send(p, FanfarePacket.goal(g));
+        else p.sendSystemMessage(Component.translatable("message.soulcards.goals", now.size()).withStyle(ChatFormatting.GOLD));
+    }
+
+    /** Goes by another title, or gives the codex another cover. */
+    public static void show(ServerPlayer p, boolean cover, int i) {
+        SoulData d = SoulStore.get(p);
+        if (cover) {
+            if (i < 0 || i >= Cover.values().length || !d.mayShow(Cover.values()[i])) return;
+            d.cover = Cover.values()[i];
+        } else {
+            Goal g = i >= 0 && i < Goal.values().length ? Goal.values()[i] : null;
+            if (g != null && !d.goals.contains(g)) return;
+            d.title = g;
+            p.refreshTabListName();
+        }
+        sync(p);
     }
 
     /** Waiting times and stored things: small, sent often. */
@@ -241,23 +265,26 @@ public final class Souls {
 
     public static void equip(ServerPlayer p, int slot, Card c) {
         SoulData d = SoulStore.get(p);
+        Resonance before = Resonance.of(d);
         if (!d.equip(slot, c)) return;
-        changed(p, d);
+        changed(p, d, before);
     }
 
-    private static void changed(ServerPlayer p, SoulData d) {
+    private static void changed(ServerPlayer p, SoulData d, Resonance before) {
         d.unequipped();
         Vanilla.unequipped(p, d);
         Things.unguard(p, d);
         sync(p);
+        Resonances.changed(p, d, before);
     }
 
     /** The buttons of the saved sets. */
     public static void loadout(ServerPlayer p, int i, LoadoutPacket.Action what, String name) {
         SoulData d = SoulStore.get(p);
         if (what == LoadoutPacket.Action.WEAR) {
+            Resonance before = Resonance.of(d);
             if (!p.isAlive() || !d.wear(i)) return;
-            changed(p, d);
+            changed(p, d, before);
             p.playNotifySound(SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1, 1.2F);
             tell(p, Component.translatable("message.soulcards.loadout", loadoutName(d.loadouts[i], i)).withStyle(ChatFormatting.AQUA));
             return;

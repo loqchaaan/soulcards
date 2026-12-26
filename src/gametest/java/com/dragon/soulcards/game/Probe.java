@@ -21,7 +21,36 @@ public final class Probe {
 
     public static String state(ServerPlayer p) {
         Live v = live(p);
-        return "sneak " + v.sneak + " breath " + v.breath + " stare " + v.stare + " water " + p.isInWater() + " alive " + p.isAlive() + " rules " + Perks.rules(SoulStore.get(p)).size();
+        return "sneak " + v.sneak + " stare " + v.stare + " water " + p.isInWater() + " alive " + p.isAlive() + " rules " + Perks.rules(SoulStore.get(p)).size();
+    }
+
+    /** The wool is on again, the anger full, so many things in the bag. */
+    public static void wool(ServerPlayer p) {
+        SoulStore.get(p).wool = true;
+    }
+
+    public static void noise(ServerPlayer p, int n) {
+        live(p).noise = n;
+        live(p).noiseAt = p.level().getGameTime();
+    }
+
+    public static void fillBag(ServerPlayer p, int n) {
+        emptyBag(p);
+        for (int i = 0; i < n; i++) SoulStore.get(p).bag.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT));
+    }
+
+    /** The first waiting time of this card that is running, in ticks. */
+    public static int waiting(ServerPlayer p, Card c) {
+        for (Rule r : c.rules) if (SoulStore.get(p).cooldown(r.key(), p.level().getGameTime()) > 0) return SoulStore.get(p).cooldown(r.key(), p.level().getGameTime());
+        return 0;
+    }
+
+    public static void ready(ServerPlayer p, String skill) {
+        SoulStore.get(p).startCooldown(skill, p.level().getGameTime(), 0);
+    }
+
+    public static void discover(ServerPlayer p, Combo c) {
+        Skills.discover(p, SoulStore.get(p), c);
     }
 
     public static double mimic(ServerPlayer p) {
@@ -47,7 +76,7 @@ public final class Probe {
         Live v = d.live;
         v.hurt = v.attacked = v.killed = v.unaware = v.spared = v.surfed = v.dashed = v.lavaOut = v.stoodUp = v.swapped = v.shieldLost = Live.NEVER;
         v.wet = v.fightStart = p.level().getGameTime();
-        v.still = v.sneak = v.run = v.streak = v.rage = v.loaded = v.plates = v.breath = v.gaze = v.stare = 0;
+        v.still = v.sneak = v.run = v.streak = v.rage = v.loaded = v.plates = v.gaze = v.stare = 0;
         v.ran = 0;
         v.streakId = v.preyId = v.stareId = -1;
         v.charged = true;
@@ -66,6 +95,9 @@ public final class Probe {
         v.beats = 0;
         v.beatAt = Live.NEVER;
         v.worn = 0;
+        v.top = Live.NEVER;
+        v.healthWas = -1;
+        v.flyAt = Live.NEVER;
         v.forgetStored();
         v.jelly = 0;
         v.foodBefore = v.hookId = -1;

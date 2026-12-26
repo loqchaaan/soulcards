@@ -92,7 +92,7 @@ final class Conds {
             case "clear" -> !level.isRaining();
             case "storm" -> level.isThundering();
             case "wet" -> p.isInWaterOrRain();
-            case "water" -> p.isInWater();
+            case "water" -> p.isInWater() || Resonances.tide(d, now);
             case "dry" -> !p.isInWater();
             case "deep" -> p.isInWater() && level.getFluidState(p.blockPosition().above(5)).is(FluidTags.WATER);
             case "float" -> p.isInWater() && !p.isUnderWater() || v.inWater && level.getFluidState(p.blockPosition().below()).is(FluidTags.WATER);

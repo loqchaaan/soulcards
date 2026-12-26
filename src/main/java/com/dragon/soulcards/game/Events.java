@@ -1,6 +1,8 @@
 package com.dragon.soulcards.game;
 
 import com.dragon.soulcards.SoulCards;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -63,12 +65,26 @@ public final class Events {
 
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
-        if (real(e.getEntity()) != null) Souls.sync((ServerPlayer) e.getEntity());
+        if (real(e.getEntity()) == null) return;
+        Souls.sync((ServerPlayer) e.getEntity());
+        ((ServerPlayer) e.getEntity()).refreshTabListName();
+    }
+
+    /** The title stands behind the name in the list of players. */
+    @SubscribeEvent
+    public static void listed(PlayerEvent.TabListNameFormat e) {
+        ServerPlayer p = real(e.getEntity());
+        // asked once before the player has any data
+        if (p == null || !SoulStore.has(p) || SoulStore.get(p).title == null) return;
+        Component name = e.getDisplayName() != null ? e.getDisplayName() : p.getDisplayName();
+        e.setDisplayName(name.copy().append(Component.translatable("screen.soulcards.titled", SoulStore.get(p).title.title()).withStyle(ChatFormatting.GOLD)));
     }
 
     @SubscribeEvent
     public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (real(e.getEntity()) != null) Souls.sync((ServerPlayer) e.getEntity());
+        if (real(e.getEntity()) == null) return;
+        Souls.sync((ServerPlayer) e.getEntity());
+        ((ServerPlayer) e.getEntity()).refreshTabListName();
     }
 
     @SubscribeEvent
@@ -159,19 +175,20 @@ public final class Events {
             if (d.bloodFull()) e.setAmount(e.getAmount() * Balance.BLOOD_FULL_HURT);
             if (d.slide > 0 && d.hasA(Card.TERRAPIN)) e.setAmount(e.getAmount() * Balance.SLIDE_ARMOR);
         }
+        // only the highest multiplier counts, and never more than the cap
+        float easier = Math.max(Passives.isSlimed(e.getEntity()) ? Balance.SLIME_DAMAGE : 1, Math.max(Combos.cracked(e.getEntity()), Resonances.focus(e.getEntity(), e.getSource().getEntity() instanceof LivingEntity by ? by : null)));
         ServerPlayer p = real(e.getSource().getEntity());
         if (p != null && melee(e.getSource(), p)) {
             SoulData d = SoulStore.get(p);
-            // only the highest multiplier counts, and never more than the cap
-            float best = Passives.isSlimed(e.getEntity()) ? Balance.SLIME_DAMAGE : 1;
+            float best = easier;
             if (d.has(Card.WOLF) && Skills.friendHit(e.getEntity(), p)) best = Math.max(best, d.at(Card.WOLF, Balance.WOLF_DAMAGE));
             if (d.hasA(Card.GORGON) && Passives.isStunned(e.getEntity())) best = Math.max(best, Balance.BRITTLE);
             float weak = d.has(Card.RATTLED) ? Balance.RATTLED_MELEE : 1;
             e.setAmount(Perks.attack(p, d, e.getEntity(), e.getAmount(), best, false) * weak);
         } else if (p != null && !Skills.followUp && e.getSource().is(DamageTypeTags.IS_PROJECTILE) && e.getSource().getDirectEntity() != p) {
-            e.setAmount(Perks.attack(p, SoulStore.get(p), e.getEntity(), e.getAmount(), Passives.isSlimed(e.getEntity()) ? Balance.SLIME_DAMAGE : 1, true));
-        } else if (!Skills.followUp && Passives.isSlimed(e.getEntity())) {
-            e.setAmount(e.getAmount() * Balance.SLIME_DAMAGE);
+            e.setAmount(Perks.attack(p, SoulStore.get(p), e.getEntity(), e.getAmount(), easier, true));
+        } else if (!Skills.followUp && easier > 1) {
+            e.setAmount(e.getAmount() * easier);
         }
     }
 
@@ -191,7 +208,10 @@ public final class Events {
 
         ServerPlayer p = real(e.getSource().getEntity());
         if (p == null || p == target || Skills.followUp) return;
-        if (e.getSource().getDirectEntity() instanceof AbstractArrow) Passives.arrowHit(p, SoulStore.get(p), target);
+        if (e.getSource().getDirectEntity() instanceof AbstractArrow) {
+            Passives.arrowHit(p, SoulStore.get(p), target);
+            Combos.arrow(p, SoulStore.get(p), target);
+        }
         if (!melee(e.getSource(), p)) return;
         Passives.meleeHit(p, SoulStore.get(p), target, e.getAmount());
     }

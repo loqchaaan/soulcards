@@ -49,6 +49,11 @@ public final class SoulData {
     public int shards;
     /** How many spare cards of this player others have taken into their collection. */
     public int given;
+    /** Goals reached: once is enough. */
+    public final Set<Goal> goals = EnumSet.noneOf(Goal.class);
+    /** The title in use, or null. */
+    public Goal title;
+    public Cover cover = Cover.PLAIN;
     /** The cards given for the very first enemy, animal and catch. */
     public boolean enemyStarter, animalStarter, fishStarter;
 
@@ -151,6 +156,8 @@ public final class SoulData {
     /** Rhino: what is on the horn. */
     MobEffectInstance horn;
     int hornHits;
+    /** The lyrebird has already given a drop more of this potion. */
+    boolean hornEchoed;
     long hornDry;
     /** Lyrebird: the last drunk effects by kind, and what to play back on the next tick. */
     final Map<MobEffect, Integer> drunk = new HashMap<>();
@@ -311,6 +318,20 @@ public final class SoulData {
         return true;
     }
 
+    // ---- goals
+
+    /** The ones that are reached now for the first time. */
+    List<Goal> reach() {
+        List<Goal> out = new ArrayList<>();
+        for (Goal g : Goal.values()) if (!goals.contains(g) && g.progress(this) >= g.need) out.add(g);
+        goals.addAll(out);
+        return out;
+    }
+
+    public boolean mayShow(Cover c) {
+        return c == Cover.PLAIN || goals.contains(Goal.byCover(c));
+    }
+
     // ---- saved sets
 
     /** What is in the three slots, with null for the empty ones. */
@@ -413,6 +434,12 @@ public final class SoulData {
         cooldowns.put(skill, new Cooldown(now + ticks, ticks));
     }
 
+    /** Ready sooner: only this part of the waiting time is left. */
+    void hasten(String skill, long now, double part) {
+        Cooldown c = cooldowns.get(skill);
+        if (c != null && c.ready > now) cooldowns.put(skill, new Cooldown(now + Math.round((c.ready - now) * part), c.length));
+    }
+
     /** How much of a heal is still allowed (all cards share one limit); counts it as used. */
     float takeHeal(float amount, long now) {
         heals.removeIf(h -> now - h.time >= Balance.HEAL_WINDOW);
@@ -439,6 +466,11 @@ public final class SoulData {
         t.put("since", gained);
         t.putInt("shards", shards);
         t.putInt("given", given);
+        ListTag reached = new ListTag();
+        for (Goal g : goals) reached.add(StringTag.valueOf(g.id));
+        t.put("goals", reached);
+        if (title != null) t.putString("title", title.id);
+        t.putString("cover", cover.name());
         ListTag sets = new ListTag();
         for (int i = 0; i < LOADOUTS; i++) if (loadouts[i] != null) {
             CompoundTag s = new CompoundTag();
@@ -540,6 +572,11 @@ public final class SoulData {
         revision++;
         shards = t.getInt("shards");
         given = t.getInt("given");
+        goals.clear();
+        for (Tag g : t.getList("goals", Tag.TAG_STRING)) if (Goal.byId(g.getAsString()) != null) goals.add(Goal.byId(g.getAsString()));
+        title = Goal.byId(t.getString("title"));
+        cover = Cover.PLAIN;
+        for (Cover c : Cover.values()) if (c.name().equals(t.getString("cover"))) cover = c;
         java.util.Arrays.fill(loadouts, null);
         for (Tag s : t.getList("loadouts", Tag.TAG_COMPOUND)) {
             CompoundTag set = (CompoundTag) s;

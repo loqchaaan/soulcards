@@ -4,6 +4,8 @@ import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.Combo;
+import com.dragon.soulcards.game.Cover;
+import com.dragon.soulcards.game.Goal;
 import com.dragon.soulcards.game.Skills;
 import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
@@ -776,5 +778,73 @@ public class SoulTests {
         e.load(d.save());
         check(h, e.given == 5, "the number of gifts is lost");
         done(h, p, friend);
+    }
+
+    /** Goals are reached once and for all; only what they gave can be shown. */
+    @GameTest(template = "empty")
+    public static void goalsTitlesAndCovers(GameTestHelper h) {
+        ServerPlayer p = player(h, Card.BAT, Card.WOLF);
+        SoulData d = SoulStore.get(p);
+        check(h, d.goals.isEmpty(), "a goal with two cards: " + d.goals);
+        Souls.show(p, false, Goal.CARDS_3.ordinal());
+        Souls.show(p, true, Cover.GOLD.ordinal());
+        check(h, d.title == null && d.cover == Cover.PLAIN, "shows what it hasn't got");
+        Souls.grant(p, Card.CREEPER, false);
+        check(h, d.goals.equals(java.util.EnumSet.of(Goal.CARDS_3)), "three cards: " + d.goals);
+        Souls.show(p, false, Goal.CARDS_3.ordinal());
+        check(h, d.title == Goal.CARDS_3, "no title");
+        check(h, p.getTabListDisplayName() != null && p.getTabListDisplayName().getString().contains("soul-test") && p.getTabListDisplayName().getString().length() > "soul-test".length(), "the list of players: " + p.getTabListDisplayName());
+        // everything there is: every goal can be reached, exactly with what it says
+        SoulData all = new SoulData();
+        for (Goal g : Goal.values()) check(h, g.progress(all) == 0 && g.need > 0, g + " starts at " + g.progress(all));
+        for (Card c : Card.values()) {
+            all.add(c);
+            all.makeRainbow(c);
+            all.shards += 10;
+            all.upgrade(c, true);
+            all.upgrade(c, true);
+        }
+        java.util.Collections.addAll(all.combos, Combo.values());
+        all.given = 10;
+        for (Goal g : Goal.values()) check(h, g.progress(all) == g.need, g + " can't be reached: " + g.progress(all) + " of " + g.need);
+        check(h, Goal.values().length == 28, "goals: " + Goal.values().length);
+        for (Cover c : Cover.values()) check(h, c == Cover.PLAIN || Goal.byCover(c) != null, "nobody gets the cover " + c);
+        // a collection from before: all at once, and it is kept
+        SoulStore.get(p).load(all.save());
+        Souls.sync(p);
+        check(h, d.goals.size() == 28, "old collection: " + d.goals.size());
+        Souls.show(p, true, Cover.RAINBOW.ordinal());
+        Souls.show(p, false, Goal.GIFTS.ordinal());
+        Souls.show(p, true, 99);
+        Souls.show(p, true, -1);
+        SoulData e = new SoulData();
+        e.load(d.save());
+        check(h, e.goals.size() == 28 && e.title == Goal.GIFTS && e.cover == Cover.RAINBOW, "lost when saved");
+        Souls.show(p, false, -1);
+        check(h, d.title == null && (p.getTabListDisplayName() == null || p.getTabListDisplayName().getString().equals("soul-test")), "the title can't be taken off: " + p.getTabListDisplayName());
+        done(h, p);
+    }
+
+    /** Combos, resonances, goals and covers have their texts in both languages; every new combo has a hint on one of its two cards. */
+    @GameTest(template = "empty")
+    public static void textsOfCombosAndGoals(GameTestHelper h) throws java.io.IOException {
+        for (String lang : new String[]{"ja_jp", "en_us"}) {
+            com.google.gson.JsonObject o = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(SoulCards.class.getResourceAsStream("/assets/soulcards/lang/" + lang + ".json"), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            List<String> keys = new java.util.ArrayList<>();
+            for (Combo c : Combo.values()) {
+                keys.addAll(List.of("combo.soulcards." + c.id, "combo.soulcards." + c.id + ".text"));
+                if (c.ordinal() >= 4) keys.add("combo.soulcards." + c.id + ".hint");
+                check(h, c.ordinal() < 4 || c.hint == c.a || c.hint == c.b, "the hint for " + c + " is on " + c.hint);
+            }
+            for (com.dragon.soulcards.game.Resonance r : com.dragon.soulcards.game.Resonance.values()) keys.addAll(List.of("resonance.soulcards." + r.id, "resonance.soulcards." + r.id + ".text"));
+            for (Goal g : Goal.values()) keys.addAll(List.of("goal.soulcards." + g.id, "goal.soulcards." + g.id + ".title"));
+            for (Cover c : Cover.values()) keys.add("cover.soulcards." + c.name().toLowerCase(java.util.Locale.ROOT));
+            for (String k : keys) check(h, o.has(k), lang + " has no " + k);
+        }
+        // no two combos with the same pair, no card with two hints
+        java.util.Set<java.util.Set<Card>> pairs = new java.util.HashSet<>();
+        java.util.Set<Card> hints = new java.util.HashSet<>();
+        for (Combo c : Combo.values()) check(h, c.a != c.b && pairs.add(java.util.Set.of(c.a, c.b)) && (c.hint == null || hints.add(c.hint)), "twice: " + c);
+        h.succeed();
     }
 }

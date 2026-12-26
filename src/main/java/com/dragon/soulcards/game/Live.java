@@ -54,6 +54,8 @@ final class Live {
     /** Cards were changed: nothing is carried over. */
     void forgetStored() {
         claws = scratches = snow = spree = hops = leaps = warm = puff = bake = 0;
+        fishRow = wind = flies = 0;
+        sensed.clear();
         mood = -1;
         stream = noise = shove = 0;
         linkWith = null;
@@ -64,7 +66,16 @@ final class Live {
         avenged.clear();
     }
 
-    int rage, loaded, plates, breath;
+    // hidden combos and resonances ({@link Combos}, {@link Resonances})
+    /** Quick catches in a row; the highest place since the player last stood; gusts of the tailwind; flies around the player. */
+    int fishRow, wind, flies;
+    double top = NEVER;
+    long flyAt = NEVER;
+    float healthWas = -1;
+    /** Whom the wild sense has noticed, and when: below zero as long as the player has not hit them. */
+    final Map<Integer, Long> sensed = new HashMap<>();
+
+    int rage, loaded, plates;
     double mimic, regen;
     Vec3 safe;
     /** Things that hold until a time: "ready", "ghost", ... also per card as id/name. */

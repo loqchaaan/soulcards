@@ -29,6 +29,17 @@ public class SpecTests {
         Probe.watch(r -> Spec.DID.add(r.card().id + " " + r.trigger()));
     }
 
+    /** By themselves: they need day and night, and the others go on at the same time. */
+    @BeforeBatch(batch = "combos")
+    public static void beforeCombos(ServerLevel level) {
+        before(level);
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "combos")
+    public static void afterCombos(ServerLevel level) {
+        after(level);
+    }
+
     @net.minecraft.gametest.framework.AfterBatch(batch = "spec")
     public static void after(ServerLevel level) {
         level.getServer().setDifficulty(Difficulty.EASY, true);
@@ -85,6 +96,12 @@ public class SpecTests {
     @GameTest(template = "empty", batch = "spec", timeoutTicks = 60000)
     public static void vanilla(GameTestHelper h) {
         run(h, new SpecVanilla(h, SoulTests.player(h), 5), 65);
+    }
+
+    @GameTest(template = "empty", batch = "combos", timeoutTicks = 40000)
+    public static void combosAndResonances(GameTestHelper h) {
+        SpecCombos s = new SpecCombos(h, SoulTests.player(h), 6);
+        run(h, s, new java.util.HashSet<>(s.covered).size());
     }
 
     @GameTest(template = "empty", batch = "spec", timeoutTicks = 40000)

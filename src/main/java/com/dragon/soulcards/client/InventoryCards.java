@@ -256,10 +256,11 @@ public final class InventoryCards {
     private static List<Component> describe(Card c, String action) {
         List<Component> out = new ArrayList<>();
         out.add(c.title().withStyle(st -> st.withColor(c.color).withBold(true)).append(Component.literal("  Lv." + ClientSoul.DATA.level(c)).withStyle(ChatFormatting.GRAY)));
-        wrap(out, c.text("personality"), ChatFormatting.GRAY);
+        wrap(out, com.dragon.soulcards.game.Combo.story(c), ChatFormatting.GRAY);
         wrap(out, SoulScreen.ability(c), ChatFormatting.WHITE);
         for (Component up : SoulScreen.upgrades(c)) wrap(out, up, ChatFormatting.AQUA);
         wrap(out, c.text("weakness"), ChatFormatting.RED);
+        wrap(out, SoulScreen.kin(c), ChatFormatting.DARK_AQUA);
         out.add(Component.translatable("inventory.soulcards." + action).withStyle(ChatFormatting.YELLOW));
         return out;
     }

@@ -85,6 +85,8 @@ public final class Perks {
         Live v = d.live;
         long now = p.level().getGameTime();
         double up = best - 1, once = 0, down = 1, flat = 0, pierce = Acts.isBroken(t) ? 0.4 : 0;
+        up = Math.max(up, Resonances.attack(p, d, t));
+        if (!shot) once = Combos.once(p, d);
         double missing = 1 - p.getHealth() / p.getMaxHealth();
         for (Rule r : rules(d)) for (Rule.Stat s : r.stats()) {
             String n = s.name();
@@ -191,6 +193,7 @@ public final class Perks {
             }
             n[i] += i == 2 || i == 3 || i == 5 ? x / 100 : x;
         }
+        n[2] += Resonances.speed(p, d);
         n[2] = Math.max(-0.6, Math.min(0.6, n[2]));
         n[5] = Math.max(-0.6, Math.min(1, n[5]));
         List<Mod> all = mods();
@@ -236,7 +239,7 @@ public final class Perks {
         if (chance < 1 && p.getRandom().nextDouble() >= chance) return false;
         if (!run(r, p, d, t)) return false;
         if (r.cooldown() > 0) {
-            d.startCooldown(r.key(), now, r.cooldown());
+            d.startCooldown(r.key(), now, Combos.wait(p, d, r, t));
             if (r.isMain()) Souls.syncState(p);
         }
         return true;
@@ -396,7 +399,7 @@ public final class Perks {
         if (has(p, d, "night")) quietly(p, MobEffects.NIGHT_VISION, 260, 220);
         if (has(p, d, "unseen")) quietly(p, MobEffects.INVISIBILITY, 12, 6);
         if (has(p, d, "shine")) quietly(p, MobEffects.GLOWING, 30, 20);
-        if (has(p, d, "glide") && !p.onGround() && v.dy < -0.12 && !p.isShiftKeyDown() && !p.isFallFlying() && !p.isInWater()) quietly(p, MobEffects.SLOW_FALLING, 8, 4);
+        if (has(p, d, "glide") && !v.on("dive", now) && !p.onGround() && v.dy < -0.12 && !p.isShiftKeyDown() && !p.isFallFlying() && !p.isInWater()) quietly(p, MobEffects.SLOW_FALLING, 8, 4);
         if (has(p, d, "icewalk") && !p.isShiftKeyDown()) FrostWalkerEnchantment.onEntityMoved(p, p.level(), p.blockPosition(), 1);
         if (p.isInLava() && has(p, d, "lavaswim") || has(p, d, "nofire")) p.clearFire();
         // jumps in the air and wall climbing: only the way down after the last one counts
@@ -550,17 +553,19 @@ public final class Perks {
 
     /** Dragons: as long as the player crouches, at most five seconds, then a rest. */
     private static void breath(Rule r, ServerPlayer p, SoulData d, Live v, long now) {
+        String so = r.key() + "/breath";
         if (v.sneak < 15 || d.cooldown(r.key(), now) > 0 || !Conds.some(r, p, d, null, false)) {
-            if (v.breath > 0 && v.sneak == 0) {
-                v.breath = 0;
+            if (v.sneak == 0 && v.counts.remove(so) != null) {
                 d.startCooldown(r.key(), now, r.cooldown());
                 Souls.syncState(p);
             }
             return;
         }
-        if (++v.breath % 10 == 0) run(r, p, d, null);
-        if (v.breath >= 100) {
-            v.breath = 0;
+        // each dragon for itself: two of them breathe at once
+        int n = v.counts.merge(so, 1, Integer::sum);
+        if (n % 10 == 0) run(r, p, d, null);
+        if (n >= 100) {
+            v.counts.remove(so);
             d.startCooldown(r.key(), now, r.cooldown());
             Souls.syncState(p);
         }
@@ -617,6 +622,8 @@ public final class Perks {
             v.streak = 1;
         }
         v.streakTime = v.attacked = now;
+        Combos.hit(p, d, t, amount, how);
+        Resonances.hit(p, d, t, how);
         if (!any(d)) return;
         boolean melee = how.equals("melee");
         Vanilla.hit(p, d, t, melee);

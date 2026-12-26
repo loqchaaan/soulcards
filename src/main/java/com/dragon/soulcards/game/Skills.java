@@ -73,7 +73,10 @@ public final class Skills {
             fail(p, Component.translatable("message.soulcards.cooldown", c.title(), (wait + 19) / 20));
             return;
         }
-        if (!c.byHand()) Perks.key(p, d, c);
+        if (!c.byHand()) {
+            Perks.key(p, d, c);
+            if (d.cooldown(c.id, p.level().getGameTime()) > 0) Resonances.used(p, d, c);
+        }
         if (c == Card.CREEPER) startFuse(p, d);
         if (c == Card.ENDERMAN) warp(p, d);
         if (c == Card.PLATYPUS) sense(p, d);
@@ -221,7 +224,8 @@ public final class Skills {
             fail(p, Component.translatable("message.soulcards.wet"));
             return;
         }
-        Vec3 to = warpTarget(p, d.at(Card.ENDERMAN, Balance.WARP_RANGE));
+        Vec3 from = p.position(), home = Combos.home(p, d);
+        Vec3 to = home != null ? home : warpTarget(p, d.at(Card.ENDERMAN, Balance.WARP_RANGE));
         if (to == null) {
             fail(p, Component.translatable("message.soulcards.no_room"));
             return;
@@ -242,6 +246,9 @@ public final class Skills {
         level.sendParticles(ParticleTypes.PORTAL, p.getX(), p.getY() + 1, p.getZ(), 30, 0.3, 0.6, 0.3, 0.3);
         level.playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1, 1.2F);
         cooldown(p, d, Card.ENDERMAN.id, d.hasA(Card.ENDERMAN) ? Balance.WARP_COOLDOWN_QUICK : Balance.WARP_COOLDOWN);
+        Resonances.warped(p);
+        if (home != null) Combos.cameHome(p, d);
+        Combos.leftBehind(p, d, from);
     }
 
     /** The furthest place along the view where the player fits, or null. */
@@ -354,6 +361,7 @@ public final class Skills {
         d.horn = hornEffect(d, potion);
         d.hornHits = d.at(Card.RHINO, Balance.HORN_HITS);
         d.hornDry = p.level().getGameTime() + Balance.HORN_DRY;
+        d.hornEchoed = false;
         if (!p.getAbilities().instabuild) {
             potion.shrink(1);
             ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
@@ -556,6 +564,8 @@ public final class Skills {
         SoulData d = SoulStore.get(p);
         Souls.tickWatching(p, d);
         Perks.tick(p, d);
+        Combos.tick(p, d);
+        Resonances.tick(p, d);
         Passives.tick(p, d);
         tickFuse(p, d);
         tickClimbing(p, d);
@@ -573,7 +583,7 @@ public final class Skills {
         discover(p, d, Combo.BOMB_EGG);
     }
 
-    private static void discover(ServerPlayer p, SoulData d, Combo c) {
+    static void discover(ServerPlayer p, SoulData d, Combo c) {
         if (!d.combos.add(c)) return;
         Souls.sync(p);
         Net.send(p, FanfarePacket.combo(c));

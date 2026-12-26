@@ -36,6 +36,10 @@ public final class SoulStore {
         if (e.getObject() instanceof Player) e.addCapability(new ResourceLocation(SoulCards.MODID, "souls"), new Provider());
     }
 
+    static boolean has(ServerPlayer p) {
+        return p.getCapability(CAP).isPresent();
+    }
+
     /** Death and coming back from the End make a new player: cards and cooldowns move over. */
     @SubscribeEvent
     public static void clone(PlayerEvent.Clone e) {

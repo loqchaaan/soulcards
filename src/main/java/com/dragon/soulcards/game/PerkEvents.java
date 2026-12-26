@@ -190,6 +190,7 @@ public final class PerkEvents {
                 }
             }
         }
+        less += Resonances.guard(d);
         if (by != null || s.is(DamageTypeTags.IS_EXPLOSION)) less = Math.max(less, Things.guarded(p, amount) / 100);
         if (d.live.on("open", now)) out *= 1.2;
         if (d.live.plates > 0 && by != null) {
@@ -199,11 +200,13 @@ public final class PerkEvents {
             Souls.syncState(p);
         }
         out *= Vanilla.reduce(p, d, s, by);
+        if (by != null || s.is(DamageTypeTags.IS_EXPLOSION)) out *= Resonances.reduce(p, d, s);
         return (float) (amount * out * (1 - Math.min(0.4, less)));
     }
 
     /** The next hit is taken away completely, now and then. */
     static boolean ward(ServerPlayer p, SoulData d, DamageSource s) {
+        if (Resonances.spared(p, d, s)) return true;
         if (!(s.getEntity() instanceof LivingEntity by) || by == p) return false;
         for (Rule r : Perks.rules(d)) {
             boolean fits = switch (r.trigger()) {
@@ -323,6 +326,8 @@ public final class PerkEvents {
             if (dead instanceof Enemy || dead instanceof Player || dead instanceof Mob m && m.getTarget() == p) Perks.saved(p, d);
             if (dead instanceof Enemy || dead instanceof Mob m && m.getTarget() == p) d.live.rage = Math.min(20, d.live.rage + 1);
             Vanilla.killed(p, d, dead);
+            Combos.killed(p, d, dead);
+            Resonances.killed(p, d, dead);
             Perks.fire(p, d, "kill", dead);
         } finally {
             Skills.followUp = before;
@@ -374,7 +379,7 @@ public final class PerkEvents {
             s.shrink(more);
         }
         if (s.isEmpty()) return true;
-        if (d.belly.size() >= 27) return false;
+        if (d.belly.size() >= Combos.BELLY) return false;
         d.belly.add(s.copy());
         return true;
     }
@@ -457,7 +462,8 @@ public final class PerkEvents {
         Vanilla.swung(p, d);
         if (p.getAttackStrengthScale(0.5F) < 0.9F) return;
         if (!Perks.any(d)) return;
-        Perks.fire(p, d, "swing", Skills.aimed(p, LivingEntity.class, 14, 0.4, e -> Skills.isFoe(p, e)));
+        LivingEntity prey = Combos.prey(p, d);
+        Perks.fire(p, d, "swing", prey != null ? prey : Skills.aimed(p, LivingEntity.class, 14, 0.4, e -> Skills.isFoe(p, e)));
     }
 
     /** Throwing the loaded blocks uses them up one by one. */
@@ -583,7 +589,10 @@ public final class PerkEvents {
             if (m.getEffect().isInstantenous()) m.getEffect().applyInstantenousEffect(p, p, o, m.getAmplifier(), share);
             else o.addEffect(new MobEffectInstance(m.getEffect(), Math.max(20, (int) (m.getDuration() * share)), m.getAmplifier()), p);
         }
-        if (s.is(Items.HONEY_BOTTLE)) Perks.fire(p, d, "eat.honey", null);
+        if (s.is(Items.HONEY_BOTTLE)) {
+            Perks.fire(p, d, "eat.honey", null);
+            Combos.honey(p, d);
+        }
         if (s.is(Items.ROTTEN_FLESH)) Perks.fire(p, d, "eat.rotten", null);
         if (s.is(ItemTags.FISHES)) Perks.fire(p, d, "eat.fish", null);
         if (s.is(Items.CARROT) || s.is(Items.GOLDEN_CARROT)) Perks.fire(p, d, "eat.carrot", null);

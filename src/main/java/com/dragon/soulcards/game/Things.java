@@ -136,7 +136,7 @@ final class Things {
             case "fish" -> ParticleTypes.BUBBLE;
             case "void" -> ParticleTypes.PORTAL;
             case "wart" -> dust(0.6F, 0.15F, 0.25F);
-            case "pollen" -> dust(1, 0.85F, 0.3F);
+            case "pollen", "bee" -> dust(1, 0.85F, 0.3F);
             case "trident", "whip" -> ParticleTypes.SPLASH;
             case "vine" -> ParticleTypes.HAPPY_VILLAGER;
             case "fang" -> ParticleTypes.CRIT;
@@ -366,7 +366,7 @@ final class Things {
     static final class Zone extends Thing {
         private final String kind;
         private final double radius, power;
-        private final Vec3 at;
+        final Vec3 at;
         /** Damage the obsidian pillar takes before it breaks. */
         private float strength = 12;
 
@@ -409,7 +409,10 @@ final class Things {
                     }
                     case "ice" -> Acts.freeze(p, e, 2);
                     case "frost" -> Acts.effect(p, e, MobEffects.MOVEMENT_SLOWDOWN, 2, 1);
-                    case "inkcloud" -> Vanilla.loseSight(p, e, power);
+                    case "inkcloud" -> {
+                        Vanilla.loseSight(p, e, power);
+                        Combos.inked(p, e);
+                    }
                     case "acid" -> {
                         Skills.quietDamage(p, e, (float) power);
                         Acts.breakArmor(e, 3);

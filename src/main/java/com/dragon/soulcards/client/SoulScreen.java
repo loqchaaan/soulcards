@@ -3,6 +3,9 @@ package com.dragon.soulcards.client;
 import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.Combo;
+import com.dragon.soulcards.game.Cover;
+import com.dragon.soulcards.game.Goal;
+import com.dragon.soulcards.game.Resonance;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.game.Souls;
 import com.dragon.soulcards.network.CardActionPacket;
@@ -10,6 +13,7 @@ import com.dragon.soulcards.network.CardActionPacket.Action;
 import com.dragon.soulcards.network.EquipPacket;
 import com.dragon.soulcards.network.LoadoutPacket;
 import com.dragon.soulcards.network.Net;
+import com.dragon.soulcards.network.ShowPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -29,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Left: the three slots, all cards, found combos. Right: the chosen card and its upgrades. */
+/** Left: the three slots, all cards, the ways to the windows. Right: the chosen card and its upgrades. */
 public class SoulScreen extends Screen {
     private static final int W = 312, H = 232;
     private static final int SLOT_W = 47, SLOT_H = 40, CELL = 24, COLUMNS = 6;
@@ -39,7 +43,7 @@ public class SoulScreen extends Screen {
 
     private static Card chosen = Card.CREEPER;
     private static int scroll;
-    private enum Window { NONE, SORT, FILTER, LOADOUTS }
+    private enum Window { NONE, SORT, FILTER, LOADOUTS, COMBOS, RESONANCE, GOALS }
     private Window window = Window.NONE;
     private final Codex codex = Codex.get();
     private EditBox searchBox;
@@ -162,7 +166,7 @@ public class SoulScreen extends Screen {
         renderBackground(g);
         SoulData d = ClientSoul.DATA;
         buttons.clear();
-        box(g, left, top, W, H, 0xF0161420, 0xFF4A4460);
+        page(g, d.cover);
         g.drawString(font, title, left + 8, top + 7, TEXT);
         Component shards = Component.translatable("screen.soulcards.shards", d.shards);
         g.drawString(font, shards, left + 158 - font.width(shards), top + 7, LEVEL);
@@ -186,7 +190,7 @@ public class SoulScreen extends Screen {
                 Component.translatable("screen.soulcards.filter.tip"), true, filters > 0, () -> window = Window.FILTER));
         // what lies under a window doesn't light up
         grid(g, d, window == Window.NONE ? mx : -1, my);
-        combos(g, d);
+        below(g, d);
         // the windows to sort and with the saved sets take the place of the chosen card, so that the cards stay in view
         if (window != Window.SORT && window != Window.LOADOUTS) detail(g, d);
         Button hovered = draw(g, buttons, window == Window.NONE ? mx : -1, my);
@@ -197,6 +201,9 @@ public class SoulScreen extends Screen {
             inWindow.clear();
             if (window == Window.SORT) sortWindow(g);
             else if (window == Window.LOADOUTS) loadoutWindow(g, d);
+            else if (window == Window.COMBOS) comboWindow(g, d);
+            else if (window == Window.RESONANCE) resonanceWindow(g, d);
+            else if (window == Window.GOALS) goalWindow(g, d);
             else filterWindow(g);
             hovered = draw(g, inWindow, mx, my);
             if (naming >= 0) nameBox.render(g, mx, my, partial);
@@ -455,16 +462,138 @@ public class SoulScreen extends Screen {
         return y + (i + columns - 1) / columns * 13 + 2;
     }
 
-    private void combos(GuiGraphics g, SoulData d) {
-        int all = 0;
-        for (Combo c : Combo.values()) if (c.isAvailable()) all++;
-        buttons.add(new Button(left + 96, top + 177, 62, 12, Component.translatable("screen.soulcards.loadouts"), Component.translatable("screen.soulcards.loadouts.tip"), true, window == Window.LOADOUTS, () -> window = Window.LOADOUTS));
-        int y = top + 179;
-        g.drawString(font, Component.translatable("screen.soulcards.combos", d.combos.size(), Math.max(all, d.combos.size())), left + 8, y, DIM);
-        for (Combo c : d.combos) {
-            y += 10;
-            fit(g, List.of(Component.translatable("screen.soulcards.recipe", c.title(), c.a.title(), c.b.title())), new int[]{GOLD}, left + 8, y, 150, 10);
+    // ---- the lists: found combos, resonances, goals
+
+    /** First line that is shown of the window with a list, and how many lines it can go down. */
+    private int listAt, listEnd;
+
+    private void open(Window w) {
+        window = w;
+        listAt = 0;
+    }
+
+    private void send(boolean cover, int index) {
+        Net.CHANNEL.sendToServer(new ShowPacket(cover, index));
+    }
+
+    /** The frame of such a window; returns where the first line goes. */
+    private int listWindow(GuiGraphics g, Component head, int lines, int h) {
+        int y = windowY(), room = (windowH() - 38) / h;
+        box(g, left, y, W, windowH(), 0xFF161420, 0xFF8A84A8);
+        line(g, head, left + 8, y + 5, W - 16, TEXT);
+        listEnd = Math.max(0, lines - room);
+        listAt = Mth.clamp(listAt, 0, listEnd);
+        if (listEnd > 0) {
+            int all = room * h, bar = Math.max(8, all * room / lines);
+            g.fill(left + W - 6, y + 17, left + W - 4, y + 17 + all, 0xFF26222F);
+            g.fill(left + W - 6, y + 17 + (all - bar) * listAt / listEnd, left + W - 4, y + 17 + (all - bar) * listAt / listEnd + bar, 0xFF8A84A8);
         }
+        inWindow.add(new Button(left + W - 70, top + H - 17, 62, 13, Component.translatable("screen.soulcards.close"), null, true, false, this::closeWindow));
+        return y + 17;
+    }
+
+    private boolean shown(int i, int h) {
+        return i >= listAt && i < listAt + (windowH() - 38) / h;
+    }
+
+    private void comboWindow(GuiGraphics g, SoulData d) {
+        List<Combo> all = new ArrayList<>(d.combos);
+        int missing = combosLeft(d), h = 27;
+        int y = listWindow(g, Component.translatable("screen.soulcards.combos", all.size(), all.size() + missing), all.size(), h);
+        for (int i = 0; i < all.size(); i++) {
+            if (!shown(i, h)) continue;
+            Combo c = all.get(i);
+            int cy = y + (i - listAt) * h;
+            boolean on = d.has(c);
+            g.fill(left + 6, cy, left + W - 9, cy + h - 2, on ? 0xFF3A3458 : 0xFF1E1B2A);
+            line(g, c.title(), left + 9, cy + 1, 100, GOLD);
+            line(g, Component.translatable("screen.soulcards.pair", c.a.title(), c.b.title()), left + 114, cy + 1, W - 126, on ? LEVEL : DIM);
+            fit(g, List.of(c.text()), new int[]{TEXT}, left + 9, cy + 11, W - 21, 14);
+        }
+        line(g, missing > 0 ? Component.translatable("screen.soulcards.combos.left", missing) : Component.translatable("screen.soulcards.combos.all"), left + 8, top + H - 14, W - 84, DIM);
+    }
+
+    private static int combosLeft(SoulData d) {
+        int n = 0;
+        for (Combo c : Combo.values()) if (c.isAvailable() && !d.combos.contains(c)) n++;
+        return n;
+    }
+
+    private void resonanceWindow(GuiGraphics g, SoulData d) {
+        Resonance[] all = Resonance.values();
+        int h = 27, y = listWindow(g, Component.translatable("screen.soulcards.resonance.head"), all.length, h);
+        for (int i = 0; i < all.length; i++) {
+            if (!shown(i, h)) continue;
+            Resonance r = all[i];
+            int cy = y + (i - listAt) * h, n = r.cards(d);
+            g.fill(left + 6, cy, left + W - 9, cy + h - 2, n == 3 ? 0xFF3A3458 : 0xFF1E1B2A);
+            line(g, r.group.title(), left + 9, cy + 3, 84, n > 0 ? LEVEL : DIM);
+            line(g, Component.literal(n + "/3"), left + 9, cy + 13, 30, n == 3 ? GOLD : DIM);
+            line(g, r.title(), left + 98, cy + 1, 120, GOLD);
+            fit(g, List.of(r.text()), new int[]{TEXT}, left + 98, cy + 11, W - 112, 14);
+        }
+    }
+
+    private void goalWindow(GuiGraphics g, SoulData d) {
+        Goal[] all = Goal.values();
+        int h = 15, y = listWindow(g, Component.translatable("screen.soulcards.goals.head"), all.length + 1, h);
+        for (int i = 0; i <= all.length; i++) {
+            if (!shown(i, h)) continue;
+            int cy = y + (i - listAt) * h;
+            Goal goal = i == 0 ? null : all[i - 1];
+            boolean done = goal == null || d.goals.contains(goal);
+            g.fill(left + 6, cy, left + W - 9, cy + h - 1, 0xFF1E1B2A);
+            line(g, goal == null ? Component.translatable("screen.soulcards.goals.none") : goal.text(), left + 9, cy + 3, 118, done ? TEXT : DIM);
+            if (goal != null) line(g, done ? Component.literal("✔") : Component.literal(goal.progress(d) + "/" + goal.need), left + 131, cy + 3, 38, done ? GOLD : DIM);
+            inWindow.add(new Button(left + 172, cy + 1, 78, 12, goal == null ? Component.translatable("screen.soulcards.goals.no_title") : goal.title(), Component.translatable("screen.soulcards.goals.title.tip"), done, done && d.title == goal,
+                    () -> send(false, goal == null ? -1 : goal.ordinal())));
+            Cover c = goal == null ? Cover.PLAIN : goal.cover;
+            if (c != null) inWindow.add(new Button(left + 252, cy + 1, 50, 12, c.title(), Component.translatable("screen.soulcards.goals.cover.tip"), done, d.cover == c, () -> send(true, c.ordinal())));
+        }
+        line(g, Component.translatable("screen.soulcards.goals.count", d.goals.size(), all.length), left + 8, top + H - 14, W - 84, LEVEL);
+    }
+
+    // ---- the cover
+
+    /** Small pictures, one per cover, scattered over the page. */
+    private static final Map<Cover, String[]> SIGNS = Map.ofEntries(
+            Map.entry(Cover.LEATHER, new String[]{"##...##", ".......", "##...##"}),
+            Map.entry(Cover.OLD_BOOK, new String[]{"#######", ".......", "#####..", ".......", "######."}),
+            Map.entry(Cover.GOLD, new String[]{"...#...", "..###..", ".#####.", "..###..", "...#..."}),
+            Map.entry(Cover.FOREST, new String[]{"....##.", "..####.", ".####..", ".###...", "#......"}),
+            Map.entry(Cover.SKY, new String[]{"..###..", ".#####.", "#######"}),
+            Map.entry(Cover.SEA, new String[]{".##....", "#..#..#", "....##."}),
+            Map.entry(Cover.NIGHT, new String[]{"...#...", "...#...", ".#####.", "...#...", "...#..."}),
+            Map.entry(Cover.END, new String[]{"..###..", ".#...#.", "#..#..#", ".#...#.", "..###.."}),
+            Map.entry(Cover.HELLFIRE, new String[]{"...#...", "..##...", "..###..", ".####..", ".#####.", "..###.."}),
+            Map.entry(Cover.DRAGON, new String[]{"#.....#", "##...##", ".#####.", "...#..."}),
+            Map.entry(Cover.RAINBOW, new String[]{"..###..", ".#...#.", "#..#..#", "..#.#.."}));
+
+    /** The page itself: its colour, the signs on it and the frame. */
+    private void page(GuiGraphics g, Cover c) {
+        int frame = c == Cover.RAINBOW ? SoulHud.rainbow(0) : 0xFF000000 | c.frame;
+        box(g, left, top, W, H, 0xF0000000 | c.page, frame);
+        String[] sign = SIGNS.get(c);
+        if (sign == null) return;
+        g.renderOutline(left + 2, top + 2, W - 4, H - 4, frame & 0x60FFFFFF);
+        for (int row = 0, y = top + 8; y < top + H - 8; row++, y += 18) for (int x = left + 8 + row % 2 * 13; x < left + W - 10; x += 26) {
+            // faint enough to read what stands on it
+            int color = (c == Cover.RAINBOW ? SoulHud.rainbow((x - left) / (float) W) & 0xFFFFFF : c.sign) | 0x1E000000;
+            for (int i = 0; i < sign.length; i++) for (int k = 0; k < sign[i].length(); k++) if (sign[i].charAt(k) == '#') g.fill(x + k, y + i, x + k + 1, y + i + 1, color);
+        }
+    }
+
+    /** Left, below the cards: the ways to the windows, and what holds right now. */
+    private void below(GuiGraphics g, SoulData d) {
+        int y = top + 179, x = left + 8, half = 74;
+        buttons.add(new Button(x, y, half, 13, Component.translatable("screen.soulcards.loadouts"), Component.translatable("screen.soulcards.loadouts.tip"), true, window == Window.LOADOUTS, () -> open(Window.LOADOUTS)));
+        buttons.add(new Button(x + 76, y, half, 13, Component.translatable("screen.soulcards.combos", d.combos.size(), d.combos.size() + combosLeft(d)), Component.translatable("screen.soulcards.combos.tip"), true, false, () -> open(Window.COMBOS)));
+        buttons.add(new Button(x, y + 15, half, 13, Component.translatable("screen.soulcards.resonance"), Component.translatable("screen.soulcards.resonance.tip"), true, Resonance.of(d) != null, () -> open(Window.RESONANCE)));
+        buttons.add(new Button(x + 76, y + 15, half, 13, Component.translatable("screen.soulcards.goals", d.goals.size(), Goal.values().length), Component.translatable("screen.soulcards.goals.tip"), true, false, () -> open(Window.GOALS)));
+        Resonance best = null;
+        for (Resonance r : Resonance.values()) if (r.cards(d) > (best == null ? 1 : best.cards(d))) best = r;
+        if (best != null) line(g, best.cards(d) == 3 ? Component.translatable("screen.soulcards.resonance.on", best.group.title(), best.title()) : Component.translatable("screen.soulcards.resonance.count", best.group.title(), best.cards(d)), x, y + 31, 150, best.cards(d) == 3 ? GOLD : DIM);
+        if (d.title != null) line(g, Component.translatable("screen.soulcards.my_title", d.title.title()), x, y + 41, 150, LEVEL);
     }
 
     private void detail(GuiGraphics g, SoulData d) {
@@ -508,13 +637,20 @@ public class SoulScreen extends Screen {
             buttons.add(new Button(x + w - half, by, half, 14, c.text("b"), c.text("b.text"), true, b, () -> act(c, Action.CHOOSE_B)));
         }
 
-        List<Component> lines = new ArrayList<>(List.of(c.text("personality"), ability(c), c.text("weakness")));
-        int[] colors = {DIM, TEXT, WEAK, 0, 0};
+        List<Component> lines = new ArrayList<>(List.of(Combo.story(c), ability(c), c.text("weakness")));
+        int[] colors = {DIM, TEXT, WEAK, 0, 0, DIM};
         lines.add(Component.translatable("screen.soulcards.level", 2, c.byHand() ? c.text("lv2") : Component.translatable("screen.soulcards.lv2.any")));
         lines.add(Component.translatable("screen.soulcards.level", 3, !c.byHand() ? Component.translatable("screen.soulcards.lv3.any") : c.hasChoice() ? Component.translatable("screen.soulcards.or", c.text("a"), c.text("b")) : c.text("lv3")));
         colors[3] = level >= 2 ? LEVEL : 0x5F6A78;
         colors[4] = level >= 3 ? LEVEL : 0x5F6A78;
+        lines.add(kin(c));
         fit(g, lines, colors, x, y + 13, w, by - y - 16);
+    }
+
+    /** Its group, and how many of them are in use. */
+    static Component kin(Card c) {
+        Resonance r = Resonance.of(Codex.Group.of(c));
+        return Component.translatable("screen.soulcards.resonance.count", r.group.title(), r.cards(ClientSoul.DATA));
     }
 
     /** The skill with its name, if it has one. */
@@ -691,6 +827,10 @@ public class SoulScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double by) {
+        if (window == Window.COMBOS || window == Window.RESONANCE || window == Window.GOALS) {
+            listAt = Mth.clamp(listAt - (int) Math.signum(by), 0, listEnd);
+            return true;
+        }
         if (window == Window.FILTER || window == Window.LOADOUTS || mx >= left + 164 || maxScroll() == 0) return super.mouseScrolled(mx, my, by);
         scroll = Mth.clamp(scroll - (int) Math.signum(by) * (hasShiftDown() ? GRID_H : CELL + 1), 0, maxScroll());
         return true;

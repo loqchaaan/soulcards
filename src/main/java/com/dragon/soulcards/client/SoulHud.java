@@ -3,6 +3,7 @@ package com.dragon.soulcards.client;
 import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.Combo;
+import com.dragon.soulcards.game.Goal;
 import com.dragon.soulcards.game.SoulCardItem;
 import com.dragon.soulcards.game.SoulData;
 import com.dragon.soulcards.network.FanfarePacket;
@@ -31,7 +32,7 @@ final class SoulHud {
         if (banner != null || ClientSoul.FANFARES.isEmpty() || mc.screen != null && !(mc.screen instanceof SoulScreen)) return;
         banner = ClientSoul.FANFARES.poll();
         bannerAge = 0;
-        if (banner.kind() == FanfarePacket.Kind.COMBO) {
+        if (banner.kind() == FanfarePacket.Kind.COMBO || banner.kind() == FanfarePacket.Kind.GOAL) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1, 1));
         } else {
             Card c = Card.byIndex(banner.index());
@@ -75,7 +76,8 @@ final class SoulHud {
             if (n > 0) stored(mc.font, g, x, y, String.valueOf(n), 0xFFE0A0);
         }
         for (Combo c : d.combos) {
-            if (d.has(c)) cooldown(mc.font, g, 4 + slotOf(d, c.b) * 20, y, d.cooldown(c.id, now), d.cooldownLength(c.id));
+            // what happens a few times an hour would only hide the card
+            if (d.has(c) && d.cooldownLength(c.id) <= 1200) cooldown(mc.font, g, 4 + slotOf(d, c.b) * 20, y, d.cooldown(c.id, now), d.cooldownLength(c.id));
         }
     }
 
@@ -121,12 +123,13 @@ final class SoulHud {
     private static void banner(Font font, GuiGraphics g, float partial, int width) {
         float age = bannerAge + partial;
         float show = Mth.clamp(Math.min(age / 6, (BANNER_TIME - age) / 10), 0, 1);
+        Goal goal = banner.kind() == FanfarePacket.Kind.GOAL ? Goal.values()[Mth.clamp(banner.index(), 0, Goal.values().length - 1)] : null;
         Card card = Card.byIndex(banner.index());
         Combo combo = banner.kind() == FanfarePacket.Kind.COMBO ? Combo.values()[Mth.clamp(banner.index(), 0, Combo.values().length - 1)] : null;
-        if (card == null && combo == null) return;
+        if (card == null && combo == null && goal == null) return;
         Component top = Component.translatable("banner.soulcards." + banner.kind().name().toLowerCase(java.util.Locale.ROOT));
-        Component name = combo != null ? combo.title() : card.title();
-        int color = combo != null ? 0xFFC83D : banner.kind() == FanfarePacket.Kind.RAINBOW ? rainbow(0) & 0xFFFFFF : card.color;
+        Component name = goal != null ? goal.title() : combo != null ? combo.title() : card.title();
+        int color = combo != null || goal != null ? 0xFFC83D : banner.kind() == FanfarePacket.Kind.RAINBOW ? rainbow(0) & 0xFFFFFF : card.color;
 
         int w = Math.max(font.width(top), font.width(name) * 2) + 40, h = 44;
         g.pose().pushPose();

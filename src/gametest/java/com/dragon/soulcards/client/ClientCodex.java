@@ -279,6 +279,7 @@ final class ClientCodex {
             mc.setScreen(null);
         });
         loadouts();
+        lists();
     }
 
     private void onServer(java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> what) {
@@ -398,6 +399,100 @@ final class ClientCodex {
                 Souls.sync(p);
             });
         });
+    }
+
+    /** To the end of the list and back; every line that comes by is looked at. */
+    private void scrollThrough(String what, int lines) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < lines; i++) steps.add(() -> {
+            layout(true, what);
+            for (Object b : buttons(true)) seen.add(((Component) get(b, "label")).getString());
+            screen().mouseScrolled(n(screen(), "left") + 100, n(screen(), "top") + 100, -1);
+        });
+        steps.add(() -> {
+            yes(n(screen(), "listAt") == n(screen(), "listEnd"), what + ": the end, " + n(screen(), "listAt") + " of " + n(screen(), "listEnd"));
+            if (what.equals("goals")) for (com.dragon.soulcards.game.Goal g : com.dragon.soulcards.game.Goal.values()) {
+                yes(seen.contains(g.title().getString()), "never saw " + g);
+                yes(g.cover == null || seen.contains(g.cover.title().getString()), "never saw the cover of " + g);
+            }
+            for (int i = 0; i < 60; i++) screen().mouseScrolled(n(screen(), "left") + 100, n(screen(), "top") + 100, 1);
+            yes(n(screen(), "listAt") == 0, what + ": back at the top");
+        });
+    }
+
+    /** The windows with the combos, the resonances and the goals, and every cover. */
+    private void lists() {
+        steps.add(() -> onServer(p -> {
+            SoulData d = SoulStore.get(p);
+            d.combos.clear();
+            Souls.equip(p, 0, Card.BAT);
+            Souls.equip(p, 1, Card.WOLF);
+            Souls.equip(p, 2, Card.byId("minecraft:cow"));
+        }));
+        wait(10);
+        steps.add(() -> mc.setScreen(new SoulScreen(null)));
+        steps.add(() -> {});
+        steps.add(() -> {
+            layout(false, "main with a resonance");
+            yes(com.dragon.soulcards.game.Resonance.of(ClientSoul.DATA) == com.dragon.soulcards.game.Resonance.WILD_SENSE, "three beasts");
+            press(false, text("combos", 0, 30));
+        });
+        steps.add(() -> {});
+        steps.add(() -> {
+            layout(true, "no combos");
+            press(true, text("close"));
+            onServer(p -> {
+                for (com.dragon.soulcards.game.Combo c : com.dragon.soulcards.game.Combo.values()) com.dragon.soulcards.game.Probe.discover(p, c);
+            });
+        });
+        wait(15);
+        steps.add(() -> press(false, text("combos", 30, 30)));
+        steps.add(() -> {});
+        scrollThrough("combos", 32);
+        steps.add(() -> press(true, text("close")));
+        steps.add(() -> {});
+        steps.add(() -> press(false, text("resonance")));
+        steps.add(() -> {});
+        scrollThrough("resonance", 16);
+        steps.add(() -> {
+            // beside it is nothing: this window is as wide as the codex
+            screen().keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            yes(get(screen(), "window").toString().equals("NONE"), "escape closes the list");
+        });
+        steps.add(() -> {});
+        steps.add(() -> press(false, text("goals", ClientSoul.DATA.goals.size(), 28)));
+        steps.add(() -> {});
+        steps.add(() -> {
+            // a goal that is not reached gives nothing
+            yes(!ClientSoul.DATA.goals.contains(com.dragon.soulcards.game.Goal.GIFTS), "gifts without a friend");
+            press(true, com.dragon.soulcards.game.Goal.CARDS_25.title().getString());
+        });
+        wait(10);
+        steps.add(() -> {
+            yes(ClientSoul.DATA.title == com.dragon.soulcards.game.Goal.CARDS_25, "the title: " + ClientSoul.DATA.title);
+            press(true, com.dragon.soulcards.game.Cover.LEATHER.title().getString());
+        });
+        wait(10);
+        steps.add(() -> yes(ClientSoul.DATA.cover == com.dragon.soulcards.game.Cover.LEATHER, "the cover: " + ClientSoul.DATA.cover));
+        scrollThrough("goals", 30);
+        steps.add(() -> press(true, text("close")));
+        for (com.dragon.soulcards.game.Cover c : com.dragon.soulcards.game.Cover.values()) {
+            steps.add(() -> onServer(p -> {
+                SoulStore.get(p).goals.addAll(List.of(com.dragon.soulcards.game.Goal.values()));
+                Souls.show(p, true, c.ordinal());
+            }));
+            wait(6);
+            steps.add(() -> {
+                yes(ClientSoul.DATA.cover == c, "cover " + c);
+                layout(false, "main with the cover " + c);
+            });
+        }
+        steps.add(() -> onServer(p -> {
+            Souls.show(p, true, 0);
+            Souls.show(p, false, -1);
+        }));
+        wait(5);
+        steps.add(() -> mc.setScreen(null));
     }
 
     private void wait(int ticks) {

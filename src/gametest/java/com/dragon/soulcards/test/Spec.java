@@ -61,13 +61,13 @@ abstract class Spec {
         this.p = p;
         this.roof = roof;
         level = h.getLevel();
-        // far from each other and from the tests on the ground
-        zero = new BlockPos(1000 + place * 96, 60, 1000);
+        // far from each other and from the tests on the ground; the newest high above whatever sea is there
+        zero = new BlockPos(1000 + place * 96, place > 5 ? 160 : 60, 1000);
         for (int x = -2; x < 4; x++) for (int z = -2; z < 3; z++) level.setChunkForced((zero.getX() >> 4) + x, (zero.getZ() >> 4) + z, true);
         SoulData d = SoulStore.get(p);
         d.enemyStarter = d.animalStarter = d.fishStarter = true;
         // whatever an earlier run has left here, a good bit around it as well
-        for (BlockPos b : BlockPos.betweenClosed(zero.offset(-16, -16, -16), zero.offset(34, 12, 16))) if (!level.getBlockState(b).isAir()) level.setBlock(b, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (BlockPos b : BlockPos.betweenClosed(zero.offset(-16, -24, -16), zero.offset(34, 12, 16))) if (!level.getBlockState(b).isAir()) level.setBlock(b, Blocks.AIR.defaultBlockState(), 2 | 16);
         floor();
         cases();
     }
@@ -163,7 +163,8 @@ abstract class Spec {
     }
 
     private boolean dirty;
-    private String biome = "plains";
+    /** Not known at first: the world may have any here. */
+    private String biome = "";
 
     private void prepare(String id) {
         DID.removeIf(s -> s.startsWith(id + " "));

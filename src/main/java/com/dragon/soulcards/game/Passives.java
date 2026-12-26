@@ -156,6 +156,7 @@ final class Passives {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(0.7, 0.2, 0.7), e -> Skills.isFoe(p, e) && !d.slideHit.contains(e.getId()))) {
             d.slideHit.add(e.getId());
             Skills.cardDamage(p, e, d.at(Card.TERRAPIN, Balance.SLIDE_DAMAGE));
+            Combos.slideHit(p, d, e);
             e.knockback(1.3, -d.slideX, -d.slideZ);
         }
     }
@@ -368,7 +369,9 @@ final class Passives {
             return;
         }
         d.gaze = 0;
-        if (!stun(p, e, d.hasB(Card.GORGON) ? Balance.STUN_LONG : Balance.STUN)) return;
+        int ticks = d.hasB(Card.GORGON) ? Balance.STUN_LONG : Balance.STUN;
+        if (!stun(p, e, ticks)) return;
+        Combos.statue(p, d, e, ticks);
         p.serverLevel().sendParticles(STONE, e.getX(), e.getY(0.5), e.getZ(), 40, e.getBbWidth() / 2, e.getBbHeight() / 3, e.getBbWidth() / 2, 0.05);
         p.level().playSound(null, e, SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1.5F, 0.6F);
     }
@@ -424,6 +427,7 @@ final class Passives {
             int time = d.hasB(Card.RHINO) ? Balance.HORN_EFFECT_LONG : Balance.HORN_EFFECT;
             target.addEffect(new MobEffectInstance(d.horn.getEffect(), time, d.horn.getAmplifier()), p);
             Souls.tell(p, Component.translatable("message.soulcards.horn", d.horn.getEffect().getDisplayName(), --d.hornHits).withStyle(ChatFormatting.LIGHT_PURPLE));
+            Combos.hornUsed(p, d);
         }
     }
 

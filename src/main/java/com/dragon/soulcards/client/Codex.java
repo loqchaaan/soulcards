@@ -44,7 +44,7 @@ public final class Codex {
         KILLS,
         NEWEST;
 
-        Component title() {
+        public Component title() {
             return Component.translatable("screen.soulcards.order." + id());
         }
 
@@ -75,7 +75,7 @@ public final class Codex {
             return BY_FAMILY.get(c.family);
         }
 
-        Component title() {
+        public Component title() {
             return Component.translatable("screen.soulcards.group." + name().toLowerCase(Locale.ROOT));
         }
     }
@@ -84,7 +84,7 @@ public final class Codex {
     public enum Role {
         ATTACK, GUARD, HEAL, MOVE, HOLD, ALLIES, LIFE;
 
-        Component title() {
+        public Component title() {
             return Component.translatable("screen.soulcards.role." + name().toLowerCase(Locale.ROOT));
         }
     }
@@ -93,7 +93,7 @@ public final class Codex {
     public enum Attack {
         MELEE, SKILL, POISON, BOW, MINION, COUNTER;
 
-        Component title() {
+        public Component title() {
             return Component.translatable("screen.soulcards.attack." + name().toLowerCase(Locale.ROOT));
         }
     }
