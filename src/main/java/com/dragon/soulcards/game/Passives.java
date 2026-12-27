@@ -67,10 +67,10 @@ final class Passives {
     private static final UUID SWIM = UUID.fromString("5b0c1b5e-6e1c-4b53-9d0a-8a8a3f1c0003");
 
     static void attributes(ServerPlayer p, SoulData d) {
-        double health = (d.has(Card.MINNOW) ? Balance.MINNOW_HEALTH : 0) + (d.has(Card.BLUEJAY) ? Balance.BLUEJAY_HEALTH : 0);
+        double health = (d.suffers(Card.MINNOW) ? Balance.MINNOW_HEALTH : 0) + (d.suffers(Card.BLUEJAY) ? Balance.BLUEJAY_HEALTH : 0);
         set(p, Attributes.MAX_HEALTH, HEALTH, health, AttributeModifier.Operation.ADDITION);
         if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());
-        boolean land = d.has(Card.HIPPOCAMPUS) && !p.isInWater();
+        boolean land = d.suffers(Card.HIPPOCAMPUS) && !p.isInWater();
         set(p, Attributes.MOVEMENT_SPEED, SPEED, land ? Balance.HIPPO_LAND : 0, AttributeModifier.Operation.MULTIPLY_TOTAL);
         // gorgon: no running while staring
         set(p, Attributes.MOVEMENT_SPEED, STARE, d.gaze >= Balance.GAZE_START && p.isSprinting() ? Balance.GAZE_SPEED : 0, AttributeModifier.Operation.MULTIPLY_TOTAL);
@@ -406,8 +406,8 @@ final class Passives {
 
     static void meleeHit(ServerPlayer p, SoulData d, LivingEntity target, float amount) {
         long now = p.level().getGameTime();
-        if (d.has(Card.BAT) && p.getHealth() < p.getMaxHealth() && d.cooldown(Card.BAT.id, now) == 0 && !Skills.inDaylight(p)
-                && Skills.heal(p, d, Math.min(Balance.BAT_MAX, amount * Balance.BAT_SHARE)) > 0) {
+        if (d.has(Card.BAT) && p.getHealth() < p.getMaxHealth() && d.cooldown(Card.BAT.id, now) == 0
+                && Skills.heal(p, d, Math.min(Balance.BAT_MAX, amount * Balance.BAT_SHARE) * (Skills.inDaylight(p) ? Balance.PART : 1)) > 0) {
             d.startCooldown(Card.BAT.id, now, d.at(Card.BAT, Balance.BAT_COOLDOWN));
         }
         if (d.has(Card.MOSQUITO) && d.blood < d.bloodMax()) {
@@ -442,8 +442,8 @@ final class Passives {
 
     /** Lobster: hit back at whoever hits from close by. */
     static void struck(ServerPlayer p, SoulData d, LivingEntity attacker) {
-        if (!d.has(Card.LOBSTER) || p.isSprinting() || !p.isAlive() || attacker instanceof ServerPlayer || attacker.distanceTo(p) > 4) return;
-        if (p.getRandom().nextDouble() >= d.at(Card.LOBSTER, Balance.LOBSTER_CHANCE)) return;
+        if (!d.has(Card.LOBSTER) || !p.isAlive() || attacker instanceof ServerPlayer || attacker.distanceTo(p) > 4) return;
+        if (p.getRandom().nextDouble() >= d.at(Card.LOBSTER, Balance.LOBSTER_CHANCE) * (p.isSprinting() ? Balance.PART : 1)) return;
         Skills.cardDamage(p, attacker, Balance.LOBSTER_DAMAGE);
         p.level().playSound(null, p, SoundEvents.TURTLE_EGG_CRACK, SoundSource.PLAYERS, 1, 1.5F);
     }

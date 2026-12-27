@@ -26,6 +26,8 @@ public final class Balance {
     public static final int MAX_LEVEL = 3, SHARDS_PER_LEVEL = 5;
 
     // rules shared by all cards
+    /** What is left of a skill in the wrong place, at the wrong time or alone. */
+    public static final float PART = 0.5F;
     public static final float HEAL_CAP = 4;
     public static final int HEAL_WINDOW = 100;
     public static final float MAX_ATTACK_MULTIPLIER = 1.5F;
@@ -48,7 +50,7 @@ public final class Balance {
     // chicken; A = one more jump, B = glide
     public static final double[] DOUBLE_JUMP = {0.5, 0.58, 0.58};
     public static final double GLIDE = -0.12;
-    public static final float CHICKEN_KNOCKBACK = 1.5F;
+    public static final float CHICKEN_KNOCKBACK = 1.25F;
 
     // enderman; A = quick, B = daze
     public static final double[] WARP_RANGE = {12, 16, 16};
@@ -85,21 +87,21 @@ public final class Balance {
     public static final double[] LOBSTER_CHANCE = {0.3, 0.4, 0.5};
     public static final float LOBSTER_DAMAGE = 3;
     public static final int[] RATTLE = {40, 50, 60};
-    public static final float RATTLED_MELEE = 0.9F;
+    public static final float RATTLED_MELEE = 0.95F;
     public static final int[] ICY_SLOW = {40, 60, 80};
     public static final float ICY_FIRE_HURT = 1.2F;
     public static final int[] SLIME_MARK = {80, 120, 160};
     public static final float SLIME_DAMAGE = 1.2F, SLIME_AIR_HURT = 1.2F;
     public static final double[] HIPPO_SWIM = {0.3, 0.4, 0.5};
-    public static final double HIPPO_LAND = -0.15;
+    public static final double HIPPO_LAND = -0.07;
     public static final int[] BLUEJAY_SPEED = {40, 60, 80};
     public static final int BLUEJAY_COOLDOWN = 100;
     public static final double BLUEJAY_HEALTH = -1;
     public static final double[] KIWI_CHANCE = {0.08, 0.11, 0.14};
-    public static final double KIWI_JUMP = 0.93;
+    public static final double KIWI_JUMP = 0.965;
     /** Every n-th tick of waiting for a fish counts twice. */
     public static final int[] MINNOW_TICK = {4, 3, 2};
-    public static final double MINNOW_HEALTH = -2;
+    public static final double MINNOW_HEALTH = -1;
     public static final double[] TUNA_SWIM = {0.6, 0.8, 1.0};
     public static final int TUNA_FULL = 100, TUNA_TIRED = 60;
     public static final double TUNA_TIRED_SWIM = -0.3, SWIM_CAP = 1.2;

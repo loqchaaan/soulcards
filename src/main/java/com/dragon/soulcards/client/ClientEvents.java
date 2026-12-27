@@ -374,7 +374,7 @@ public static void wall(PlayerInteractEvent.LeftClickBlock e) {
         if (!(e.getEntity() instanceof LocalPlayer p)) return;
         SoulData d = ClientSoul.DATA;
         Vec3 v = p.getDeltaMovement();
-        double up = (d.has(Card.KIWI) ? Balance.KIWI_JUMP : 1) * (1 + Perks.sum(p, d, "jump") / 100), far = p.isSprinting() ? 1 + Perks.sum(p, d, "sprintleap") / 100 : 1;
+        double up = (d.suffers(Card.KIWI) ? Balance.KIWI_JUMP : 1) * (1 + Perks.sum(p, d, "jump") / 100), far = p.isSprinting() ? 1 + Perks.sum(p, d, "sprintleap") / 100 : 1;
         if (up != 1 || far != 1) p.setDeltaMovement(v.x * far, v.y * up, v.z * far);
     }
 }

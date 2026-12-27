@@ -239,6 +239,11 @@ public final class SoulData {
 
     // ---- levels
 
+    /** At level 3 what only makes weaker is gone. */
+    public boolean suffers(Card c) {
+        return has(c) && level(c) < Balance.MAX_LEVEL;
+    }
+
     public int level(Card c) {
         return owns(c) ? levels.getOrDefault(c, 1) : 0;
     }

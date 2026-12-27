@@ -489,7 +489,7 @@ public class CardTests {
             if (!p.isUsingItem() && n[1] == 0) n[1] = n[0];
         });
         h.runAfterDelay(60, () -> {
-            check(h, n[1] > 36 && n[1] < 48 && p.getMainHandItem().isEmpty(), "bread took " + n[1] + " ticks, left " + p.getMainHandItem());
+            check(h, n[1] > 32 && n[1] < 42 && p.getMainHandItem().isEmpty(), "bread took " + n[1] + " ticks, left " + p.getMainHandItem());
             wear(p, "goety:hostile_skeleton_pillager");
             for (int y = 2; y < 6; y++) h.setBlock(1, y + 3, 3, Blocks.STONE);
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.CROSSBOW));
@@ -579,9 +579,9 @@ public class CardTests {
         near(h, 6, hit(p, t, 5), "the hit after the ambush");
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         wear(p, "iceandfire:myrmex_worker");
-        near(h, 4.25F, hit(p, t, 5), "worker ant weakness");
+        near(h, 4.6F, hit(p, t, 5), "worker ant weakness");
         max(p, card("iceandfire:myrmex_worker"), false);
-        near(h, 4.625F, hit(p, t, 5), "half the weakness at level 3");
+        near(h, 5, hit(p, t, 5), "no weakness left at level 3");
         wear(p, "alexsmobs:mantis_shrimp");
         near(h, 10, hit(p, t, 5), "bare fist");
         check(h, t.isOnFire(), "the punch doesn't burn");
@@ -592,7 +592,7 @@ public class CardTests {
         wear(p, "goety:black_beast");
         hit(p, t, 5);
         near(h, 6.25F, hit(p, t, 5), "the prey");
-        near(h, 4.25F, hit(p, u, 5), "someone else");
+        near(h, 4.6F, hit(p, u, 5), "someone else");
         // wood pecker: the same enemy again and again; ghoul: faster
         wear(p, "iceandfire:dread_ghoul");
         for (int i = 0; i < 6; i++) hit(p, t, 1);
@@ -797,7 +797,7 @@ public class CardTests {
         h.getLevel().setBlockAndUpdate(under, Blocks.SAND.defaultBlockState());
         Skills.tick(p);
         near(h, 0.14F, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), "roadrunner on sand");
-        near(h, 18, p.getMaxHealth(), "roadrunner health");
+        near(h, 19, p.getMaxHealth(), "roadrunner health");
         wear(p, "goety:slime_servant");
         fresh(p, 20);
         p.causeFallDamage(12, 1, p.damageSources().fall());
@@ -822,7 +822,7 @@ public class CardTests {
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200));
         check(h, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration() == 220, "good effect: " + p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration());
         p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
-        check(h, p.getEffect(MobEffects.WEAKNESS).getDuration() == 220, "bad effect: " + p.getEffect(MobEffects.WEAKNESS).getDuration());
+        check(h, p.getEffect(MobEffects.WEAKNESS).getDuration() == 210, "bad effect: " + p.getEffect(MobEffects.WEAKNESS).getDuration());
         p.removeAllEffects();
         wear(p, "iceandfire:dread_knight", "alexsmobs:komodo_dragon");
         p.setHealth(10);

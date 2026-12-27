@@ -69,6 +69,13 @@ final class Conds {
         return true;
     }
 
+    /** How much of the rule there is: its level, and half of it if it has to do without something it likes. */
+    static double scale(Rule r, Player p, SoulData d, LivingEntity t) {
+        double all = r.scale(d.level(r.card()));
+        for (Rule.Cond c : r.softs()) if (c.name().startsWith("t.") && t == null || check(c.name(), r.card(), p, d, t) == c.not()) return all * Balance.PART;
+        return all;
+    }
+
     private static boolean since(long time, long now, int ticks) {
         return now - time <= ticks;
     }
@@ -182,6 +189,7 @@ final class Conds {
             case "lv10" -> p.experienceLevel >= 10;
             case "lv15" -> p.experienceLevel >= 15;
             case "home" -> home(p);
+            case "mimicking" -> v.on("mimic", now);
             default -> Vanilla.check(name, card, p, d, now);
         };
     }
@@ -285,6 +293,7 @@ final class Conds {
             case "magma" -> s.is(Items.MAGMA_CREAM);
             case "glow" -> s.is(Items.GLOWSTONE_DUST) || s.is(Items.GLOWSTONE) || s.is(Items.GLOW_BERRIES);
             case "iron" -> s.is(Items.IRON_INGOT);
+            case "else" -> java.util.stream.Stream.of("goldapple", "blaze", "sugar", "rabbit", "magma", "glow", "iron").noneMatch(n -> offhand(n, s));
             default -> throw new IllegalArgumentException("no condition off." + name);
         };
     }

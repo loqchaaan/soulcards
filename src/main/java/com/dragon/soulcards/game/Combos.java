@@ -164,7 +164,7 @@ final class Combos {
             for (LivingEntity e : near(p, t.getBoundingBox().getCenter(), 3, t)) Skills.freshDamage(p, e, amount / 2);
             found(p, d, Combo.FROST_STATUE);
         }
-        if (d.has(Combo.TWO_LOADS) && bag(d) > 0 && Vanilla.share("packatk", p, d.live, now) > 0) found(p, d, Combo.TWO_LOADS);
+        if (d.has(Combo.TWO_LOADS) && bag(d) > 0 && Vanilla.share("packatk", p, d.live, now) >= 0.5) found(p, d, Combo.TWO_LOADS);
     }
 
     /** Snow golem and magma cube: snow on someone who burns. */

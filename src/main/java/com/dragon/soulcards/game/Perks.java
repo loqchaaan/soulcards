@@ -65,7 +65,7 @@ public final class Perks {
     public static double sum(Player p, SoulData d, String stat, LivingEntity t) {
         double out = 0;
         for (Card c : d.slots) if (c != null) for (Rule r : c.rules) for (Rule.Stat s : r.stats())
-            if (s.name().equals(stat) && Conds.all(r, p, d, t)) out += s.value() * r.scale(d.level(c));
+            if (s.name().equals(stat) && Conds.all(r, p, d, t)) out += s.value() * Conds.scale(r, p, d, t);
         return out;
     }
 
@@ -74,7 +74,7 @@ public final class Perks {
     }
 
     public static boolean has(Player p, SoulData d, String stat) {
-        for (Card c : d.slots) if (c != null) for (Rule r : c.rules) for (Rule.Stat s : r.stats()) if (s.name().equals(stat) && Conds.all(r, p, d, null)) return true;
+        for (Card c : d.slots) if (c != null) for (Rule r : c.rules) for (Rule.Stat s : r.stats()) if (s.name().equals(stat) && r.scale(d.level(c)) != 0 && Conds.all(r, p, d, null)) return true;
         return false;
     }
 
@@ -96,7 +96,7 @@ public final class Perks {
                 case "growth", "rage" -> true;
                 default -> false;
             } || !Conds.all(r, p, d, t)) continue;
-            double x = s.value() * r.scale(d.level(r.card())) / 100;
+            double x = s.value() * Conds.scale(r, p, d, t) / 100;
             switch (n) {
                 case "atk", "shot" -> {
                     if (x > 0) up = Math.max(up, x);
@@ -172,7 +172,7 @@ public final class Perks {
                 default -> -1;
             };
             if (i < 0 || !Conds.all(r, p, d, null)) continue;
-            double x = s.value() * r.scale(d.level(r.card()));
+            double x = s.value() * Conds.scale(r, p, d, null);
             switch (s.name()) {
                 case "armorally" -> x *= Math.min(3, Conds.meet(p, d, now).allies);
                 case "armorby" -> x *= material(p);
@@ -412,7 +412,8 @@ public final class Perks {
             v.wasFlying = true;
         }
         if (has(p, d, "climb") && !p.onGround() && Math.abs(v.dy) < 0.4 && v.dy > -0.05 && Skills.touchingWall(p)) p.resetFallDistance();
-        if (has(p, d, "wet") && p.isInWaterOrRain() && every(p, 40) && !p.getAbilities().invulnerable && p.getHealth() > 1.5) p.hurt(p.damageSources().magic(), 1);
+        double wet = sum(p, d, "wet");
+        if (wet > 0 && p.isInWater() && every(p, wet < 1 ? 80 : 40) && !p.getAbilities().invulnerable && p.getHealth() > 1.5) p.hurt(p.damageSources().magic(), 1);
         if (has(p, d, "bees") && every(p, 60)) for (Bee b : p.level().getEntitiesOfClass(Bee.class, p.getBoundingBox().inflate(12))) if (!b.hasStung() && b.getTarget() == null && p.canBeSeenAsEnemy()) b.setTarget(p);
 
         double pick = sum(p, d, "pick");
@@ -424,7 +425,7 @@ public final class Perks {
         }
         double plates = sum(p, d, "plates");
         if (plates > 0) {
-            if (p.isInWaterOrRain()) v.plates = 0;
+            if (p.isInWater()) v.plates = 0;
             else if (v.plates < 4 && every(p, 120)) {
                 v.plates++;
                 Souls.syncState(p);
@@ -441,12 +442,7 @@ public final class Perks {
             if (fish > 0 && p.fishing.timeUntilLured > 21 && p.getRandom().nextDouble() < fish / 100) p.fishing.timeUntilLured--;
         }
         if (p.isInLava()) fire(p, d, "burned", null);
-        // the wings of the vampire bat fold up in the sun
-        if (d.biteUntil > now && Skills.inDaylight(p)) {
-            d.biteUntil = 0;
-            Souls.syncState(p);
-        }
-        if (now % 10 == 0 && has(p, d, "deadsmell")) for (net.minecraft.world.entity.Mob m : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(24), m -> m.getTarget() == p && takesForDead(p, d, m))) {
+        if (now % 10 == 0 && (has(p, d, "deadsmell") || has(p, d, "deadsmell.far"))) for (net.minecraft.world.entity.Mob m : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(24), m -> m.getTarget() == p && takesForDead(p, d, m))) {
             m.setTarget(null);
             m.getNavigation().stop();
         }
@@ -598,9 +594,9 @@ public final class Perks {
         v.absorption = p.getAbsorptionAmount();
     }
 
-    /** A zombie that takes the player for one of its own: until the player has hurt it. */
+    /** A zombie that takes the player for one of its own: until the player has hurt it. In the sun it sees from close by who that is. */
     static boolean takesForDead(ServerPlayer p, SoulData d, LivingEntity e) {
-        return Conds.isZombie(e) && !PROVOKED.getOrDefault(e, java.util.Set.of()).contains(p.getUUID()) && has(p, d, "deadsmell");
+        return Conds.isZombie(e) && !PROVOKED.getOrDefault(e, java.util.Set.of()).contains(p.getUUID()) && (has(p, d, "deadsmell") || e.distanceTo(p) > 8 && has(p, d, "deadsmell.far"));
     }
 
     private static final java.util.Map<LivingEntity, java.util.Set<UUID>> PROVOKED = new java.util.WeakHashMap<>();

@@ -98,6 +98,23 @@ public class SpecTests {
         run(h, new SpecVanilla(h, SoulTests.player(h), 5), 65);
     }
 
+    /** By itself: it changes day and night as well. */
+    @BeforeBatch(batch = "weak")
+    public static void beforeWeak(ServerLevel level) {
+        before(level);
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "weak")
+    public static void afterWeak(ServerLevel level) {
+        after(level);
+    }
+
+    @GameTest(template = "empty", batch = "weak", timeoutTicks = 40000)
+    public static void weaknesses(GameTestHelper h) {
+        SpecWeak s = new SpecWeak(h, SoulTests.player(h));
+        run(h, s, new java.util.HashSet<>(s.covered).size());
+    }
+
     @GameTest(template = "empty", batch = "combos", timeoutTicks = 40000)
     public static void combosAndResonances(GameTestHelper h) {
         SpecCombos s = new SpecCombos(h, SoulTests.player(h), 6);

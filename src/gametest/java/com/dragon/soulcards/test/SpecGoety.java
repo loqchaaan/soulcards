@@ -101,15 +101,15 @@ class SpecGoety extends Spec {
             took(by(t), 8);
             yes(took(by(t), 5) > 5.5, "after it broke");
         }).then(105, () -> eq(5, took(by(t), 5), "5 s later"));
-        // ときどき小さなウォートリングが飛び出して戦い、戻ってくると自分が回復する / 近くで殴る攻撃力-15%
+        // ときどき小さなウォートリングが飛び出して戦い、戻ってくると自分が回復する / 近くで殴る攻撃力-8%（Lv.3でなくなる）
         c("goety:warlock", () -> {
-            eq(4.25, hit(5), "attack");
+            eq(4.6, hit(5), "attack");
             t.setHealth(24);
             p.setHealth(10);
         }).then(40, () -> yes(missing(t) > 0 && p.getHealth() > 10, "wartling did " + missing(t) + ", healed to " + p.getHealth()));
-        // 悪い効果を受けた時、ときどきその効果を近くの敵へ移す / 最大体力ハート1個ぶん減少
+        // 悪い効果を受けた時、ときどきその効果を近くの敵へ移す / 最大体力ハート半分減少（Lv.3でなくなる）
         c("goety:wartling", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             n = 0;
         });
         for (int i = 0; i < 1; i++) c2("goety:wartling", 14, () -> {
@@ -221,14 +221,14 @@ class SpecGoety extends Spec {
             yes(t.getTicksFrozen() > 0, "not cold");
             eq(6, hit(5), "a frozen enemy");
         });
-        // 攻撃で火とウィザーを短く与える / 水の中では能力なし
+        // 攻撃で火とウィザーを短く与える / 水の中では効果が半分
         c("goety:hellhound", () -> {
             hit(1);
             yes(t.isOnFire() && t.hasEffect(MobEffects.WITHER), "no fire or wither");
             instead(EntityType.VINDICATOR);
             water();
             hit(1);
-            no(t.hasEffect(MobEffects.WITHER), "works in water");
+            has(t, MobEffects.WITHER, 1, "in water");
         });
         // 殴った敵がけいれんする。雷のダメージ-50% / 水の中で受けるダメージ+20%
         c("goety:frayed", () -> {
@@ -284,7 +284,7 @@ class SpecGoety extends Spec {
             p.deathTime = 0;
             mayDie = false;
         });
-        // 体力が減っているほど斧の威力が上がる / 斧以外の武器では能力なし
+        // 体力が減っているほど斧の威力が上がる / 斧以外の武器では効果が半分
         c("goety:zombie_vindicator", () -> {
             hold(Items.IRON_AXE);
             eq(5, hit(5), "in good health");
@@ -294,9 +294,9 @@ class SpecGoety extends Spec {
             yes(n > 5.3 && hit(5) > n + 0.3, "at 12 life " + n + ", at 4 " + hit(5));
             hold(Items.IRON_SWORD);
             p.setHealth(4);
-            eq(5, hit(5), "sword");
+            eq(6, hit(5), "sword");
         });
-        // クロスボウの矢が味方をすり抜け、敵にだけ当たる / 弓では能力なし  (the arrow itself: CardTests.effectsAndFood)
+        // クロスボウの矢が味方をすり抜け、敵にだけ当たる / 弓では、すり抜けるのは2本に1本くらい  (the arrow itself: CardTests.effectsAndFood)
         c("goety:skeleton_pillager", () -> {
             eq(0, Probe.sum(p, "phasearrow"), "without a crossbow");
             hold(Items.BOW);
@@ -304,9 +304,9 @@ class SpecGoety extends Spec {
             hold(Items.CROSSBOW);
             yes(Probe.sum(p, "phasearrow") > 0, "with a crossbow");
         });
-        // 体力が2割を切った敵（ボスを除く）を一撃で倒すことがある / 体力満タンの敵へのダメージ-10%
+        // 体力が2割を切った敵（ボスを除く）を一撃で倒すことがある / 体力満タンの敵へのダメージ-5%（Lv.3でなくなる）
         c("goety:reaper", () -> {
-            eq(4.5, hit(5), "full health");
+            eq(4.75, hit(5), "full health");
             int slain = 0;
             for (int i = 0; i < 60; i++) {
                 Mob z = foe(EntityType.VINDICATOR, 5, 3);
@@ -388,9 +388,9 @@ class SpecGoety extends Spec {
             use();
             yes(p.getHealth() > 11 && items(Items.BONE) == 0, "with a bone " + p.getHealth());
         });
-        // 攻撃のあと、ときどき糸玉が飛んで敵を足止めする / 足止めしていない敵へのダメージ-10%
+        // 攻撃のあと、ときどき糸玉が飛んで敵を足止めする / 足止めしていない敵へのダメージ-5%（Lv.3でなくなる）
         c("goety:web_spider", () -> {
-            eq(4.5, hit(5), "a free enemy");
+            eq(4.75, hit(5), "a free enemy");
             for (int i = 0; i < 12; i++) {
                 again();
                 hit(1);
@@ -399,16 +399,16 @@ class SpecGoety extends Spec {
             yes(stuck(t), "not held");
             eq(5, hit(5), "a held one");
         });
-        // 動けない敵へ向かう時に速くなり、ダメージ+25% / 動ける敵には能力なし
+        // 動けない敵へ向かう時に速くなり、ダメージ+25% / 動ける敵には、ダメージ+10%だけになる
         c("goety:web_spider_servant", () -> {
             eq(1, speed(), "towards a free enemy");
-            eq(5, hit(5), "a free enemy");
+            eq(5.5, hit(5), "a free enemy");
             t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 4));
             tick(1);
             yes(speed() > 1.1, "towards a held one");
             eq(6.25, hit(5), "a held one");
         });
-        // 鈍足中の敵を殴ると凍らせる / 先に鈍足を与えないと効かない
+        // 鈍足中の敵を殴ると凍らせる / 鈍足でない敵には、まず2秒の鈍足だけが付く
         c("goety:icy_spider_servant", () -> {
             hit(1);
             eq(0, t.getTicksFrozen(), "a quick enemy");
@@ -416,9 +416,9 @@ class SpecGoety extends Spec {
             hit(1);
             yes(t.getTicksFrozen() > 0, "a slow one doesn't freeze");
         });
-        // 攻撃を振ると骨のかけらが飛ぶ / 近くの敵へのダメージ-10%
+        // 攻撃を振ると骨のかけらが飛ぶ / 近くの敵へのダメージ-5%（Lv.3でなくなる）
         c("goety:bone_spider", () -> {
-            eq(4.5, hit(5), "a near enemy");
+            eq(4.75, hit(5), "a near enemy");
             Probe.reset(p);
             t.setPos(at(7, 0, 0));
             t.setHealth(24);
@@ -433,9 +433,9 @@ class SpecGoety extends Spec {
             eq(0, took(shotBy(t), 5), "after 12 s");
             for (int i = 0; i < 3; i++) lost(by(t), 0.1F);
         }).then(250, () -> eq(5, took(shotBy(t), 5), "12 s later, but hit three times"));
-        // 攻撃で毒を与える / 最大体力ハート1個ぶん減少
+        // 攻撃で毒を与える / 最大体力ハート半分減少（Lv.3でなくなる）
         c("goety:cave_spider_servant", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             hit(1);
             yes(t.hasEffect(MobEffects.POISON), "no poison");
         });
@@ -446,7 +446,7 @@ class SpecGoety extends Spec {
             hit(1);
             yes(t.hasEffect(MobEffects.POISON) && (t.getEffect(MobEffects.POISON).getAmplifier() > 0 || t.getEffect(MobEffects.POISON).getDuration() >= 120), "no strong poison");
         });
-        // 倒れる時、子グモが3匹飛び出して敵を襲う / ふだんは効果なし
+        // 倒れる時、子グモが3匹飛び出して敵を襲う / 倒れるまでは、体力が3割を切った時に1匹出るだけ（2分に1回）
         c("goety:spider_egg", () -> {
             hit(1);
             lost(by(t), 1);
@@ -454,14 +454,14 @@ class SpecGoety extends Spec {
             no(die(), "doesn't die");
             eq(3, Probe.pals(p, "spider"), "spiderlings");
         }).then(80, () -> yes(missing(t) >= 4, "they did " + missing(t)));
-        // ときどき、倒した敵の場所から従者のゾンビか骸骨が起き上がる / 自分で殴る攻撃力-15%
+        // ときどき、倒した敵の場所から従者のゾンビか骸骨が起き上がる / 自分で殴る攻撃力-8%（Lv.3でなくなる）
         c("goety:necromancer", () -> {
-            eq(4.25, hit(5), "attack");
+            eq(4.6, hit(5), "attack");
             t.setHealth(24);
             for (int i = 0; i < 40 && Probe.pals(p, "bone") == 0; i++) kill();
             eq(1, Probe.pals(p, "bone"), "risen");
         }).then(120, () -> yes(missing(t) >= 2, "it did " + missing(t)));
-        // 味方とペットの攻撃力と体力が上がる / 味方がいないと能力なし
+        // 味方とペットの攻撃力と体力が上がる / 味方がいないと、自分の攻撃力+5%だけになる
         c("goety:necromancer_servant", () -> a = friend(1, 2)).then(105, () -> {
             yes(a.hasEffect(MobEffects.DAMAGE_BOOST), "no stronger");
             yes(a.getAbsorptionAmount() > 0 || a.getMaxHealth() > 20, "no more life");
@@ -491,7 +491,7 @@ class SpecGoety extends Spec {
             hit(1);
             t.setHealth(24);
         }).then(12, () -> yes(missing(t) > 0 && missing(t) < n, "in the desert " + missing(t) + ", else " + n));
-        // 草や葉の近くで傷がゆっくり治る / 砂漠とネザーでは能力なし
+        // 草や葉の近くで傷がゆっくり治る / 砂漠とネザーでは、回復の速さが半分
         c("goety:mossy_necromancer_servant", () -> p.setHealth(10)).then(150, () -> {
             eq(10, p.getHealth(), "on bare stone");
             fill(Blocks.GRASS_BLOCK, -1);
@@ -499,7 +499,7 @@ class SpecGoety extends Spec {
             yes(p.getHealth() > 11, "on grass " + p.getHealth());
             biome("desert");
             p.setHealth(10);
-        }).then(150, () -> eq(10, p.getHealth(), "in the desert"));
+        }).then(150, () -> eq(11, p.getHealth(), "in the desert"));
         // 使うと、周りにトライデントが降りそそぐ / 水や雨のない場所では本数が半分
         c("goety:drowned_necromancer_servant", () -> {
             for (int i = 0; i < 6; i++) foe(EntityType.VINDICATOR, 1 + i, i % 2 == 0 ? 1.5 : -1.5);
@@ -554,7 +554,7 @@ class SpecGoety extends Spec {
             for (int i = 0; i < 30; i++) hit(0.1F);
             yes(hit(6) > n * 1.2, "with armor " + n + ", later " + hit(6));
         });
-        // 防具がそろっていると、受けるダメージ-15% / 防具が1つでも欠けると能力なし
+        // 防具がそろっていると、受けるダメージ-15% / 防具が1つでも欠けると効果が半分
         c("goety:haunted_armor_servant", () -> {
             EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
             Item[] leather = {Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS};
@@ -562,16 +562,16 @@ class SpecGoety extends Spec {
             // magic doesn't care about the armor itself
             eq(8.5, took(p.damageSources().magic(), 10), "all four");
             p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-            eq(10, took(p.damageSources().magic(), 10), "one missing");
+            eq(9.25, took(p.damageSources().magic(), 10), "one missing");
         });
-        // ときどき壁を抜けるどくろが飛び、敵に当たって爆発する / 最大体力ハート1個ぶん減少
+        // ときどき壁を抜けるどくろが飛び、敵に当たって爆発する / 最大体力ハート半分減少（Lv.3でなくなる）
         c("goety:haunted_skull", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             a = foe(EntityType.VINDICATOR, 3, 1);
         }).then(40, () -> yes(missing(t) > 0 && missing(a) > 0, "no blast: " + missing(t) + ", " + missing(a)));
-        // 近くの敵の足をときどき引っぱって遅くする / 移動速度-5%
-        c("goety:haunt", () -> eq(0.95, speed(), "speed")).then(12, () -> yes(t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "not slower"));
-        // ダッシュ攻撃の時、敵の目の前にワープする / 水に触れるとダメージ
+        // 近くの敵の足をときどき引っぱって遅くする / 移動速度-3%（Lv.3でなくなる）
+        c("goety:haunt", () -> eq(0.97, speed(), "speed")).then(12, () -> yes(t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "not slower"));
+        // ダッシュ攻撃の時、敵の目の前にワープする / 水の中に入るとダメージ
         c("goety:watchling", () -> {
             t.setPos(at(8, 0, 0));
             look(0, 3);
@@ -582,7 +582,7 @@ class SpecGoety extends Spec {
             yes(dist() < 2.5, "still " + dist() + " away");
             rain();
         }).then(100, this::hurtByWater);
-        // 味方が殴られると、その敵のそばへワープできる / 水に触れるとダメージ
+        // 味方が殴られると、その敵のそばへワープできる / 水の中に入るとダメージ
         c("goety:watchling_servant", () -> {
             a = friend(7, 0);
             t.setPos(at(8.5, 0, 0));
@@ -590,9 +590,9 @@ class SpecGoety extends Spec {
             yes(dist() < 3, "still " + dist() + " away");
             rain();
         }).then(100, this::hurtByWater);
-        // 攻撃を振ると、熱い粘液が3発飛ぶ / 5マス以内の敵へのダメージ-20%。水が苦手
+        // 攻撃を振ると、熱い粘液が3発飛ぶ / 5マス以内の敵へのダメージ-10%（Lv.3でなくなる）。水が苦手
         c("goety:blastling", () -> {
-            eq(4, hit(5), "a near enemy");
+            eq(4.5, hit(5), "a near enemy");
             Probe.reset(p);
             t.setPos(at(4, 0, 0));
             t.setHealth(24);
@@ -603,9 +603,9 @@ class SpecGoety extends Spec {
             yes(missing(t) >= 3 && t.isOnFire(), "slime did " + missing(t));
             rain();
         }).then(100, this::hurtByWater);
-        // 敵から離れているほど、飛び道具の威力が上がる / 近いと効果なし。水が苦手
+        // 敵から離れているほど、飛び道具の威力が上がる / 近くの敵には、威力+10%だけになる。水が苦手
         c("goety:blastling_servant", () -> {
-            eq(5, arrow(t, 5, false), "near");
+            eq(5.5, arrow(t, 5, false), "near");
             t.setPos(at(10, 0, 0));
             n = arrow(t, 5, false);
             t.setPos(at(18, 0, 0));
@@ -653,7 +653,7 @@ class SpecGoety extends Spec {
             a.discard();
             rain();
         }).then(100, this::hurtByWater);
-        // 逃げる敵を殴ると、足が止まる / 向かってくる敵には効かない。水が苦手
+        // 逃げる敵を殴ると、足が止まる / 逃げていない敵には、1秒の鈍足だけになる。水が苦手
         c("goety:snareling_servant", () -> {
             step(t, -0.2);
             hit(1);
@@ -663,9 +663,9 @@ class SpecGoety extends Spec {
             yes(stone(t), "one that runs away");
             rain();
         }).then(100, this::hurtByWater);
-        // エンダーの瞳を持っていると、飛び道具と魔法のダメージ-30% / 瞳を持っていないと能力なし。水が苦手
+        // エンダーの瞳を持っていると、飛び道具と魔法のダメージ-30% / 瞳を持っていないと効果が半分。水が苦手
         c("goety:endersent", () -> {
-            eq(10, took(shotBy(t), 10), "without the eye");
+            eq(8.5, took(shotBy(t), 10), "without the eye");
             p.getInventory().setItem(20, new ItemStack(Items.ENDER_EYE));
             eq(7, took(shotBy(t), 10), "arrow");
             eq(7, took(p.damageSources().magic(), 10), "magic");
@@ -686,27 +686,28 @@ class SpecGoety extends Spec {
             eq(4, took(by(t), 4), "from near");
             rain();
         }).then(100, this::hurtByWater);
-        // 攻撃すると、ときどき小さなヴェックスが一緒に突っ込む / 最大体力ハート1個ぶん減少
+        // 攻撃すると、ときどき小さなヴェックスが一緒に突っ込む / 最大体力ハート半分減少（Lv.3でなくなる）
         c("goety:vex_servant", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             for (int i = 0; i < 12; i++) {
                 again();
                 hit(0.1F);
             }
         }).then(30, () -> yes(missing(t) >= 3, "the vex did " + missing(t)));
-        // ときどき、壁を抜ける弾が敵を追いかける / 体力が3割を切ると出なくなる
+        // ときどき、壁を抜ける弾が敵を追いかける / 体力が3割を切ると威力が半分
         c("goety:irk", () -> {
             Probe.forgetWaitingOnly(p);
         }).then(40, () -> {
             yes(missing(t) >= 3, "the shot did " + missing(t));
-            t.setHealth(24);
             p.setHealth(5);
-        }).then(200, () -> eq(0, missing(t), "badly hurt"));
-        // ペットか味方が倒れると、自分が大きく回復する / 味方がいないと能力なし
+            Probe.forgetWaitingOnly(p);
+            t.setHealth(24);
+        }).then(60, () -> eq(2, missing(t), "badly hurt"));
+        // ペットか味方が倒れると、自分が大きく回復する / 味方がいないと、敵を倒した時にハート半分回復するだけになる（10秒に1回）
         c("goety:irk_servant", () -> {
             p.setHealth(4);
             kill();
-            eq(4, p.getHealth(), "when an enemy dies");
+            eq(5, p.getHealth(), "when an enemy dies");
             a = friend(1, 2);
             a.hurt(by(t), 100);
             n = p.getHealth();
@@ -723,18 +724,18 @@ class SpecGoety extends Spec {
             yes(items(Items.CARROT) > 0, "no harvest");
             eq(5, hit(5), "attack");
         });
-        // 殴った敵を弱らせ（空腹）、日光のダメージを受けない / 水の中では能力なし
+        // 殴った敵を弱らせ（空腹）、日光のダメージを受けない / 水の中では効果が半分
         c("goety:husk_servant", () -> {
             hit(1);
             yes(t.hasEffect(MobEffects.WEAKNESS), "not weaker");
             t.removeAllEffects();
             water();
             hit(1);
-            hasnt(t, MobEffects.WEAKNESS, "in water the enemy");
+            has(t, MobEffects.WEAKNESS, 2.5, "in water the enemy");
         });
-        // 水中で息が続き、トライデントの威力が上がる / 陸では攻撃力-5%
+        // 水中で息が続き、トライデントの威力が上がる / 陸では攻撃力-3%（Lv.3でなくなる）
         c("goety:drowned_servant", () -> {
-            eq(4.75, hit(5), "on land");
+            eq(4.85, hit(5), "on land");
             water();
             eq(5, hit(5), "in water, bare hand");
             hold(Items.TRIDENT);
@@ -753,18 +754,18 @@ class SpecGoety extends Spec {
             s.shoot(1, 0, 0, 1.5F, 0);
             level.addFreshEntity(s);
         }).then(8, () -> yes(missing(t) > 0 && t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "the snowball did " + missing(t)));
-        // 殴った敵に毒を与える / 雪の中では能力なし
+        // 殴った敵に毒を与える / 雪の中では効果が半分
         c("goety:jungle_zombie_servant", () -> {
             hit(1);
             yes(t.hasEffect(MobEffects.POISON), "no poison");
             t.removeAllEffects();
             biome("snowy_plains");
             hit(1);
-            hasnt(t, MobEffects.POISON, "in the snow the enemy");
+            has(t, MobEffects.POISON, 1.5, "in the snow the enemy");
         });
-        // 吹き飛ばされず、強い攻撃で敵を押し返す。盾の耐久が減りにくい / 移動速度-10%
+        // 吹き飛ばされず、強い攻撃で敵を押し返す。盾の耐久が減りにくい / 移動速度-5%（Lv.3でなくなる）
         c("goety:blackguard_servant", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             p.knockback(1, 1, 0);
             eq(0, push(p), "knockback");
             t.setDeltaMovement(0, 0, 0);
@@ -778,9 +779,9 @@ class SpecGoety extends Spec {
             }
             between(30, 75, spared, "shield spared of 100");
         });
-        // 防御力が上がり、体力が減るほど硬くなる / 移動速度-15%
+        // 防御力が上がり、体力が減るほど硬くなる / 移動速度-8%（Lv.3でなくなる）
         c("goety:blackguard_variant_servant", () -> {
-            eq(0.85, speed(), "speed");
+            eq(0.92, speed(), "speed");
             yes(armorChange() > 1, "armor");
             p.setHealth(20);
             n = lost(by(t), 4);
@@ -815,7 +816,7 @@ class SpecGoety extends Spec {
             arrow(t, 1, false);
             yes(t.hasEffect(MobEffects.POISON), "no poison");
         });
-        // 水の中でも矢がまっすぐ飛び、威力が落ちない / 陸ではクロスボウの装填が遅い
+        // 水の中でも矢がまっすぐ飛び、威力が落ちない / 陸ではクロスボウの装填が少し遅い（Lv.3でなくなる）
         c("goety:sunken_skeleton_servant", () -> {
             hold(Items.CROSSBOW);
             yes(Probe.sum(p, "draw") < 0, "crossbow on land");
@@ -832,16 +833,16 @@ class SpecGoety extends Spec {
             double plain = level.getEntity((int) n) == null ? 0 : level.getEntity((int) n).position().distanceTo(v);
             yes(m > plain * 1.4, "in 6 ticks " + m + " blocks, without the card " + plain);
         });
-        // 武器を持ちかえた直後の一撃が強い / 同じ武器を使い続けると能力なし
+        // 武器を持ちかえた直後の一撃が強い / 持ちかえていない間は、攻撃力+5%だけになる
         c("goety:skeleton_villager_servant", () -> {
             hold(Items.IRON_SWORD);
             yes(hit(5) > 6, "just changed");
         }).then(65, () -> {
-            eq(5, hit(5), "the same weapon");
+            eq(5.25, hit(5), "the same weapon");
             hold(Items.IRON_AXE);
             yes(hit(5) > 6, "changed again");
         });
-        // 30秒ごとに、1回だけダメージを完全に防ぐ。攻撃の範囲も広がる / 盾がない間は防御力ダウン
+        // 30秒ごとに、1回だけダメージを完全に防ぐ。攻撃の範囲も広がる / 盾がない間は防御力-2（Lv.3でなくなる）
         c("goety:vanguard_servant", () -> {
             yes(reach() > 0.2, "reach");
             eq(0, armorChange(), "armor with the shield");
@@ -849,10 +850,10 @@ class SpecGoety extends Spec {
             eq(8, took(by(t), 8), "second hit");
             yes(armorChange() < 0, "armor without the shield");
         }).then(590, () -> eq(8, took(by(t), 8), "before 30 s")).then(15, () -> eq(0, took(by(t), 8), "after 30 s"));
-        // 採掘がとても速くなり、鉱石が増えることがある / 空腹の減りが2倍
+        // 採掘がとても速くなり、鉱石が増えることがある / 空腹の減りが1.5倍（Lv.3でなくなる）
         c("goety:prisoner", () -> {
             yes(dig(Blocks.STONE) >= 1.4 && dig(Blocks.IRON_ORE) >= 1.4, "stone " + dig(Blocks.STONE) + ", ore " + dig(Blocks.IRON_ORE));
-            eq(2, hunger(), "hunger");
+            eq(1.5, hunger(), "hunger");
             hold(Items.IRON_PICKAXE);
             for (int i = 0; i < 100; i++) {
                 block(1, 0, 1, Blocks.COAL_ORE);
@@ -861,7 +862,7 @@ class SpecGoety extends Spec {
             }
             between(104, 150, items(Items.COAL), "coal of 100 ores");
         });
-        // レベルが上がるほど、全部の能力が少しずつ伸びる / はじめは攻撃力-10%
+        // レベルが上がるほど、全部の能力が少しずつ伸びる / はじめは攻撃力-5%（Lv.3でなくなる）
         c("goety:neollager", () -> {
             yes(hit(5) < 4.8, "at the start");
             p.experienceLevel = 15;
@@ -873,30 +874,30 @@ class SpecGoety extends Spec {
             yes(n > 5 && hit(5) > n, "level 15: " + n + ", level 30: " + hit(5));
             yes(m > 1 && speed() > m && armor() > 0, "speed " + m + " and " + speed() + ", armor " + armor());
         });
-        // 後ろへ下がりながら撃つと、飛び道具の威力が上がる / 近くで殴る攻撃力-10%
+        // 後ろへ下がりながら撃つと、飛び道具の威力が上がる / 近くで殴る攻撃力-5%（Lv.3でなくなる）
         c("goety:pillager_servant", () -> {
-            eq(4.5, hit(5), "attack");
+            eq(4.75, hit(5), "attack");
             eq(5, arrow(t, 5, false), "standing");
             walk(-0.2, 2);
             yes(arrow(t, 5, false) > 5.5, "going backwards");
             walk(0.2, 2);
             eq(5, arrow(t, 5, false), "going forwards");
         });
-        // 攻撃が届く距離が伸びる / 目の前の敵へのダメージ-15%
+        // 攻撃が届く距離が伸びる / 目の前の敵へのダメージ-8%（Lv.3でなくなる）
         c("goety:piker", () -> {
             yes(reach() > 0.5, "reach");
             eq(5, hit(5), "three blocks away");
             t.setPos(at(1.2, 0, 0));
-            eq(4.25, hit(5), "right in front");
+            eq(4.6, hit(5), "right in front");
         });
-        // 走って近づいてくる敵へのダメージ+30% / 自分が走っている間は能力なし
+        // 走って近づいてくる敵へのダメージ+30% / 自分が走っている間は効果が半分
         c("goety:piker_servant", () -> {
             eq(5, hit(5), "one that stands");
             step(t, -0.2);
             eq(6.5, hit(5), "one that comes");
             p.setSprinting(true);
             step(t, -0.2);
-            eq(5, hit(5), "while running");
+            eq(5.75, hit(5), "while running");
         });
         // 止まっている間、防御力が大きく上がる / 動くと元に戻る
         c("goety:imperial_guard_servant", () -> {}).then(10, () -> {
@@ -904,14 +905,14 @@ class SpecGoety extends Spec {
             walk(0.2, 2);
             eq(0, armor(), "walking");
         });
-        // 近づく敵を早めに知らせ、鳴らすと味方の足が速くなる / 自分の攻撃力-10%
+        // 近づく敵を早めに知らせ、鳴らすと味方の足が速くなる / 自分の攻撃力-5%（Lv.3でなくなる）
         c("goety:signaler_servant", () -> {
-            eq(4.5, hit(5), "attack");
+            eq(4.75, hit(5), "attack");
             a = friend(1, 2);
             use();
             yes(a.hasEffect(MobEffects.MOVEMENT_SPEED), "the horn does nothing");
         }).then(8, () -> yes(did("near"), "no warning"));
-        // 斧の威力が上がり、盾を使えなくする / 防御力が少し下がる
+        // 斧の威力が上がり、盾を使えなくする / 防御力-1（Lv.3でなくなる）
         c("goety:vindicator_servant", () -> {
             yes(armorChange() < 0, "armor");
             axe();
@@ -923,24 +924,24 @@ class SpecGoety extends Spec {
             yes(extraFood(Items.BREAD) >= 1, "bread (5)");
             eq(5, hit(5), "attack");
         });
-        // 壁に張りついて登れ、吹き飛ばされにくい / 平地では攻撃力-5%
+        // 壁に張りついて登れ、吹き飛ばされにくい / 平地では攻撃力-3%（Lv.3でなくなる）
         c("goety:mountaineer_servant", () -> {
             yes(Probe.sum(p, "climb") > 0, "can't climb"); // ClientSmoke
             p.setDeltaMovement(0, 0, 0);
             p.knockback(1, 1, 0);
             yes(push(p) < 0.75, "pushed " + push(p));
-            eq(4.75, hit(5), "on the ground");
+            eq(4.85, hit(5), "on the ground");
             p.setOnGround(false);
             eq(5, hit(5), "on the wall");
         });
-        // 溜めた一撃が周りにも当たる / 攻撃の速さ-15%
+        // 溜めた一撃が周りにも当たる / 攻撃の速さ-8%（Lv.3でなくなる）
         c("goety:crusher", () -> {
-            eq(0.85, attackSpeed(), "attack speed");
+            eq(0.92, attackSpeed(), "attack speed");
             a = foe(EntityType.VINDICATOR, 3, 2);
             hit(5);
             yes(missing(a) >= 3, "beside it " + missing(a));
         });
-        // 持ち物の耐久がゆっくり直る / 戦っている間は直らない
+        // 持ち物の耐久がゆっくり直る / 戦っている間は、直る量が半分
         c("goety:crusher_servant", () -> {
             ItemStack s = new ItemStack(Items.IRON_SWORD);
             s.setDamageValue(100);
@@ -951,8 +952,8 @@ class SpecGoety extends Spec {
             lost(by(t), 0.01F);
             if (wear++ == 0) p.getMainHandItem().setDamageValue(100);
         }, () -> {
-            eq(100, p.getMainHandItem().getDamageValue(), "wear after 30 s of fighting");
-        }).then(700, () -> between(90, 99, p.getMainHandItem().getDamageValue(), "wear after 35 s of peace"));
+            eq(97, p.getMainHandItem().getDamageValue(), "wear after 30 s of fighting");
+        }).then(700, () -> between(87, 93, p.getMainHandItem().getDamageValue(), "wear after 35 s of peace"));
         // 正面から受けるダメージ-20%、強い攻撃で敵を押し返す / 背後から受けるダメージ+20%
         c("goety:royal_guard_servant", () -> {
             eq(8, took(by(t), 10), "from the front");
@@ -963,7 +964,7 @@ class SpecGoety extends Spec {
             hit(1);
             yes(push(t) > 0.55, "push " + push(t));
         });
-        // しゃがんで攻撃すると、前方に牙が並んで生える / 近くで殴る攻撃力-20%
+        // しゃがんで攻撃すると、前方に牙が並んで生える / 近くで殴る攻撃力-10%（Lv.3でなくなる）
         c("goety:evoker_servant", () -> {
             a = foe(EntityType.VINDICATOR, 6, 0);
             swing();
@@ -973,7 +974,7 @@ class SpecGoety extends Spec {
             yes(missing(t) >= 4 && missing(a) >= 4, "fangs did " + missing(t) + " and " + missing(a));
             Probe.reset(p);
             p.setShiftKeyDown(false);
-            eq(4, hit(5), "attack");
+            eq(4.5, hit(5), "attack");
         });
         // 使うと前方に岩の柱が立ち、数秒後に爆発する / 柱が立つまで自分は動けない
         c("goety:geomancer_servant", () -> {
@@ -993,7 +994,7 @@ class SpecGoety extends Spec {
                 t.setDeltaMovement(0, 0, 0);
             }
         }).then(25, () -> yes(missing(t) >= 4 && t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "the ice did " + missing(t)));
-        // 体力が減るほど、周りの敵を凍えさせる力が強くなる / 体力満タンでは能力なし
+        // 体力が減るほど、周りの敵を凍えさせる力が強くなる / 体力満タンでは、1秒の鈍足だけになる
         c("goety:cryologer", () -> {}).then(100, () -> {
             hasnt(t, MobEffects.MOVEMENT_SLOWDOWN, "in full health the enemy");
             p.setHealth(15);
@@ -1039,13 +1040,13 @@ class SpecGoety extends Spec {
             hit(1);
             yes(p.getHealth() < 20, "in water the player is fine");
         });
-        // 逃げる敵や背中を向けた敵へのダメージ+20% / 正面からの敵へのダメージ-5%
+        // 逃げる敵や背中を向けた敵へのダメージ+20% / 正面からの敵へのダメージ-3%（Lv.3でなくなる）
         c("goety:ripper", () -> {
-            eq(4.75, hit(5), "face to face");
+            eq(4.85, hit(5), "face to face");
             turn(t, 180);
             eq(6, hit(5), "its back");
         });
-        // 肉を食べると、自分と近くのペットの体力も回復する / 肉以外の食べ物の回復量が半分
+        // 肉を食べると、自分と近くのペットの体力も回復する / 肉以外の食べ物の回復量が4分の1減る（Lv.3でなくなる）
         c("goety:ripper_servant", () -> {
             a = friend(1, 2);
             a.setHealth(5);
@@ -1057,9 +1058,9 @@ class SpecGoety extends Spec {
             yes(p.getHealth() > 12, "the player after a steak " + p.getHealth());
             yes(a.getHealth() > 7, "the pet after a steak " + a.getHealth());
             eq(0, extraFood(Items.COOKED_BEEF), "food of a steak");
-            between(-3, -2, extraFood(Items.BREAD), "food of bread (5)");
+            eq(-1, extraFood(Items.BREAD), "food of bread (5)");
         });
-        // ダッシュで敵にぶつかると、短く気絶させる / 走り出しが遅い
+        // ダッシュで敵にぶつかると、短く気絶させる / 走り出しが少し遅い（Lv.3でなくなる）
         c("goety:trampler", () -> {
             eq(1, speed(), "standing");
             p.setSprinting(true);
@@ -1092,9 +1093,9 @@ class SpecGoety extends Spec {
             die();
             eq(5, hit(5), "after dying");
         });
-        // 盾で防ぐか大ダメージを受けると、吠えて周りを吹き飛ばす / 移動速度-5%
+        // 盾で防ぐか大ダメージを受けると、吠えて周りを吹き飛ばす / 移動速度-3%（Lv.3でなくなる）
         c("goety:ravager", () -> {
-            eq(0.95, speed(), "speed");
+            eq(0.97, speed(), "speed");
             lost(by(t), 1);
             t.setDeltaMovement(0, 0, 0);
             tick(1);
@@ -1105,7 +1106,7 @@ class SpecGoety extends Spec {
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.ShieldBlockEvent(p, by(t), 5));
             yes(push(t) > 0.6, "a blocked hit " + push(t));
         });
-        // 着ている防具の素材で、追加の防御力が変わる / 防具の耐久が1.5倍減る
+        // 着ている防具の素材で、追加の防御力が変わる / 防具の耐久が少し減りやすい（Lv.3でなくなる）
         c("goety:armored_ravager", () -> {
             eq(0, armorChange(), "without armor");
             p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
@@ -1121,7 +1122,7 @@ class SpecGoety extends Spec {
             if (wear++ == 0) p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
             p.setHealth(20);
             lost(by(t), 4);
-        }, () -> between(120, 185, p.getItemBySlot(EquipmentSlot.CHEST).getDamageValue(), "wear after 100 hits (100 is normal)"));
+        }, () -> between(108, 145, p.getItemBySlot(EquipmentSlot.CHEST).getDamageValue(), "wear after 100 hits (100 is normal)"));
         // 投げた薬が、味方には良い効果だけ、敵には悪い効果だけ効く / 薬がないと能力なし
         c("goety:witch_servant", () -> {
             a = friend(3, 1);
@@ -1190,7 +1191,7 @@ class SpecGoety extends Spec {
             eat(Items.HONEY_BOTTLE);
             yes(a.getActiveEffects().isEmpty(), "shares other drinks");
         });
-        // 8マス以上走ってからの攻撃が、敵を大きく突き飛ばす / 短い距離では能力なし
+        // 8マス以上走ってからの攻撃が、敵を大きく突き飛ばす / 短い距離では効果が半分
         c("goety:twilight_goat", () -> {
             go(-5, 0, 0);
             p.setSprinting(true);
@@ -1202,11 +1203,11 @@ class SpecGoety extends Spec {
             t.setPos(at(6, 0, 0));
             walk(0.2, 40);
             hit(1);
-            yes(push(t) > 1.2 && push(t) > n * 2, "after 9 blocks " + push(t) + ", after 1 " + n);
+            yes(n > 0.7 && push(t) > 1.2 && push(t) > n * 1.4, "after 9 blocks " + push(t) + ", after 1 " + n);
         });
-        // 水中で敵を殴ると魚の影が噛みつく。敵の体力が減るほど数が増える（1〜3匹） / 陸では能力なし
+        // 水中で敵を殴ると魚の影が噛みつく。敵の体力が減るほど数が増える（1〜3匹） / 陸では威力が半分
         c("goety:snapper", () -> hit(1)).then(30, () -> {
-            eq(1, missing(t), "on land");
+            eq(2, missing(t), "on land");
             water();
             t.setHealth(24);
             more(t, 0.1F);
@@ -1220,9 +1221,13 @@ class SpecGoety extends Spec {
             t.setHealth(7.9F);
             more(t, 0.1F);
         }).then(30, () -> yes(Math.abs(m - n * 2) < 0.3 && Math.abs(7.9 - t.getHealth() - n * 3) < 0.4, "bites: healthy " + n + ", half " + m + ", weak " + (7.9 - t.getHealth())));
-        // 水中で殴った敵は、しばらく受けるダメージが2割増える / 陸では攻撃力-10%
+        // 水中で殴った敵は、しばらく受けるダメージが2割増える / 陸では続く時間が半分
         c("goety:gnasher", () -> {
-            eq(4.5, hit(5), "on land");
+            eq(5, hit(5), "first hit on land");
+            eq(6, hit(5), "second hit on land");
+        }).then(55, () -> {
+            eq(5, hit(5), "after 2.5 s on land");
+            instead(EntityType.VINDICATOR);
             water();
             eq(5, hit(5), "first hit in water");
             eq(6, hit(5), "second hit");
@@ -1247,15 +1252,15 @@ class SpecGoety extends Spec {
             water();
             t.setPos(at(5.4, 0, 0));
         }).then(100, () -> yes(missed(t) > 5, "in water, 5 blocks away: " + missed(t)));
-        // 溜めた攻撃が前方の敵全部に当たり、受けるダメージを増やす / 移動速度-5%
+        // 溜めた攻撃が前方の敵全部に当たり、受けるダメージを増やす / 移動速度-3%（Lv.3でなくなる）
         c("goety:bear_servant", () -> {
-            eq(0.95, speed(), "speed");
+            eq(0.97, speed(), "speed");
             a = foe(EntityType.VINDICATOR, 3, 1.5);
             hit(1);
             yes(missing(a) >= 2, "the one beside it " + missing(a));
             yes(Probe.slimed(t) && Probe.slimed(a), "not weaker");
         });
-        // 凍えず、寒い場所で防御力が上がる / 暑い場所では移動速度-5%
+        // 凍えず、寒い場所で防御力が上がる / 暑い場所では移動速度-3%（Lv.3でなくなる）
         c("goety:polar_bear_servant", () -> {
             frost(0);
             eq(0, armorChange(), "armor in the plains");
@@ -1263,9 +1268,9 @@ class SpecGoety extends Spec {
             biome("snowy_plains");
             yes(armorChange() > 1, "armor in the cold");
             biome("desert");
-            eq(0.95, speed(), "in the desert");
+            eq(0.97, speed(), "in the desert");
         });
-        // 溜めた一撃で敵を高く放り上げる / ネザーの外では体力が3割を切ると能力が止まる
+        // 溜めた一撃で敵を高く放り上げる / ネザーの外では、体力が3割を切ると効果が半分
         c("goety:hoglin_servant", () -> {
             hit(1);
             yes(t.getDeltaMovement().y > 0.6, "up with " + t.getDeltaMovement().y);
@@ -1281,7 +1286,7 @@ class SpecGoety extends Spec {
                 yes(t.getDeltaMovement().y > 0.6, "badly hurt in the nether");
             });
         });
-        // 燃えている間、足が速くなり、ぶつかった敵を爆発で吹き飛ばす / 燃えていないと能力なし
+        // 燃えている間、足が速くなり、ぶつかった敵を爆発で吹き飛ばす / 燃えていない間は、ぶつかった敵を押し返すだけになる
         c("goety:burning_hoglin", () -> {
             eq(1, speed(), "not burning");
             go(2.2, 0, 0);
@@ -1296,13 +1301,13 @@ class SpecGoety extends Spec {
             tick(1);
             yes(missing(t) >= 3 && push(t) > 0.3, "ram with fire " + missing(t));
         });
-        // 最初に殴った敵に印がつき、その敵へのダメージ+25%、居場所も見える / 印のない敵へのダメージ-15%
+        // 最初に殴った敵に印がつき、その敵へのダメージ+25%、居場所も見える / 印のない敵へのダメージ-8%（Lv.3でなくなる）
         c("goety:black_beast", () -> {
             hit(5);
             yes(t.hasEffect(MobEffects.GLOWING), "the prey can't be seen");
             eq(6.25, hit(5), "the prey");
             a = foe(EntityType.VINDICATOR, 3, 2);
-            eq(4.25, hit(a, 5), "another");
+            eq(4.6, hit(a, 5), "another");
             eq(6.25, hit(5), "the prey again");
         });
         // 届かない距離の敵を攻撃すると、獣の頭が飛んで噛みつく / 8秒に1回
@@ -1324,13 +1329,15 @@ class SpecGoety extends Spec {
             }
             yes(stuck(t), "not held");
         });
-        // 水中で敵を海藻にからませる / 陸では能力なし
+        // 水中で敵を海藻にからませる / 陸では効果が半分
         c("goety:wavewhisperer", () -> {
             hit(1);
-            no(stuck(t), "held on land");
+            has(t, MobEffects.MOVEMENT_SLOWDOWN, 1.5, "on land");
+            instead(EntityType.VINDICATOR);
+            Probe.reset(p);
             water();
             hit(1);
-            yes(stuck(t), "not held in water");
+            has(t, MobEffects.MOVEMENT_SLOWDOWN, 3, "in water");
         });
         // ジャンプ攻撃の着地が周りの敵にも当たる / 着地後1秒は動きが遅い。火に弱い
         c("goety:leapleaf", () -> {
@@ -1339,16 +1346,16 @@ class SpecGoety extends Spec {
             yes(missing(t) >= 3, "landing did " + missing(t));
             yes(speed() < 0.95, "speed after landing");
         }).then(25, () -> eq(1, speed(), "a second later"));
-        // 小回りがきき、攻撃が防具を少し無視する / 最大体力ハート1個ぶん減少
+        // 小回りがきき、攻撃が防具を少し無視する / 最大体力ハート半分減少（Lv.3でなくなる）
         c("goety:stone_ministrosity", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             yes(speed() > 1.02, "no nimbler");
             t.getAttribute(Attributes.ARMOR).setBaseValue(18);
             n = hit(8);
             com.dragon.soulcards.game.Souls.equip(p, 0, null);
             yes(n > hit(8) * 1.1, "through armor " + n + ", without the card " + hit(8));
         });
-        // 火のダメージを受けず、火の中で速くなる / 水の中では遅くなる
+        // 火のダメージを受けず、火の中で速くなる / 水の中では少し遅くなる（Lv.3でなくなる）
         c("goety:redstone_ministrosity", () -> {
             fire(0);
             p.setRemainingFireTicks(100);
@@ -1367,9 +1374,9 @@ class SpecGoety extends Spec {
             }
             yes(a.getTicksFrozen() > 0 && a.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "nobody freezes");
         });
-        // しゃがむと足もとに地雷をまき、踏んだ敵が爆発する（地形は壊れない） / 移動速度-5%
+        // しゃがむと足もとに地雷をまき、踏んだ敵が爆発する（地形は壊れない） / 移動速度-3%（Lv.3でなくなる）
         c("goety:redstone_golem", () -> {
-            eq(0.95, speed(), "speed");
+            eq(0.97, speed(), "speed");
             p.setShiftKeyDown(true);
         }).then(35, () -> {
             p.setShiftKeyDown(false);
@@ -1384,9 +1391,9 @@ class SpecGoety extends Spec {
             for (int i = 0; i < 12 && !did("struck"); i++) lost(by(t), 0.1F);
             yes(p.getHealth() < 20 - 0.9, "the player has " + p.getHealth());
         }).then(25, () -> t.setPos(at(0.5, 0, 0))).then(5, () -> yes(missing(t) >= 4, "mine " + missing(t)));
-        // 体が大きく硬くなり、溜めた一撃が地面を割って広がる / 移動速度-20%
+        // 体が大きく硬くなり、溜めた一撃が地面を割って広がる / 移動速度-10%（Lv.3でなくなる）
         c("goety:redstone_monstrosity", () -> {
-            eq(0.8, speed(), "speed");
+            eq(0.9, speed(), "speed");
             yes(health() > 24 && armorChange() > 1, "health " + health() + ", armor " + armorChange());
             a = foe(EntityType.VINDICATOR, 1, 4);
             hit(1);
@@ -1398,20 +1405,20 @@ class SpecGoety extends Spec {
             eq(3, Probe.pals(p, "cube"), "cubes");
             yes(took(by(t), 5) > 5.5, "right after");
         }).then(205, () -> eq(5, took(by(t), 5), "10 s after"));
-        // 倒れた時、持ち物をその場で失わず、守られた形で残す / 移動速度-10%
+        // 倒れた時、持ち物をその場で失わず、守られた形で残す / 移動速度-5%（Lv.3でなくなる）
         c("goety:grave_golem", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             ItemEntity i = drop(Items.DIAMOND, 1, 1);
             var e = new net.minecraftforge.event.entity.living.LivingDropsEvent(p, p.damageSources().generic(), new java.util.ArrayList<>(java.util.List.of(i)), 0, false);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(e);
             yes(i.isInvulnerable() && i.getAge() < 0, "burns or vanishes");
         });
-        // 溜めた攻撃で火の玉が3発飛ぶ / 水に触れるとダメージ
+        // 溜めた攻撃で火の玉が3発飛ぶ / 水の中に入るとダメージ
         c("goety:blaze_servant", () -> hit(1)).then(12, () -> {
             yes(missing(t) >= 3 && t.isOnFire(), "fireballs did " + missing(t));
             rain();
         }).then(100, this::hurtByWater);
-        // 盾が4枚まわり、1枚ごとに1回ぶんダメージを減らす。火を受けると回復する / 水に触れると盾が全部消える
+        // 盾が4枚まわり、1枚ごとに1回ぶんダメージを減らす。火を受けると回復する / 水の中に入ると盾が全部消える
         c("goety:wildfire", () -> eq(0, 0, "")).then(500, () -> {
             eq(4, Probe.plates(p), "shields");
             for (int i = 0; i < 4; i++) yes(took(by(t), 6) < 4, "hit " + (i + 1));
@@ -1426,9 +1433,9 @@ class SpecGoety extends Spec {
             water();
             eq(0, Probe.plates(p), "in water");
         });
-        // ときどき、小さな火の玉が敵へ飛ぶ / 最大体力ハート半分減少
+        // ときどき、小さな火の玉が敵へ飛ぶ / 最大体力ハート半分減少（Lv.3でなくなる）
         c("goety:mini_ghast", () -> eq(19, health(), "health")).then(40, () -> yes(missing(t) > 0 && t.isOnFire(), "no fireball"));
-        // 使うと、大きな爆発する弾を撃つ / 防御力-15%。打ち返されると大ダメージ
+        // 使うと、大きな爆発する弾を撃つ / 防御力-2（Lv.3でなくなる）。打ち返されると大ダメージ
         c("goety:ghast_servant", () -> {
             yes(armorChange() < 0, "armor");
             a = foe(EntityType.VINDICATOR, 3, 2);
@@ -1439,14 +1446,14 @@ class SpecGoety extends Spec {
             var ball = new net.minecraft.world.entity.projectile.LargeFireball(level, t, 0, 0, 0, 1);
             yes(took(p.damageSources().fireball(ball, t), 5) >= 9, "a fireball that comes back");
         });
-        // 落下のダメージを受けず、高く弾む / 攻撃力-5%
+        // 落下のダメージを受けず、高く弾む / 攻撃力-3%（Lv.3でなくなる）
         c("goety:slime_servant", () -> {
-            eq(4.75, hit(5), "attack");
+            eq(4.85, hit(5), "attack");
             land(12);
             eq(20, p.getHealth(), "a fall");
             yes(Probe.sum(p, "jump") > 0, "no higher jumps"); // ClientSmoke
         });
-        // 溶岩の上でも弾み、火のダメージ-50% / 水の中で弱くなる
+        // 溶岩の上でも弾み、火のダメージ-50% / 水の中では攻撃力-5%（Lv.3でなくなる）
         c("goety:magma_cube_servant", () -> {
             fire(0.5);
             yes(Probe.sum(p, "lavawalk") > 0 && Probe.sum(p, "jump") > 0, "sinks in lava"); // ClientSmoke
@@ -1454,7 +1461,7 @@ class SpecGoety extends Spec {
             water();
             yes(hit(5) < 4.8, "in water");
         });
-        // 息が2倍続き、近くの味方の息も回復する / 乾いた場所では防御力ダウン
+        // 息が2倍続き、近くの味方の息も回復する / 乾いた場所では防御力-1（Lv.3でなくなる）
         c("goety:tropical_slime_servant", () -> {
             eq(0, armorChange(), "armor in the plains");
             a = friend(1, 2);
@@ -1476,10 +1483,10 @@ class SpecGoety extends Spec {
             pig.setTarget(p);
             yes(pig.getTarget() != p, "piglins attack");
         });
-        // 金の武器の威力と丈夫さが大きく上がる / 金以外の武器では能力なし
+        // 金の武器の威力と丈夫さが大きく上がる / 金以外の武器では、威力の上がり方が半分
         c("goety:zpiglin_brute_servant", () -> {
             hold(Items.IRON_SWORD);
-            eq(5, hit(5), "iron");
+            eq(5.75, hit(5), "iron");
             hold(Items.GOLDEN_SWORD);
             eq(6.5, hit(5), "gold");
             p.getMainHandItem().setDamageValue(0);
@@ -1525,18 +1532,18 @@ class SpecGoety extends Spec {
             fire(1.25);
             lost(by(t), 1);
         }).then(25, () -> yes(missing(t) >= 4 && t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "the ice did " + missing(t)));
-        // 悪い効果が続く時間-40%。殴ってきた敵を凍えさせる / 良い効果も20%短くなる
+        // 悪い効果が続く時間-40%。殴ってきた敵を凍えさせる / 良い効果も10%短くなる（Lv.3でなくなる）
         c("goety:bound_cryologer", () -> {
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1000));
             eq(600, p.getEffect(MobEffects.WEAKNESS).getDuration(), "bad");
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1000));
-            eq(800, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration(), "good");
+            eq(900, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration(), "good");
             lost(by(t), 1);
             yes(t.getTicksFrozen() > 0, "not cold");
         });
-        // ゆっくり落ち、空中で方向を変えられる / 地上では攻撃力-5%
+        // ゆっくり落ち、空中で方向を変えられる / 地上では攻撃力-3%（Lv.3でなくなる）
         c("goety:bound_wind_caller", () -> {
-            eq(4.75, hit(5), "on the ground");
+            eq(4.85, hit(5), "on the ground");
             yes(Probe.sum(p, "airsteer") > 0, "no turns in the air"); // ClientSmoke
             falling(8, 4);
             yes(p.hasEffect(MobEffects.SLOW_FALLING), "falls fast");
@@ -1558,17 +1565,21 @@ class SpecGoety extends Spec {
         });
         // 近くの敵が、少しずつ毒のダメージを受ける / 火のダメージ+30%
         c("goety:insect_swarm", () -> fire(1.3)).then(80, () -> yes(t.hasEffect(MobEffects.POISON) && missing(t) > 0, "no poison: " + missing(t)));
-        // 敵を倒すと、短い間だけ繭の殻（追加体力）がつく / 移動速度-5%
+        // 敵を倒すと、短い間だけ繭の殻（追加体力）がつく / 移動速度-3%（Lv.3でなくなる）
         c("goety:carrion_maggot", () -> {
-            eq(0.95, speed(), "speed");
+            eq(0.97, speed(), "speed");
             kill();
             yes(p.getAbsorptionAmount() > 1, "no cocoon");
         }).then(320, () -> eq(0, p.getAbsorptionAmount(), "still there after 16 s"));
-        // 敵を倒すと、うじ虫が生まれて一緒に戦う（最大3匹） / 倒すまでは能力なし
+        // 敵を倒すと、うじ虫が生まれて一緒に戦う（最大3匹） / 敵を倒さずに出せるのは、溜めた攻撃での短い1匹だけ（15秒に1回）
         c("goety:carrion_fly", () -> {
             eq(0, Probe.pals(p, "maggot"), "at first");
+            hit(1);
+            eq(1, Probe.pals(p, "maggot"), "after a strong hit");
+            hit(1);
+            eq(1, Probe.pals(p, "maggot"), "after another right away");
             kill();
-            eq(1, Probe.pals(p, "maggot"), "after a kill");
+            eq(2, Probe.pals(p, "maggot"), "after a kill");
             for (int i = 0; i < 5; i++) kill();
             eq(3, Probe.pals(p, "maggot"), "after six");
         }).then(120, () -> yes(missing(t) >= 4, "they did " + missing(t)));
@@ -1584,21 +1595,25 @@ class SpecGoety extends Spec {
             level.removeBlock(zero.offset(3, 0, 0), false);
             wallStops(false);
         });
-        // 水中で、追ってくる敵の前に昆布の壁を生やす / 陸では能力なし
+        // 水中で、追ってくる敵の前に昆布の壁を生やす / 陸では壁の続く時間が半分
         c("goety:quick_growing_kelp", () -> {
             use();
-            wallStops(false);
-            water();
-            use();
             wallStops(true);
-        });
-        // 止まっている間、近くの敵へ毒の針を撃つ / 動くと撃てない。火に弱い
+        }).then(70, () -> yes(Probe.walls(p) == 1, "gone before 4 s on land")).then(15, () -> {
+            yes(Probe.walls(p) == 0, "still there after 4 s on land");
+            water();
+            Probe.forgetWaitingOnly(p);
+            use();
+        }).then(150, () -> yes(Probe.walls(p) == 1, "gone before 8 s in water")).then(15, () -> yes(Probe.walls(p) == 0, "still there after 8 s in water"));
+        // 止まっている間、近くの敵へ毒の針を撃つ / 動いている間は、弱い針が6秒に1本だけになる。火に弱い
         c("goety:poison_quill_vine", () -> yes(took(p.damageSources().inFire(), 5) > 5.4, "fire")).then(40, () -> {
             yes(missing(t) > 0 && t.hasEffect(MobEffects.POISON), "no quill");
         });
-        // 水中で触れた敵に毒を与え、針を飛ばす / 陸では能力なし
+        // 水中で触れた敵に毒を与え、針を飛ばす / 陸では効果が半分
         c("goety:poison_anemone", () -> {}).then(60, () -> {
-            eq(0, missing(t), "on land");
+            between(0.5, 2.6, missing(t), "on land");
+            t.removeAllEffects();
+            t.setHealth(t.getMaxHealth());
             water();
         }).then(60, () -> {
             yes(missing(t) > 0, "no needle in water");
@@ -1665,9 +1680,9 @@ class SpecGoety extends Spec {
             ((Mob) t).setTarget(p);
             yes(((Mob) t).getTarget() == p, "a hit doesn't end it");
         });
-        // 近くの敵がときどき足を止めて光に見とれる / 自分が光って見つかりやすい
+        // 近くの敵がときどき足を止めて光に見とれる / 自分が光って少し見つかりやすい（Lv.3でなくなる）
         c("goety:sprite", () -> {
-            yes(seen() > 1.1, "seen " + seen());
+            eq(1.1, seen(), "seen");
             yes(p.hasEffect(MobEffects.GLOWING), "doesn't glow");
             for (int i = 0; i < 40 && !stone(t); i++) {
                 again();
@@ -1715,7 +1730,7 @@ class SpecGoety extends Spec {
             eq(6.5, hit(5), "first hit");
             eq(5, hit(5), "second hit");
         }).then(20, () -> hasnt(p, MobEffects.INVISIBILITY, "after attacking the player"));
-        // 魔法のダメージ-50%、魔法を使う敵へのダメージ+25% / 自分の魔法や薬の効果も弱くなる
+        // 魔法のダメージ-50%、魔法を使う敵へのダメージ+25% / 自分の良い効果が10%短くなる（Lv.3でなくなる）
         c("goety:inquillager", () -> {
             eq(5, took(p.damageSources().magic(), 10), "magic");
             eq(5, hit(5), "a vindicator");
@@ -1724,16 +1739,16 @@ class SpecGoety extends Spec {
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1000));
             yes(p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration() < 950, "a good potion");
         });
-        // 矢が当たった敵に疫病がつき、近くの敵にも広がる / 近くで殴る攻撃力-20%
+        // 矢が当たった敵に疫病がつき、近くの敵にも広がる / 近くで殴る攻撃力-10%（Lv.3でなくなる）
         c("goety:conquillager", () -> {
-            eq(4, hit(5), "attack");
+            eq(4.5, hit(5), "attack");
             a = foe(EntityType.VINDICATOR, 3, 2);
             arrow(t, 1, false);
             yes(!bad(t).isEmpty() && !bad(a).isEmpty(), "plague " + bad(t) + " and " + bad(a));
         });
-        // 近くで一番傷ついた味方を、少しずつ回復する / 自分の攻撃力-25%
+        // 近くで一番傷ついた味方を、少しずつ回復する / 自分の攻撃力-12%（Lv.3でなくなる）
         c("goety:preacher", () -> {
-            eq(3.75, hit(5), "attack");
+            eq(4.4, hit(5), "attack");
             a = friend(1, 2);
             b = friend(1, -2);
             a.setHealth(4);
@@ -1742,7 +1757,7 @@ class SpecGoety extends Spec {
             yes(a.getHealth() > 4.9, "the worst one has " + a.getHealth());
             eq(15, b.getHealth(), "the other one");
         });
-        // 使うと味方の力と速さが上がり、敵は弱くなる（30秒） / 使った後、杖の守りがなくなり防御力ダウン
+        // 使うと味方の力と速さが上がり、敵は弱くなる（30秒） / 使った後、杖の守りがなくなり防御力-2（Lv.3でなくなる）
         c("goety:minister", () -> {
             a = friend(1, 2);
             eq(0, armorChange(), "armor before");
@@ -1764,7 +1779,7 @@ class SpecGoety extends Spec {
             yes(n > 0 && m > n + 3, "alone " + n + ", with friends " + m);
             yes(missing(a) > 0 && a.isAlive(), "the friend lost " + missing(a));
         });
-        // ダッシュすると残像が残り、少し後に同じ敵へ剣を飛ばす / 本体の防御力-10%
+        // ダッシュすると残像が残り、少し後に同じ敵へ剣を飛ばす / 防御力-1（Lv.3でなくなる）
         c("goety:vizier_clone", () -> {
             yes(armorChange() < 0, "armor");
             p.setSprinting(true);
@@ -1782,13 +1797,15 @@ class SpecGoety extends Spec {
             tick(1);
             eq(6.5, took(by(t), 5), "right after it broke");
         }).then(205, () -> eq(5, took(by(t), 5), "10 s after")).then(1000, () -> yes(p.getAbsorptionAmount() > 4, "not back after a minute"));
-        // 剣の攻撃で敵がすぐに凍る / 剣以外の武器では能力なし
+        // 剣の攻撃で敵がすぐに凍る / 剣以外の武器では効果が半分
         c("goety:bone_lord", () -> {
             hit(1);
-            eq(0, t.getTicksFrozen(), "bare hand");
+            has(t, MobEffects.MOVEMENT_SLOWDOWN, 2.5, "a bare hand");
+            instead(EntityType.VINDICATOR);
             hold(Items.IRON_SWORD);
             hit(1);
             yes(t.getTicksFrozen() > 0 && t.isFullyFrozen(), "not frozen");
+            has(t, MobEffects.MOVEMENT_SLOWDOWN, 5, "a sword");
         });
     }
 

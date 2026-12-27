@@ -71,7 +71,7 @@ final class Acts {
             acts = List.of(acts.get(n % acts.size()));
         }
         boolean done = false;
-        double power = r.scale(d.level(r.card()));
+        double power = Conds.scale(r, p, d, t);
         for (Rule.Act a : acts) done |= one(r, a, p, d, t, power);
         return done;
     }
@@ -779,7 +779,7 @@ final class Acts {
                 Souls.tell(p, Component.translatable("message.soulcards.warn").withStyle(ChatFormatting.RED));
             }
             case "reveal" -> {
-                for (LivingEntity e : foes(p, p.position(), 24)) effect(p, e, MobEffects.GLOWING, n, 0);
+                for (LivingEntity e : foes(p, p.position(), a.kind().equals("near") ? 12 : 24)) effect(p, e, MobEffects.GLOWING, n, 0);
                 p.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8F, 0.8F);
             }
             case "callall" -> {

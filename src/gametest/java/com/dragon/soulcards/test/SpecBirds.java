@@ -22,39 +22,39 @@ class SpecBirds extends Spec {
 
     @Override
     void cases() {
-        // 砂の上で移動速度が上がる / 砂以外では能力なし
+        // 砂の上で移動速度が上がる / 砂以外では効果が半分
         c("exoticbirds:booby", () -> {
-            eq(1, speed(), "on stone");
+            eq(1.125, speed(), "on stone");
             fill(Blocks.SAND, -1);
             tick(1);
             yes(speed() > 1.1, "on sand");
         });
-        // 近くにほかの生き物がいると攻撃が少し速くなる / 1人だと能力なし
+        // 近くにほかの生き物がいると攻撃が少し速くなる / 1人だと効果が半分
         c("exoticbirds:budgerigar", () -> {
             foe(EntityType.COW, 2, 2).setTarget(null);
             tick(1);
             yes(attackSpeed() > 1.04, "in company");
             level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(20)).forEach(Mob::discard);
             tick(1);
-            eq(1, attackSpeed(), "alone");
+            eq(1.06, attackSpeed(), "alone");
         });
-        // 寒い場所で攻撃力が上がる / 暑い場所では能力なし
+        // 寒い場所で攻撃力が上がる / 寒くない場所では効果が半分
         c("exoticbirds:cardinal", () -> {
-            eq(5, hit(5), "in the plains");
+            eq(5.375, hit(5), "in the plains");
             biome("snowy_plains");
             yes(hit(5) > 5.3, "in the snow");
             biome("desert");
-            eq(5, hit(5), "in the desert");
+            eq(5.375, hit(5), "in the desert");
         });
-        // 近くに味方やペットがいる間、攻撃力+20%。強い攻撃は蹴りになって敵を押し返す / 味方がいないと能力なし
+        // 近くに味方やペットがいる間、攻撃力+20%。強い攻撃は蹴りになって敵を押し返す / 味方がいないと、攻撃力の上がり方が半分
         c("exoticbirds:cassowary", () -> {
-            eq(5, hit(5), "alone");
-            n = push(t);
+            eq(5.5, hit(5), "alone");
+            yes(push(t) > 0.5, "kick alone " + push(t));
             friend(1, 2);
             t.setDeltaMovement(0, 0, 0);
             tick(1);
             eq(6, hit(5), "with a friend");
-            yes(push(t) > n * 1.2, "kick " + push(t) + ", before " + n);
+            yes(push(t) > 0.5, "kick " + push(t));
         });
         // 約1秒の同じ間隔で殴り続けると、4回目の一撃+60% / 間隔が乱れると最初から
         c("exoticbirds:cockatoo", () -> eq(5, hit(5), "first")).then(19, () -> eq(5, hit(5), "second")).then(19, () -> eq(5, hit(5), "third")).then(19, () -> eq(8, hit(5), "fourth"))
@@ -66,15 +66,15 @@ class SpecBirds extends Spec {
                 .then(19, () -> eq(5, hit(5), "that was the first of a new row")).then(19, () -> eq(5, hit(5), "third of it")).then(19, () -> eq(8, hit(5), "fourth of it"))
                 // uneven: 15, then 26 ticks
                 .then(40, () -> hit(5)).then(14, () -> hit(5)).then(25, () -> hit(5)).then(14, () -> eq(5, hit(5), "uneven"));
-        // 走らずに歩いている間、受けるダメージ-10% / 走ると能力が切れる
+        // 走らずに歩いている間、受けるダメージ-10% / 走ると効果が半分
         c("exoticbirds:crane", () -> {
             walk(0.2, 3);
             eq(9, took(by(t), 10), "walking");
             p.setSprinting(true);
             walk(0.2, 3);
-            eq(10, took(by(t), 10), "running");
+            eq(9.5, took(by(t), 10), "running");
         });
-        // 水面をすいすい進み、沈まない / 陸では能力なし
+        // 水面をすいすい進み、沈まない / 陸では、落下ダメージが4分の1減るだけになる
         c("exoticbirds:duck", () -> {
             eq(1, speed(), "on land");
             yes(swim() > 1.1 && Probe.sum(p, "waterwalk") > 0, "sinks"); // ClientSmoke
@@ -85,7 +85,7 @@ class SpecBirds extends Spec {
             walk(0.2, 1);
             p.setHealth(10);
         }).then(60, () -> eq(10, p.getHealth(), "after moving"));
-        // 海や浜辺で、落ちる速さがゆるやかになる / 内陸では能力なし
+        // 海や浜辺で、落ちる速さがゆるやかになる / 内陸では、落ちている物を少し遠くから拾うだけになる
         c("exoticbirds:gull", () -> {
             falling(8, 4);
             hasnt(p, MobEffects.SLOW_FALLING, "inland the player");
@@ -93,44 +93,46 @@ class SpecBirds extends Spec {
             falling(8, 4);
             yes(p.hasEffect(MobEffects.SLOW_FALLING), "falls fast at the beach");
         });
-        // しゃがみから立ち上がった直後の一撃+40% / 走りながらの攻撃-10%
+        // しゃがみから立ち上がった直後の一撃+40% / 走りながらの攻撃-5%（Lv.3でなくなる）
         c("exoticbirds:heron", () -> {
             eq(5, hit(5), "standing");
             p.setShiftKeyDown(true);
         }).then(20, () -> p.setShiftKeyDown(false)).then(3, () -> eq(7, hit(5), "just stood up")).then(40, () -> {
             eq(5, hit(5), "later");
             p.setSprinting(true);
-            eq(4.5, hit(5), "running");
+            eq(4.75, hit(5), "running");
         });
-        // 花の近くで移動速度と攻撃の速さが上がる / 最大体力ハート2個ぶん減少
+        // 花の近くで移動速度と攻撃の速さが上がる / 最大体力ハート1個ぶん減少（Lv.3でなくなる）
         c("exoticbirds:hummingbird", () -> {
-            eq(16, health(), "health");
+            eq(18, health(), "health");
             eq(1, speed(), "without flowers");
             hold(Items.POPPY);
             yes(speed() > 1.1 && attackSpeed() > 1.05, "speed " + speed() + ", attacks " + attackSpeed());
         });
-        // 高い所から水に落ちると、魚が手に入ることがある / 乾いた土地では能力なし
+        // 高い所から水に落ちると、魚が手に入ることがある / 乾いた土地では、手に入る確率が半分
         c("exoticbirds:kingfisher", () -> {
             dive();
             yes(allItems() > 0, "no fish");
             p.getInventory().clearContent();
             biome("desert");
-            Probe.reset(p);
-            dive();
-            eq(0, allItems(), "fish in the desert");
+            for (int i = 0; i < 40; i++) {
+                Probe.reset(p);
+                dive();
+            }
+            between(8, 32, allItems(), "fish of 40 times in the desert");
         });
-        // 敵を倒すと、まわりの敵を一瞬ひるませる / 気づかれやすくなる
+        // 敵を倒すと、まわりの敵を一瞬ひるませる / 少し気づかれやすくなる（Lv.3でなくなる）
         c("exoticbirds:kookaburra", () -> {
             yes(seen() > 1.05, "seen " + seen());
             kill();
             yes(stone(t), "doesn't flinch");
         });
-        // 良い効果が続く時間+10% / 悪い効果も10%長く続く
+        // 良い効果が続く時間+10% / 悪い効果も5%長く続く（Lv.3でなくなる）
         c("exoticbirds:macaw", () -> {
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1000));
             eq(1100, p.getEffect(MobEffects.MOVEMENT_SPEED).getDuration(), "good");
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1000));
-            eq(1100, p.getEffect(MobEffects.WEAKNESS).getDuration(), "bad");
+            eq(1050, p.getEffect(MobEffects.WEAKNESS).getDuration(), "bad");
         });
         // 敵を倒すと、鉄や金のかけらが落ちることがある / 金の防具を着ていると敵に気づかれやすい
         c("exoticbirds:magpie", () -> {
@@ -157,7 +159,7 @@ class SpecBirds extends Spec {
             tick(1);
             eq(1, speed(), "after stopping");
         });
-        // しゃがむと尾羽が広がり、周りの敵の動きを鈍らせる / 広げている間は自分も動きが遅い
+        // しゃがむと尾羽が広がり、周りの敵の動きを鈍らせる / 広げている間は、自分も少し動きが遅い（Lv.3でなくなる）
         c("exoticbirds:peafowl", () -> {
             eq(1, speed(), "standing");
             p.setShiftKeyDown(true);
@@ -165,14 +167,14 @@ class SpecBirds extends Spec {
             yes(t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "the enemy isn't slower");
             yes(speed() < 0.95, "the player isn't slower");
         });
-        // 水の近くにいるだけで、ときどき魚が手に入る / 陸では移動速度-5%
-        c("exoticbirds:pelican", () -> eq(0.95, speed(), "on land")).then(1300, () -> {
+        // 水の近くにいるだけで、ときどき魚が手に入る / 陸では移動速度-3%（Lv.3でなくなる）
+        c("exoticbirds:pelican", () -> eq(0.97, speed(), "on land")).then(1300, () -> {
             eq(0, allItems(), "fish without water; there is some at " + find(Blocks.WATER));
             block(3, -1, 3, Blocks.WATER);
         }).then(1300, () -> between(1, 3, allItems(), "fish in a minute at the water"));
-        // 氷や雪の上と水中で、とても速くなる / それ以外の地面では移動速度-10%
+        // 氷や雪の上と水中で、とても速くなる / それ以外の地面では移動速度-5%（Lv.3でなくなる）
         c("exoticbirds:penguin", () -> {
-            eq(0.9, speed(), "on stone");
+            eq(0.95, speed(), "on stone");
             fill(Blocks.PACKED_ICE, -1);
             tick(1);
             yes(speed() > 1.25, "on ice");
@@ -202,7 +204,7 @@ class SpecBirds extends Spec {
             eq(0, items(Items.EMERALD), "after 5 minutes");
             p.setRespawnPosition(level.dimension(), null, 0, false, false);
         });
-        // 走ると速く、砂の上ではさらに速い。サボテンのダメージを受けない / 防御力が少し下がる
+        // 走ると速く、砂の上ではさらに速い。サボテンのダメージを受けない / 防御力-1（Lv.3でなくなる）
         c("exoticbirds:roadrunner", () -> {
             eq(1, speed(), "standing");
             p.setSprinting(true);
@@ -214,21 +216,21 @@ class SpecBirds extends Spec {
             eq(0, took(p.damageSources().cactus(), 2), "cactus");
             yes(armorChange() < 0, "armor");
         });
-        // 雪の中で体力がゆっくり回復する / 暑い場所では能力なし
+        // 雪の中で体力がゆっくり回復する / 雪の外では、回復の速さが4分の1
         c("exoticbirds:robin", () -> p.setHealth(10)).then(100, () -> {
             eq(10, p.getHealth(), "without snow");
             fill(Blocks.SNOW_BLOCK, -1);
         }).then(120, () -> yes(p.getHealth() > 10.5, "in the snow " + p.getHealth()));
-        // 水面にいる間、受けるダメージ-15% / 陸では能力なし
+        // 水面にいる間、受けるダメージ-15% / 陸では効果が半分
         c("exoticbirds:swan", () -> {
-            eq(10, took(by(t), 10), "on land");
+            eq(9.25, took(by(t), 10), "on land");
             water();
             go(0, 1, 0);
             p.baseTick();
             tick(1);
             eq(8.5, took(by(t), 10), "on the water");
         });
-        // 葉を壊すと果物が落ちやすい / 肉の回復量-10%
+        // 葉を壊すと果物が落ちやすい / 肉の回復量-10%（Lv.3でなくなる）
         c("exoticbirds:toucan", () -> {
             for (int i = 0; i < 100; i++) {
                 block(1, 0, 1, Blocks.SPRUCE_LEAVES);
@@ -255,7 +257,7 @@ class SpecBirds extends Spec {
             eq(4, hit(5), "attack afterwards");
             no(die(), "twice");
         }).then(1190, () -> eq(4, hit(5), "attack after 59 s")).then(20, () -> eq(5, hit(5), "attack after a minute"));
-        // 倒れる時に1回だけ、少し離れた安全な場所へワープしてよみがえる / 10分に1回。水に触れるとダメージ
+        // 倒れる時に1回だけ、少し離れた安全な場所へワープしてよみがえる / 10分に1回。水の中に入るとダメージ
         c("exoticbirds:ender_phoenix", () -> {
             yes(die(), "no second life");
             eq(6, p.getHealth(), "back with");
@@ -265,7 +267,7 @@ class SpecBirds extends Spec {
             water();
             p.setHealth(20);
         }).then(85, () -> yes(p.getHealth() < 19.5, "water doesn't hurt"));
-        // 倒れる時に1回だけ、炎の爆風とともによみがえる（周りの敵を燃やす） / 10分に1回。水に触れるとダメージ
+        // 倒れる時に1回だけ、炎の爆風とともによみがえる（周りの敵を燃やす） / 10分に1回。水の中に入るとダメージ
         c("exoticbirds:fire_phoenix", () -> {
             yes(die(), "no second life");
             eq(6, p.getHealth(), "back with");
@@ -273,7 +275,7 @@ class SpecBirds extends Spec {
             water();
             p.setHealth(20);
         }).then(85, () -> yes(p.getHealth() < 19.5, "water doesn't hurt"));
-        // 倒れる時に1回だけよみがえり、30秒間は攻撃が火をつける / 10分に1回。水に触れるとダメージ
+        // 倒れる時に1回だけよみがえり、30秒間は攻撃が火をつける / 10分に1回。水の中に入るとダメージ
         c("exoticbirds:nether_phoenix", () -> {
             hit(1);
             no(t.isOnFire(), "burns before");
@@ -309,7 +311,7 @@ class SpecBirds extends Spec {
             eq(6, p.getHealth(), "back with");
             yes(t.getTicksFrozen() > 0 && t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "not frozen");
         });
-        // 倒れる時に1回だけよみがえり、体の火と悪い効果を洗い流す / 10分に1回。ネザーでは使えない
+        // 倒れる時に1回だけよみがえり、体の火と悪い効果を洗い流す / 10分に1回。ネザーでは、半分の体力でよみがえる
         c("exoticbirds:water_phoenix", () -> {
             p.setSecondsOnFire(20);
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 600));
@@ -318,32 +320,35 @@ class SpecBirds extends Spec {
             eq(6, p.getHealth(), "back with");
             yes(!p.isOnFire() && !p.hasEffect(MobEffects.WEAKNESS) && !p.hasEffect(MobEffects.POISON), "not washed");
             Probe.reset(p);
-            nether(() -> no(die(), "in the nether"));
+            nether(() -> {
+                yes(die(), "no second life in the nether");
+                eq(3, p.getHealth(), "back in the nether with");
+            });
         });
 
         // ---- Aquaculture
-        // 防御力が少し上がる / 陸では移動速度-5%
+        // 防御力が少し上がる / 陸では移動速度-3%（Lv.3でなくなる）
         c("aquaculture:arapaima", () -> {
             yes(armorChange() > 0, "armor");
-            eq(0.95, speed(), "on land");
+            eq(0.97, speed(), "on land");
             water();
             eq(1, speed(), "in water");
         });
-        // 防御力が上がり、水中で少し速い / 移動速度-10%
+        // 防御力が上がり、水中で少し速い / 移動速度-5%（Lv.3でなくなる）
         c("aquaculture:arrau_turtle", () -> {
             yes(armorChange() > 1, "armor");
             yes(swim() > 1.05, "swimming");
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
         });
-        // 寒い場所で移動速度が上がる / 暑い場所では能力なし
+        // 寒い場所で移動速度が上がる / 寒くない場所では効果が半分
         c("aquaculture:atlantic_cod", () -> {
-            eq(1, speed(), "in the plains");
+            eq(1.075, speed(), "in the plains");
             biome("snowy_plains");
             yes(speed() > 1.05, "in the cold");
             biome("desert");
-            eq(1, speed(), "in the heat");
+            eq(1.075, speed(), "in the heat");
         });
-        // しゃがんでいる間、受けるダメージ-15% / しゃがむ速度がさらに遅い
+        // しゃがんでいる間、受けるダメージ-15% / しゃがむ速度が少し遅い（Lv.3でなくなる）
         c("aquaculture:atlantic_halibut", () -> {
             eq(10, took(by(t), 10), "standing");
             eq(1, speed(), "standing");
@@ -352,9 +357,9 @@ class SpecBirds extends Spec {
             eq(8.5, took(by(t), 10), "crouching");
             yes(speed() < 0.95, "speed crouching");
         });
-        // 近くに味方がいるほど防御力が上がる / 1人だと能力なし
+        // 近くに味方がいるほど防御力が上がる / 1人だと、防御力+1だけになる
         c("aquaculture:atlantic_herring", () -> {
-            eq(0, armorChange(), "alone");
+            eq(1, armorChange(), "alone");
             friend(1, 2);
             tick(1);
             n = armorChange();
@@ -362,22 +367,22 @@ class SpecBirds extends Spec {
             tick(1);
             yes(n > 0 && armorChange() > n, "one friend " + n + ", two " + armorChange());
         });
-        // 水中で空腹が減りにくい / 最大体力ハート半分減少
+        // 水中で空腹が減りにくい / 最大体力ハート半分減少（Lv.3でなくなる）
         c("aquaculture:bluegill", () -> {
             eq(19, health(), "health");
             eq(1, hunger(), "on land");
             water();
             yes(hunger() < 0.9, "in water");
         });
-        // 砂漠やサバンナで空腹が減りにくい / 寒い場所では能力なし
+        // 砂漠やサバンナで空腹が減りにくい / それ以外の場所では効果が半分
         c("aquaculture:boulti", () -> {
-            eq(1, hunger(), "in the plains");
+            eq(0.825, hunger(), "in the plains");
             biome("savanna");
             yes(hunger() < 0.9, "in the savanna");
             biome("desert");
             yes(hunger() < 0.9, "in the desert");
             biome("snowy_plains");
-            eq(1, hunger(), "in the snow");
+            eq(0.825, hunger(), "in the snow");
         });
         // 動かずにしゃがむと、受けるダメージ-40% / こもっている間は攻撃できない
         c("aquaculture:box_turtle", () -> p.setShiftKeyDown(true)).then(15, () -> {
@@ -406,12 +411,12 @@ class SpecBirds extends Spec {
             yes(Probe.sum(p, "noflow") > 0, "drifts"); // ClientSmoke
             eq(5.5, took(p.damageSources().lava(), 5), "lava");
         });
-        // ボートに乗っている間、速くなる / 陸では能力なし
+        // ボートに乗っている間、速くなる / ボートを降りると、泳ぎが8%速いだけになる
         c("aquaculture:capitaine", () -> {
             yes(Probe.sum(p, "boat") > 0, "no faster boat"); // ClientSmoke
             eq(1, speed(), "on land");
         });
-        // 水面から高く跳び出せる / 泳いでいないと能力なし
+        // 水面から高く跳び出せる / 陸では、少し高く跳べるだけになる
         c("aquaculture:carp", () -> {
             p.setPos(p.getX(), p.getY() + 1, p.getZ());
             tick(1);
@@ -424,7 +429,7 @@ class SpecBirds extends Spec {
             tick(1);
             yes(p.getDeltaMovement().y > 0.6, "jump " + p.getDeltaMovement().y);
         });
-        // 水底に立っている間、攻撃力が上がる / 泳いでいる間は速度-5%
+        // 水底に立っている間、攻撃力が上がる / 泳いでいる間は速度-3%（Lv.3でなくなる）
         c("aquaculture:catfish", () -> {
             eq(5, hit(5), "on land");
             water();
@@ -433,9 +438,9 @@ class SpecBirds extends Spec {
             p.setOnGround(false);
             tick(1);
             eq(5, hit(5), "swimming");
-            eq(0.95, swim(), "swimming speed");
+            eq(0.97, swim(), "swimming speed");
         });
-        // 壁ぎわの敵を走って突くと、壁に縫いとめて1秒動けなくする / 壁のない場所では能力なし
+        // 壁ぎわの敵を走って突くと、壁に縫いとめて1秒動けなくする / 壁のない場所では、1秒の鈍足だけになる
         c("aquaculture:gar", () -> {
             p.setSprinting(true);
             hit(1);
@@ -458,9 +463,9 @@ class SpecBirds extends Spec {
             hit(1);
             yes(stone(t), "not pinned to the wall");
         }).then(17, () -> yes(stone(t), "loose before a second is over")).then(5, () -> no(stone(t), "still pinned after a second"));
-        // 触れてきた敵に小さなダメージを返し、一瞬しびれさせる / 地上では移動速度-10%
+        // 触れてきた敵に小さなダメージを返し、一瞬しびれさせる / 地上では移動速度-5%（Lv.3でなくなる）
         c("aquaculture:jellyfish", () -> {
-            eq(0.9, speed(), "on land");
+            eq(0.95, speed(), "on land");
             lost(by(t), 1);
             yes(missing(t) > 0 && stone(t), "no sting");
             water();
@@ -482,28 +487,28 @@ class SpecBirds extends Spec {
             walk(0.2, 1);
             eq(1, seen(), "after a step");
         });
-        // 泳ぎながら素早く向きを変えられる / 陸では能力なし
+        // 泳ぎながら素早く向きを変えられる / 陸では、足が4%速いだけになる
         c("aquaculture:perch", () -> yes(Probe.sum(p, "swimsteer") > 0, "no turns")); // ClientSmoke
-        // ベッドやリスポーン地点へ向かう間、足が速い / 反対へ進む時は効果なし
+        // ベッドやリスポーン地点へ向かう間、足が速い / それ以外の向きでは、足の速さ+5%だけになる
         c("aquaculture:pink_salmon", () -> {
-            eq(1, speed(), "without a home");
+            eq(1.05, speed(), "without a home");
             p.setRespawnPosition(level.dimension(), zero.offset(200, 0, 0), 0, true, false);
             tick(1);
             yes(speed() > 1.1, "on the way home");
             look(180, 0);
             tick(1);
-            eq(1, speed(), "the other way");
+            eq(1.05, speed(), "the other way");
             p.setRespawnPosition(level.dimension(), null, 0, false, false);
         });
-        // 体力が減っている敵へのダメージ+20% / 体力満タンの敵へのダメージ-10%
+        // 体力が減っている敵へのダメージ+20% / 体力満タンの敵へのダメージ-5%（Lv.3でなくなる）
         c("aquaculture:piranha", () -> {
-            eq(4.5, hit(5), "full health");
+            eq(4.75, hit(5), "full health");
             t.setHealth(12);
             eq(6, more(t, 5), "wounded");
         });
-        // いる場所の温度で小さな効果が変わる（寒い＝防御、川＝速さ） / それ以外の場所では能力なし
+        // いる場所の温度で小さな効果が変わる（寒い＝防御、川＝速さ） / それ以外の場所では、防御力+1だけになる
         c("aquaculture:rainbow_trout", () -> {
-            eq(0, armorChange(), "armor in the plains");
+            eq(1, armorChange(), "armor in the plains");
             eq(1, speed(), "speed in the plains");
             eq(1, swim(), "swimming in the plains");
             biome("snowy_plains");
@@ -511,7 +516,7 @@ class SpecBirds extends Spec {
             biome("river");
             yes(armorChange() == 0 && (speed() > 1.05 || swim() > 1.05), "in the river");
         });
-        // 食べ物の回復量が少し増える / 食べる時間が少し長い
+        // 食べ物の回復量が少し増える / 食べる時間がほんの少し長い（Lv.3でなくなる）
         c("aquaculture:red_grouper", () -> {
             yes(extraFood(Items.BREAD) >= 1, "bread (5)");
             yes(Probe.sum(p, "eatspeed") < 0, "eats as fast as ever"); // the time itself: CardTests.eatingEnds
@@ -526,7 +531,7 @@ class SpecBirds extends Spec {
             yes(n > 0, "no jumps");
             eq(n * 2, left(p, MobEffects.JUMP), "on the island, else " + n);
         });
-        // つかまれたり引き寄せられたりしにくい / 防御力が少し下がる
+        // つかまれたり引き寄せられたりしにくい / 防御力-1（Lv.3でなくなる）
         c("aquaculture:smallmouth_bass", () -> {
             yes(armorChange() < 0, "armor");
             p.knockback(1, 1, 0);
@@ -534,7 +539,7 @@ class SpecBirds extends Spec {
             p.setDeltaMovement(0, 0, 0);
             // a fishing rod: ClientSmoke
         });
-        // 葉や木の実を壊す速さが上がり、植物系の食べ物の回復が増える / 肉の回復量が少し下がる
+        // 葉や木の実を壊す速さが上がり、植物系の食べ物の回復が増える / 肉の回復量-10%（Lv.3でなくなる）
         c("aquaculture:tambaqui", () -> {
             yes(dig(Blocks.OAK_LEAVES) > 1.2 && dig(Blocks.COCOA) > 1.05, "leaves " + dig(Blocks.OAK_LEAVES) + ", cocoa " + dig(Blocks.COCOA));
             yes(extraFood(Items.BREAD) >= 1, "bread (5)");

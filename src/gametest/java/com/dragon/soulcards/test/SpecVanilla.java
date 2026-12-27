@@ -231,9 +231,9 @@ class SpecVanilla extends Spec {
             eq(1, items(Items.WHITE_WOOL), "wool on the ground");
             eq(6, took(by(t), 6), "the wool is gone");
         });
-        // 左右の移動キーを2回押すと、横へ素早く跳ぶ（3秒に1回） / 最大体力ハート1個半ぶん減少。キーは ClientMoves
+        // 左右の移動キーを2回押すと、横へ素早く跳ぶ（3秒に1回） / 最大体力ハート1個ぶん減少（Lv.3でなくなる）。キーは ClientMoves
         c("minecraft:rabbit", () -> {
-            eq(17, health(), "health");
+            eq(18, health(), "health");
             Vanilla.sidestep(p, 1);
             yes(p.getDeltaMovement().z < -0.5 && Math.abs(p.getDeltaMovement().x) < 0.1, "to the left: " + p.getDeltaMovement());
             p.setDeltaMovement(Vec3.ZERO);
@@ -290,7 +290,7 @@ class SpecVanilla extends Spec {
             nether(() -> use());
             yes(a.distanceTo(p) > 10 && a.level() == level, "from another world");
         });
-        // 技キーで開ける、9マスの追加の持ち物 / 入っている物が多いほど足が遅くなる
+        // 技キーで開ける、9マスの追加の持ち物 / 入っている物が多いほど、少し足が遅くなる（Lv.3でなくなる）
         c("minecraft:donkey", () -> {
             Probe.emptyBag(p);
             eq(1, speed(), "speed, empty");
@@ -306,24 +306,24 @@ class SpecVanilla extends Spec {
             for (int i = 1; i < 9; i++) p.containerMenu.getSlot(i).set(new ItemStack(Items.DIRT));
             p.closeContainer();
             tick(1);
-            yes(speed() < n - 0.1, "speed with a full bag " + speed());
+            yes(speed() < n - 0.05 && speed() >= 0.9, "speed with a full bag " + speed());
             // it is part of the player's data
             var copy = new com.dragon.soulcards.game.SoulData();
             copy.load(SoulStore.get(p).save());
             eq(9, Probe.inBag(copy), "saved");
             Probe.emptyBag(p);
         });
-        // 持ち物が埋まっているほど攻撃力が上がる（最大+25%） / 持ち物が半分より少ないと能力なし
+        // 持ち物が埋まっているほど攻撃力が上がる（最大+25%） / 持ち物が少ないほど、上がり方も小さい
         c("minecraft:mule", () -> {
             eq(5, hit(5), "empty");
             for (int i = 0; i < 17; i++) p.getInventory().items.set(i, new ItemStack(Items.DIRT));
-            eq(5, hit(5), "17 of 36");
+            between(5.5, 5.7, hit(5), "17 of 36");
             for (int i = 17; i < 27; i++) p.getInventory().items.set(i, new ItemStack(Items.DIRT));
             between(5.5, 6.2, hit(5), "27 of 36");
             for (int i = 27; i < 36; i++) p.getInventory().items.set(i, new ItemStack(Items.DIRT));
             eq(6.25, hit(5), "full");
         });
-        // 満腹でも食べられ、その分をこぶにためる。おなかが減ると自動で使う / ためている間、足の速さ-5%
+        // 満腹でも食べられ、その分をこぶにためる。おなかが減ると自動で使う / ためている間、足の速さ-3%（Lv.3でなくなる）
         c("minecraft:camel", () -> {
             eq(1, speed(), "speed");
             p.getFoodData().setFoodLevel(20);
@@ -332,7 +332,7 @@ class SpecVanilla extends Spec {
         }).then(40, () -> {
             eq(1, p.getMainHandItem().getCount(), "bread left");
             p.getInventory().clearContent();
-            eq(0.95, speed(), "speed with a hump");
+            eq(0.97, speed(), "speed with a hump");
             p.getFoodData().setFoodLevel(10);
         }).then(80, () -> {
             eq(15, p.getFoodData().getFoodLevel(), "food out of the hump");
@@ -390,7 +390,7 @@ class SpecVanilla extends Spec {
             ForgeHooks.onBlockBreakEvent(level, GameType.SURVIVAL, p, zero.offset(1, 0, 3));
             eq(5, hit(5), "after digging stone");
         });
-        // ペットか味方を傷つけた敵への、最初の一撃+50% / 味方がいないと能力なし
+        // ペットか味方を傷つけた敵への、最初の一撃+50% / 味方がいない時は、自分を傷つけた敵への+25%になる
         c("minecraft:polar_bear", () -> {
             eq(5, hit(5), "alone");
             a = friend(1, 2);
@@ -459,12 +459,12 @@ class SpecVanilla extends Spec {
             use();
             yes(t.isAlive(), "swallows a ravager");
         });
-        // つけて10分たつと、その時いた気候で能力が決まり、外すまで続く（寒い＝跳躍、ふつう＝泳ぎ、暑い＝足の速さ） / 育つまでは最大体力ハート1個ぶん減少
+        // つけて10分たつと、その時いた気候で能力が決まり、外すまで続く（寒い＝跳躍、ふつう＝泳ぎ、暑い＝足の速さ） / 育つまでは最大体力ハート半分減少（Lv.3でなくなる）
         c("minecraft:tadpole", () -> {
-            eq(18, health(), "health while growing");
+            eq(19, health(), "health while growing");
             Probe.grow(p, 11000);
             tick(1);
-            eq(18, health(), "after nine minutes");
+            eq(19, health(), "after nine minutes");
             Probe.grow(p, 11999);
             tick(2);
             eq(20, health(), "health when grown up");
@@ -498,7 +498,7 @@ class SpecVanilla extends Spec {
             tick(200);
             eq(1, allItems(), "twice a day");
         });
-        // 左手の物と同じ物が16マス以内に落ちていると、手元まで運ばれてくる / 左手が空だと能力なし
+        // 左手の物と同じ物が16マス以内に落ちていると、手元まで運ばれてくる / 左手が空だと、右手の物と同じ物を8マス以内から運ぶ
         c("minecraft:allay", () -> i1 = drop(Items.STICK, 9, 2)).then(25, () -> {
             yes(i1.isAlive() && i1.distanceTo(p) > 8, "with an empty hand");
             p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.STICK));
@@ -528,11 +528,12 @@ class SpecVanilla extends Spec {
             yes(hook.timeUntilLured > 40, "after one got away: " + hook.timeUntilLured);
             hook.discard();
         });
-        // 流れに逆らって進むほど力がたまり、20秒間攻撃力が上がる（最大+30%） / 流れのない水ではたまらない
+        // 流れに逆らって進むほど力がたまり、20秒間攻撃力が上がる（最大+30%） / 流れのない水では、たまる速さが半分
         c("minecraft:salmon", () -> {
             water();
             walk(0.05, 60);
-            eq(5, hit(5), "in still water");
+            eq(5.45, hit(5), "three seconds in still water");
+            Probe.reset(p);
             dry();
             for (int x = -6; x <= 5; x++) for (int z = -1; z <= 1; z += 2) block(x, 0, z, Blocks.GLASS);
             block(5, 0, 0, Blocks.GLASS);
@@ -551,12 +552,12 @@ class SpecVanilla extends Spec {
             eq(6.5, hit(5), "against it for long");
             dry();
         }).then(390, () -> eq(6.5, hit(5), "19 s later")).then(20, () -> eq(5, hit(5), "after 20 s"));
-        // 革の防具を4つとも同じ色に染めると、防御力が鉄の防具と同じになる / 1つでも色が違うと能力なし
+        // 革の防具を4つとも同じ色に染めると、防御力が鉄の防具と同じになる / 革でも色がそろっていないと、効果が半分
         c("minecraft:tropical_fish", () -> armorOn(-1, 0)).then(2, () -> {
-            eq(7, armor(), "not dyed");
+            eq(11, armor(), "not dyed");
             armorOn(0xFF0000, 0x00FF00);
         }).then(2, () -> {
-            eq(7, armor(), "one of them different");
+            eq(11, armor(), "one of them different");
             armorOn(0xFF0000, 0xFF0000);
         }).then(2, () -> eq(15, armor(), "all red"));
         // しゃがむほど3段階に膨らみ、その間に殴られると破裂して、周りの敵を毒にして押し返す / 膨らんでいる間は足がとても遅い
@@ -577,7 +578,7 @@ class SpecVanilla extends Spec {
             yes(left(t, MobEffects.POISON) > n * 2, "no more poison at the third stage");
             yes(push(t) > 0.2, "isn't pushed back");
         });
-        // 泳ぐと後ろに墨が残り、入った敵は自分を見失う / 陸では能力なし
+        // 泳ぐと後ろに墨が残り、入った敵は自分を見失う / 陸では、殴られた時に薄い墨が残るだけになる（8秒に1回）
         c("minecraft:squid", () -> {
             for (int i = 0; i < 12; i++) walk(0.1, 1);
         }).then(1, () -> {
@@ -634,7 +635,7 @@ class SpecVanilla extends Spec {
             tick(1);
             yes(targets(t, p), "twice in a minute");
         });
-        // 続けて殴った2体の敵が光でつながり、片方へのダメージの3割がもう片方にも入る（10秒） / 敵が1体だけだと能力なし
+        // 続けて殴った2体の敵が光でつながり、片方へのダメージの3割がもう片方にも入る（10秒） / 敵が1体だけだと、攻撃力+10%だけになる
         c("minecraft:guardian", () -> {
             a = foe(EntityType.VINDICATOR, 3, 3);
             hit(t, 5);
@@ -682,17 +683,17 @@ class SpecVanilla extends Spec {
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200));
             p.removeAllEffects();
         }).then(4, () -> eq(12, p.getHealth(), "after milk"));
-        // 満腹度が低いほど攻撃力が上がり（最大+35%）、空腹で体力が減らない / 満腹の間は攻撃力-10%
+        // 満腹度が低いほど攻撃力が上がり（最大+35%）、空腹で体力が減らない / 満腹の間は攻撃力-5%（Lv.3でなくなる）
         c("minecraft:husk", () -> {
             p.getFoodData().setFoodLevel(20);
-            eq(4.5, hit(5), "full");
+            eq(4.75, hit(5), "full");
             p.getFoodData().setFoodLevel(10);
             eq(5.875, hit(5), "half full");
             p.getFoodData().setFoodLevel(0);
             eq(6.75, hit(5), "starving");
             eq(0, took(p.damageSources().starve(), 1), "starving hurts");
         });
-        // 水底を地上と同じ速さで歩け、水中でも掘る速さが落ちない / 上へ泳ぐのが遅くなる。歩く速さは ClientMoves
+        // 水底を地上と同じ速さで歩け、水中でも掘る速さが落ちない / 上へ泳ぐのが少し遅くなる（Lv.3でなくなる）。歩く速さは ClientMoves
         c("minecraft:drowned", () -> {
             eq(1, dig(Blocks.STONE), "on land");
             water();
@@ -731,17 +732,19 @@ class SpecVanilla extends Spec {
         }).then(12, () -> {
             yes(t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "not slowed on the ice");
         }).then(180, () -> t.removeAllEffects()).then(15, () -> hasnt(t, MobEffects.MOVEMENT_SLOWDOWN, "after 10 s the enemy"));
-        // 剣で倒した敵が、まれに自分の頭を落とす（頭のあるモブだけ） / 剣以外で倒すと能力なし
+        // 剣で倒した敵が、まれに自分の頭を落とす（頭のあるモブだけ） / 剣以外で倒すと、落とす確率が半分
         c("minecraft:wither_skeleton", () -> {
-            for (int i = 0; i < 80; i++) kill(EntityType.SKELETON);
-            eq(0, items(Items.SKELETON_SKULL), "with bare hands");
+            for (int i = 0; i < 300; i++) kill(EntityType.SKELETON);
+            between(1, 19, items(Items.SKELETON_SKULL), "2.5% of 300 with bare hands");
+            p.getInventory().clearContent();
+            for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(zero).inflate(20))) e.discard();
             hold(Items.IRON_SWORD);
             for (int i = 0; i < 200; i++) kill(EntityType.SKELETON);
             between(1, 26, items(Items.SKELETON_SKULL), "skulls of 200");
             for (int i = 0; i < 40; i++) kill(EntityType.SPIDER);
             eq(0, items(Items.ZOMBIE_HEAD) + items(Items.CREEPER_HEAD), "other heads");
         });
-        // 乗り物に乗ったまま水中を走れ、息も減らない / 降りている間は能力なし。速さは ClientMoves
+        // 乗り物に乗ったまま水中を走れ、息も減らない / 降りている間は、息が2倍続くだけになる。速さは ClientMoves
         c("minecraft:skeleton_horse", () -> {
             t.setPos(at(5, 0, 6));
             deep();
@@ -774,7 +777,7 @@ class SpecVanilla extends Spec {
             p.resetStat(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
             eq(5, hit(5), "after sleeping");
         });
-        // 殴られると、ペットと味方がその敵へ一斉に向かい、5秒間攻撃力が上がる / 自分から先に殴った敵には効かない
+        // 殴られると、ペットと味方がその敵へ一斉に向かい、5秒間攻撃力が上がる / 自分から先に殴った敵には、続く時間が半分
         c("minecraft:zombified_piglin", () -> {
             a = friend(1, 2);
             lost(by(t), 1);
@@ -785,13 +788,13 @@ class SpecVanilla extends Spec {
             ((Mob) a).setTarget(null);
             hit(5);
             lost(by(t), 1);
-            hasnt(a, MobEffects.DAMAGE_BOOST, "after the player started it the pet");
+            has(a, MobEffects.DAMAGE_BOOST, 2.5, "after the player started it the pet");
         });
-        // 自分についている悪い効果の数だけ攻撃力が上がる（1つ+12%、3つまで） / 悪い効果がないと能力なし
+        // 自分についている悪い効果の数だけ攻撃力が上がる（1つ+12%、3つまで） / 悪い効果がない時は、攻撃力+6%だけになる
         c("minecraft:zoglin", () -> {
-            eq(5, hit(5), "well");
+            eq(5.3, hit(5), "well");
             p.addEffect(new MobEffectInstance(MobEffects.JUMP, 200));
-            eq(5, hit(5), "with a good effect");
+            eq(5.3, hit(5), "with a good effect");
             p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 200));
             eq(5.6, hit(5), "one");
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200));
@@ -800,9 +803,9 @@ class SpecVanilla extends Spec {
             p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 200));
             eq(6.8, hit(5), "four");
         });
-        // 敵を殴ると、近くにいる別の2体へ黒い頭骨が飛ぶ（4秒に1回） / 敵が1体だけの時は攻撃力-10%
+        // 敵を殴ると、近くにいる別の2体へ黒い頭骨が飛ぶ（4秒に1回） / 敵が1体だけの時は攻撃力-5%（Lv.3でなくなる）
         c("minecraft:wither", () -> {
-            eq(4.5, hit(5), "only one enemy");
+            eq(4.75, hit(5), "only one enemy");
             a = foe(EntityType.VINDICATOR, 1, 5);
             b = foe(EntityType.VINDICATOR, 1, -5);
             tick(1);
@@ -921,14 +924,14 @@ class SpecVanilla extends Spec {
             again();
             deep();
         }).then(2, () -> p.setAirSupply(60)).then(25, () -> yes(p.hasEffect(MobEffects.WATER_BREATHING), "drowns"));
-        // 矢が当たった敵を少し浮かせ、浮いている敵への矢のダメージ+25% / 近くで殴る攻撃力-10%
+        // 矢が当たった敵を少し浮かせ、浮いている敵への矢のダメージ+25% / 近くで殴る攻撃力-5%（Lv.3でなくなる）
         c("minecraft:shulker", () -> {
             t.setOnGround(true);
             eq(4, arrow(t, 4, false), "on the ground");
             yes(t.hasEffect(MobEffects.LEVITATION), "isn't lifted");
             t.setOnGround(false);
             eq(5, arrow(t, 4, false), "in the air");
-            eq(4.5, hit(5), "a blow");
+            eq(4.75, hit(5), "a blow");
         });
         // 近くで戦いの音がするほど怒りがたまり、満タンで技キーを押すと、壁も防具も通す衝撃波を撃つ / 怒りがたまるほど視界が暗くなる
         c("minecraft:warden", () -> {
@@ -967,7 +970,7 @@ class SpecVanilla extends Spec {
         }).then(100, () -> eq(16, p.getHealth(), "after it broke"));
 
         // ---- nether
-        // しゃがんでいる間、手に持った生の食べ物や原石が1つずつ焼ける / 水や雨にぬれている間は焼けない
+        // しゃがんでいる間、手に持った生の食べ物や原石が1つずつ焼ける / 水や雨にぬれている間は、焼ける速さが半分
         c("minecraft:blaze", () -> p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BEEF, 3))).then(60, () -> {
             eq(0, items(Items.COOKED_BEEF), "standing");
             p.setShiftKeyDown(true);
@@ -981,9 +984,12 @@ class SpecVanilla extends Spec {
             p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_LOG, 2));
         }).then(45, () -> {
             eq(2, items(Items.OAK_LOG), "neither food nor ore");
+            p.setShiftKeyDown(false);
+            tick(1);
+            p.setShiftKeyDown(true);
             p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHICKEN, 2));
             water();
-        }).then(60, () -> eq(2, items(Items.CHICKEN), "in the water"));
+        }).then(60, () -> eq(2, items(Items.CHICKEN), "in the water after 3 s")).then(25, () -> eq(1, items(Items.CHICKEN), "in the water after 4 s"));
         // ジャンプするたびに熱がたまり（5回まで）、次の一撃で敵を燃やしながら放つ / 2秒立ち止まると冷める
         c("minecraft:magma_cube", () -> {
             eq(5, hit(5), "cold");
@@ -1016,7 +1022,7 @@ class SpecVanilla extends Spec {
             eq(6, took(shotBy(t), 5), "right after a miss");
             eq(5, took(by(t), 5), "a blow after a miss");
         });
-        // 溶岩のそばで体を温めると、離れてからも同じ時間だけ足が速い（30秒まで） / 寒い場所では足の速さ-10%
+        // 溶岩のそばで体を温めると、離れてからも同じ時間だけ足が速い（30秒まで） / 寒い場所では足の速さ-5%（Lv.3でなくなる）
         c("minecraft:strider", () -> {
             eq(1, speed(), "cold");
             block(2, -1, 2, Blocks.LAVA);
@@ -1027,7 +1033,7 @@ class SpecVanilla extends Spec {
         }).then(40, () -> eq(1.2, speed(), "two seconds later")).then(80, () -> {
             eq(1, speed(), "later still");
             biome("snowy_plains");
-            eq(0.9, speed(), "in the snow");
+            eq(0.95, speed(), "in the snow");
         });
         // 殴られて吹き飛ばされた勢いをため、次の一撃で敵をその分だけ吹き飛ばす / 10秒使わないと勢いが消える
         c("minecraft:hoglin", () -> {
@@ -1049,14 +1055,14 @@ class SpecVanilla extends Spec {
             use();
             eq(2, p.getInventory().countItem(Items.GOLD_INGOT), "twice at once");
         });
-        // チェストや樽の近くで戦うと攻撃力+20% / 離れると能力なし
+        // チェストや樽の近くで戦うと攻撃力+20% / 離れると効果が半分
         c("minecraft:piglin_brute", () -> {
-            eq(5, hit(5), "nothing to guard");
+            eq(5.5, hit(5), "nothing to guard");
             block(5, 0, 3, Blocks.BARREL);
         }).then(22, () -> {
             eq(6, hit(5), "by a barrel");
             go(20, 0, 0);
-        }).then(22, () -> eq(5, hit(5), "far away"));
+        }).then(22, () -> eq(5.5, hit(5), "far away"));
 
         // ---- people
         // 技キーで、行商人の店をどこでも開ける（1日1回） / 値段が2割高い
@@ -1084,7 +1090,7 @@ class SpecVanilla extends Spec {
             use();
             no(p.containerMenu instanceof MerchantMenu, "twice a day");
         });
-        // 鉄インゴットを使うと、ハート2個ぶん回復する（5秒に1回） / 満腹による自然回復が半分になる
+        // 鉄インゴットを使うと、ハート2個ぶん回復する（5秒に1回） / 満腹による自然回復が4分の1減る（Lv.3でなくなる）
         c("minecraft:iron_golem", () -> {
             click(Items.IRON_INGOT, 3);
             eq(3, p.getMainHandItem().getCount(), "ingots while well");
@@ -1103,7 +1109,7 @@ class SpecVanilla extends Spec {
             p.getFoodData().setSaturation(6);
             for (int i = 0; i < 10 && p.getHealth() == 11; i++) p.getFoodData().tick(p);
             rule.set(false, level.getServer());
-            eq(11.5, p.getHealth(), "from a full stomach (1 without the card)");
+            eq(11.75, p.getHealth(), "from a full stomach (1 without the card)");
         }).then(101, () -> {
             p.setHealth(10);
             click();

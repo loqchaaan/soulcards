@@ -14,10 +14,12 @@ import java.util.Set;
  * </pre>
  * Who gets it: nothing = the enemy, me, foes = enemies around, allies = friends and own pets around, splash = enemies
  * around the enemy. "any" picks one of the things that follow, "cycle" goes through them. A leading ! turns a condition round.
+ * "~" instead of "?" is a condition it can do without: then it does half as much (its waiting time and its chance stay as they are).
+ * "fade" on the weak side: this weakness is gone at level 3, the others are halved.
  * Conditions: {@link Conds}. Always-on values: {@link Perks}. Things that happen: {@link Acts}.
  */
 public record Rule(Card card, int index, boolean weak, String trigger, double arg, int cooldown, double chance, int each,
-                   List<Cond> conds, List<Stat> stats, List<Act> acts, Mode mode) {
+                   List<Cond> conds, List<Cond> softs, boolean fades, List<Stat> stats, List<Act> acts, Mode mode) {
     public enum Mode { ALL, ANY, CYCLE }
 
     public record Cond(String name, boolean not) {}
@@ -50,7 +52,8 @@ public record Rule(Card card, int index, boolean weak, String trigger, double ar
         double arg = 0, chance = 1;
         int cooldown = 0, each = 1;
         Mode mode = Mode.ALL;
-        List<Cond> conds = new ArrayList<>();
+        List<Cond> conds = new ArrayList<>(), softs = new ArrayList<>();
+        boolean fades = false;
         List<Stat> stats = new ArrayList<>();
         List<Act> acts = new ArrayList<>();
         for (String t : text.split("\\s+")) {
@@ -69,7 +72,11 @@ public record Rule(Card card, int index, boolean weak, String trigger, double ar
                     else throw new IllegalArgumentException(card.id + ": " + t);
                 }
             } else if (t.startsWith("?")) {
-                for (String c : t.substring(1).split(",")) conds.add(new Cond(c.startsWith("!") ? c.substring(1) : c, c.startsWith("!")));
+                conds(t, conds);
+            } else if (t.startsWith("~")) {
+                conds(t, softs);
+            } else if (t.equals("fade")) {
+                fades = true;
             } else if (t.equals("any")) {
                 mode = Mode.ANY;
             } else if (t.equals("cycle")) {
@@ -81,7 +88,11 @@ public record Rule(Card card, int index, boolean weak, String trigger, double ar
                 acts.add(act(t));
             }
         }
-        return new Rule(card, index, weak, trigger, arg, cooldown, chance, each, List.copyOf(conds), List.copyOf(stats), List.copyOf(acts), mode);
+        return new Rule(card, index, weak, trigger, arg, cooldown, chance, each, List.copyOf(conds), List.copyOf(softs), fades, List.copyOf(stats), List.copyOf(acts), mode);
+    }
+
+    private static void conds(String t, List<Cond> to) {
+        for (String c : t.substring(1).split(",")) to.add(new Cond(c.startsWith("!") ? c.substring(1) : c, c.startsWith("!")));
     }
 
     private static Act act(String t) {
@@ -107,7 +118,7 @@ public record Rule(Card card, int index, boolean weak, String trigger, double ar
         return new Act(scope, name, kind, num, count);
     }
 
-    // ---- levels: the good side grows, at level 3 the weakness is halved
+    // ---- levels: the good side grows, at level 3 the weakness is halved or gone
 
     private static final double[] POWER = {1, 1.25, 1.5};
 
@@ -116,6 +127,6 @@ public record Rule(Card card, int index, boolean weak, String trigger, double ar
     }
 
     double scale(int level) {
-        return weak ? level >= Balance.MAX_LEVEL ? 0.5 : 1 : power(level);
+        return weak ? level < Balance.MAX_LEVEL ? 1 : fades ? 0 : 0.5 : power(level);
     }
 }

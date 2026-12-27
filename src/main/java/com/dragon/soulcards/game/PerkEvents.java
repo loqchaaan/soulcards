@@ -146,6 +146,7 @@ public final class PerkEvents {
         return switch (name) {
             case "fire" -> s.is(DamageTypeTags.IS_FIRE);
             case "lava" -> s.is(DamageTypes.LAVA);
+            case "fall" -> s.is(DamageTypeTags.IS_FALL);
             case "frost" -> s.is(DamageTypeTags.IS_FREEZING);
             case "blast" -> s.is(DamageTypeTags.IS_EXPLOSION);
             case "bolt" -> s.is(DamageTypeTags.IS_LIGHTNING);
@@ -172,7 +173,7 @@ public final class PerkEvents {
         for (Rule r : Perks.rules(d)) for (Rule.Stat st : r.stats()) {
             String n = st.name();
             if (!n.equals("res") && !n.startsWith("res.") && !n.equals("lowres") && !n.equals("mountres") || !Conds.all(r, p, d, by)) continue;
-            double x = st.value() * r.scale(d.level(r.card())) / 100;
+            double x = st.value() * Conds.scale(r, p, d, by) / 100;
             switch (n) {
                 case "res" -> {
                     if (x > 0) less += x;
@@ -517,7 +518,7 @@ public final class PerkEvents {
         HitResult h = e.getRayTraceResult();
         // the second and third arrow follow so quickly that the first would protect the enemy from them
         if (h instanceof EntityHitResult x && o.getPersistentData().contains(COPY)) x.getEntity().invulnerableTime = 0;
-        if (h instanceof EntityHitResult x && x.getEntity() instanceof LivingEntity t && o instanceof AbstractArrow && Conds.isAlly(p, t) && Perks.has(p, d, "phasearrow")) {
+        if (h instanceof EntityHitResult x && x.getEntity() instanceof LivingEntity t && o instanceof AbstractArrow && Conds.isAlly(p, t) && (Perks.has(p, d, "phasearrow") || (o.getId() & 1) == 0 && Perks.has(p, d, "phasearrow.some"))) {
             e.setImpactResult(ProjectileImpactEvent.ImpactResult.SKIP_ENTITY);
             return;
         }

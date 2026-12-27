@@ -39,10 +39,10 @@ class SpecSky extends Spec {
     @Override
     void cases() {
         // ---- vanilla
-        // 甘い実の茂み・クモの巣・粉雪に足を取られず、傷つかない / 昼は足の速さ-5%
+        // 甘い実の茂み・クモの巣・粉雪に足を取られず、傷つかない / 昼は足の速さ-3%（Lv.3でなくなる）
         c("minecraft:fox", () -> {
             fair();
-            eq(0.95, speed(), "speed by day");
+            eq(0.97, speed(), "speed by day");
             night();
             eq(1, speed(), "speed by night");
             eq(0, took(p.damageSources().sweetBerryBush(), 1), "thorns");
@@ -74,9 +74,9 @@ class SpecSky extends Spec {
             eq(4, seen.size(), "moods in 12 days");
             day();
         });
-        // 時間で効果が変わる（朝＝掘る速さ、昼＝作物の収穫、夕方＝経験値） / 夜は攻撃力-10%
+        // 時間で効果が変わる（朝＝掘る速さ、昼＝作物の収穫、夕方＝経験値） / 夜は攻撃力-5%（Lv.3でなくなる）
         c("minecraft:villager", () -> {
-            double[][] want = {{1000, 1.3, 0, 0, 5}, {7000, 1, 50, 0, 5}, {11500, 1, 0, 50, 5}, {18000, 1, 0, 0, 4.5}};
+            double[][] want = {{1000, 1.3, 0, 0, 5}, {7000, 1, 50, 0, 5}, {11500, 1, 0, 50, 5}, {18000, 1, 0, 0, 4.75}};
             for (double[] w : want) {
                 level.setDayTime((long) w[0]);
                 tick(1);
@@ -139,7 +139,7 @@ class SpecSky extends Spec {
             day();
         });
         // ---- Alex's Mobs
-        // 壁を登れて、暗い場所で攻撃に毒が付く / 明るい場所で攻撃力ダウン
+        // 壁を登れて、暗い場所で攻撃に毒が付く / 明るい場所では攻撃力-5%（Lv.3でなくなる）
         c("alexsmobs:centipede_head", () -> {
             fair();
             yes(Probe.sum(p, "climb") > 0, "can't climb"); // ClientSmoke
@@ -149,7 +149,7 @@ class SpecSky extends Spec {
             eq(5, hit(5), "in the dark");
             yes(t.hasEffect(MobEffects.POISON), "no poison in the dark");
         });
-        // 致死ダメージを体力1で耐える（5分に1回）。爆発ダメージ減 / 明るい場所で防御力ダウン
+        // 致死ダメージを体力1で耐える（5分に1回）。爆発ダメージ減 / 明るい場所では防御力-1（Lv.3でなくなる）
         c("alexsmobs:cockroach", () -> {
             fair();
             yes(armorChange() < 0, "armor in the light");
@@ -174,12 +174,14 @@ class SpecSky extends Spec {
             for (int i = 0; i < 5; i++) hit(1);
             eq(n / 2, p.getHealth() - 10, "in daylight");
         });
-        // 見つめた敵へワシの幻が飛んで攻撃する / 地下では使えない
+        // 見つめた敵へワシの幻が飛んで攻撃する / 空の見えない場所では威力が半分
         c("alexsmobs:bald_eagle", () -> {
             fair();
             cave();
         }).then(60, () -> {
-            eq(0, missing(t), "in a cave");
+            eq(3, missing(t), "in a cave");
+            Probe.forgetWaitingOnly(p);
+            t.setHealth(t.getMaxHealth());
             go(0, 0, 0);
             t.setPos(at(3, 0, 0));
         }).then(60, () -> yes(missing(t) >= 4, "the eagle did " + missing(t)));
@@ -193,19 +195,16 @@ class SpecSky extends Spec {
             m = Probe.chance(p, "hit", t);
             eq(n / 2, m, "chance in the light, in the dark it is " + n);
         });
-        // 見つめた壁の奥の鉱石が光って見える / 地下でしか使えない
+        // 見つめた壁の奥の鉱石が光って見える / 地下でない場所では、光る回数が半分
         c("alexsmobs:underminer", () -> {
             fair();
-            block(4, 1, 0, Blocks.IRON_ORE);
-        }).then(70, () -> {
-            no(did("every"), "works above ground");
             cave();
         }).then(70, () -> {
             no(did("every"), "sees ore where there is none");
             for (int y = -13; y < -9; y++) block(4, y, 0, Blocks.STONE);
             block(5, -11, 0, Blocks.IRON_ORE);
         }).then(70, () -> yes(did("every"), "doesn't see the ore"));
-        // ニンジンを食べると再生と攻撃力アップ / 昼間は移動が少し遅い
+        // ニンジンを食べると再生と攻撃力アップ / 昼間は移動速度-3%（Lv.3でなくなる）
         c("alexsmobs:bunfungus", () -> {
             fair();
             yes(speed() < 0.99, "by day");
@@ -214,7 +213,7 @@ class SpecSky extends Spec {
             eat(Items.CARROT);
             yes(p.hasEffect(MobEffects.REGENERATION) && p.hasEffect(MobEffects.DAMAGE_BOOST), "the carrot does nothing");
         });
-        // しゃがみ続けると小雨を呼ぶ（1日1回） / 跳躍力ダウン
+        // しゃがみ続けると小雨を呼ぶ（1日1回） / 跳躍力がほんの少し下がる（Lv.3でなくなる）
         c("alexsmobs:rain_frog", () -> {
             fair();
             yes(Probe.sum(p, "jump") < 0, "jumps as high as ever"); // ClientSmoke
@@ -226,19 +225,23 @@ class SpecSky extends Spec {
         });
 
         // ---- Exotic Birds
-        // 昼の間、運が少し上がる / 最大体力ハート1個ぶん減少
+        // 昼の間、運が少し上がる / 最大体力ハート半分減少（Lv.3でなくなる）
         c("exoticbirds:gouldianfinch", () -> {
             fair();
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             yes(luck() > 0, "by day");
             night();
             eq(0, luck(), "at night");
         });
-        // 夜や暗い場所で、近くの敵の輪郭が見える / 昼は能力なし
-        c("exoticbirds:owl", this::fair).then(10, () -> t.removeAllEffects()).then(130, () -> {
-            hasnt(t, MobEffects.GLOWING, "by day the enemy");
+        // 夜や暗い場所で、近くの敵の輪郭が見える / 明るい場所では、見える距離が半分
+        c("exoticbirds:owl", () -> {
+            fair();
+            a = foe(EntityType.VINDICATOR, 18, 0);
+        }).then(10, () -> a.removeAllEffects()).then(130, () -> {
+            yes(t.hasEffect(MobEffects.GLOWING), "nobody close by by day");
+            hasnt(a, MobEffects.GLOWING, "by day the one far away");
             night();
-        }).then(130, () -> yes(t.hasEffect(MobEffects.GLOWING), "not at night"));
+        }).then(130, () -> yes(t.hasEffect(MobEffects.GLOWING) && a.hasEffect(MobEffects.GLOWING), "not at night"));
         // 倒れる時に1回だけよみがえり、10秒間姿が消える / 10分に1回。昼は体力1割でのよみがえりになる
         c("exoticbirds:twilight_phoenix", () -> {
             night();
@@ -250,19 +253,20 @@ class SpecSky extends Spec {
             yes(die(), "no second life by day");
             eq(2, p.getHealth(), "by day");
         }).then(11900, () -> no(die(), "again before ten minutes")).then(110, () -> yes(die(), "not after ten minutes"));
-        // 倒れる時に1回だけよみがえり、砂嵐で周りの敵の目をくらます / 10分に1回。雨の中では使えない
+        // 倒れる時に1回だけよみがえり、砂嵐で周りの敵の目をくらます / 10分に1回。雨の中では効果が半分
         c("exoticbirds:desert_phoenix", () -> {
             fair();
             yes(die() && p.getHealth() >= 4, "no second life");
             yes(t.hasEffect(MobEffects.BLINDNESS) && ((Mob) t).getTarget() == null, "the enemy sees");
             Probe.reset(p);
             weather(true, false);
-            no(die(), "in the rain");
+            yes(die(), "no second life in the rain");
+            eq(3, p.getHealth(), "back in the rain with");
             fair();
         });
 
         // ---- Aquaculture
-        // 暗い水中でも見通せる / 日中の砂漠で空腹が減りやすい
+        // 暗い水中でも見通せる / 日中の砂漠で空腹が少し減りやすい（Lv.3でなくなる）
         c("aquaculture:bayad", () -> {
             fair();
             hasnt(p, MobEffects.NIGHT_VISION, "on land the player");
@@ -274,39 +278,39 @@ class SpecSky extends Spec {
             water();
             yes(p.hasEffect(MobEffects.NIGHT_VISION), "blind in water");
         });
-        // 夜の水中で敵に見つかりにくい / 昼は能力なし
+        // 夜の水中で敵に見つかりにくい / 昼は効果が半分
         c("aquaculture:blackfish", () -> {
             night();
             eq(1, seen(), "at night on land");
             water();
             yes(seen() < 0.7, "at night in water " + seen());
             day();
-            eq(1, seen(), "by day in water");
+            eq(0.75, seen(), "by day in water");
         });
-        // 雨や嵐の間、水中で攻撃力が上がる / 晴れでは能力なし
+        // 雨や嵐の間、水中で攻撃力が上がる / 雨でない時は効果が半分
         c("aquaculture:pollock", () -> {
             fair();
             water();
-            eq(5, hit(5), "fair weather");
+            eq(5.5, hit(5), "fair weather");
             weather(true, false);
             yes(hit(5) > 5.3, "rain");
             dry();
             eq(5, hit(5), "rain on land");
             fair();
         });
-        // 夜、受けるダメージ-10%。体がほのかに光る / 昼は能力なし
+        // 夜、受けるダメージ-10%。体がほのかに光る / 昼は効果が半分
         c("aquaculture:starshell_turtle", () -> {
             fair();
-            eq(10, took(by(t), 10), "by day");
+            eq(9.5, took(by(t), 10), "by day");
             hasnt(p, MobEffects.GLOWING, "by day the player");
             night();
             eq(9, took(by(t), 10), "at night");
             yes(p.hasEffect(MobEffects.GLOWING), "doesn't glow");
         });
-        // 頭上がふさがった場所で移動速度が上がる / 開けた場所では能力なし
+        // 頭上がふさがった場所で移動速度が上がる / 開けた場所では効果が半分
         c("aquaculture:synodontis", () -> {
             fair();
-            eq(1, speed(), "in the open");
+            eq(1.1, speed(), "in the open");
             shelter();
         }).then(10, () -> yes(speed() > 1.1, "under a roof " + speed()));
 
@@ -334,7 +338,7 @@ class SpecSky extends Spec {
         }).then(15, () -> eq(1, speed(), "half a second later"));
 
         // ---- Goety
-        // 敵を殴ってから3秒間、空中でもう一度ジャンプできる / 昼の空の下では使えない  (the jump itself: ClientSmoke)
+        // 敵を殴ってから3秒間、空中でもう一度ジャンプできる / 昼の空の下で殴った時は、跳べる時間が半分  (the jump itself: ClientSmoke)
         c("goety:vampire_bat", () -> {
             night();
             no(Probe.bitten(p), "wings without a bite");
@@ -344,11 +348,8 @@ class SpecSky extends Spec {
             no(Probe.bitten(p), "still there after 3 s");
             day();
             hit(1);
-            no(Probe.bitten(p), "wings by day");
-            night();
-            hit(1);
-            day();
-        }).then(2, () -> no(Probe.bitten(p), "the sun doesn't take them away"));
+            yes(Probe.bitten(p), "no wings by day");
+        }).then(25, () -> yes(Probe.bitten(p), "gone before 1.5 s by day")).then(8, () -> no(Probe.bitten(p), "still there after 1.5 s by day"));
         // 狙った敵を追う間は姿が薄くなり、最初の一撃で呪いを与える / 光の強い場所では姿が消えない
         c("goety:hostile_black_wolf", this::night).then(10, () -> {
             yes(p.hasEffect(MobEffects.INVISIBILITY), "seen while hunting");
@@ -396,14 +397,14 @@ class SpecSky extends Spec {
             yes(missing(b) > 0, "far away in the rain");
             fair();
         });
-        // クロスボウの装填が速くなる / 昼の空の下では能力なし
+        // クロスボウの装填が速くなる / 昼の空の下では効果が半分
         c("goety:hostile_skeleton_pillager", () -> {
             night();
             eq(0, Probe.sum(p, "draw"), "without a crossbow");
             hold(Items.CROSSBOW);
             yes(Probe.sum(p, "draw") > 0, "at night"); // the drawing itself: CardTests.eatingEnds
             day();
-            eq(0, Probe.sum(p, "draw"), "by day");
+            eq(20, Probe.sum(p, "draw"), "by day");
         });
         // 屋根のある場所で、氷の息が強くなる / 屋外では威力が下がる
         c("goety:border_wraith_servant", this::fair).then(10, () -> {
@@ -411,7 +412,7 @@ class SpecSky extends Spec {
             t.setHealth(24);
             shelter();
         }).then(10, () -> Probe.reset(p)).then(10, () -> yes(n > 0 && missing(t) > n, "outside " + n + ", under a roof " + missing(t)));
-        // 攻撃した敵のまわりに酸の霧が残る / 雨の間は霧がすぐ消える
+        // 攻撃した敵のまわりに酸の霧が残る / 雨の間は効果が半分
         c("goety:muck_wraith", () -> {
             fair();
             hit(1);
@@ -425,7 +426,7 @@ class SpecSky extends Spec {
             yes(missing(t) < n / 2, "in the rain " + missing(t) + ", else " + n);
             fair();
         });
-        // 暗い場所でダッシュ攻撃の距離が伸びる / 明るい場所では能力なし
+        // 暗い場所でダッシュ攻撃の距離が伸びる / 明るい場所では効果が半分
         c("goety:spider_servant", () -> {
             night();
             eq(0, reach(), "standing in the dark");
@@ -433,9 +434,9 @@ class SpecSky extends Spec {
             tick(1);
             yes(reach() > 0.4, "running in the dark");
             day();
-            eq(0, reach(), "running in the light");
+            eq(0.75, reach(), "running in the light");
         });
-        // ゾンビ系の敵が仲間だと思い、こちらから殴るまで襲ってこない / 昼の空の下では効かない。村人の取引が少し高くなる
+        // ゾンビ系の敵が仲間だと思い、こちらから殴るまで襲ってこない / 昼の空の下では、8マスまで近づくと気づかれる。村人の取引が少し高くなる（Lv.3でなくなる）
         c("goety:zombie_servant", () -> {
             night();
             yes(Probe.sum(p, "price") < 0, "the villagers don't mind the smell");
@@ -467,7 +468,7 @@ class SpecSky extends Spec {
             yes(((Mob) b).getTarget() == null, "goes on hunting after dark");
             yes(((Mob) a).getTarget() == p, "the one that was hit gives up");
         });
-        // 空中から落ちながら殴ると、高さに応じてダメージが増える / 昼の空の下では能力なし
+        // 空中から落ちながら殴ると、高さに応じてダメージが増える / 昼の空の下では効果が半分
         c("goety:phantom_servant", () -> {
             night();
             eq(5, hit(5), "on the ground");
@@ -476,36 +477,38 @@ class SpecSky extends Spec {
             p.fallDistance = 8;
             yes(n > 5.3 && hit(5) > n + 1, "from 3 blocks " + n + ", from 8 " + hit(5));
             day();
-            eq(5, hit(5), "by day");
+            eq(6.6, hit(5), "by day");
             p.fallDistance = 0;
         });
-        // 雷雨の間、攻撃のたびに小さな雷が落ちる / 晴れの日は能力なし
+        // 雷雨の間、攻撃のたびに小さな雷が落ちる / 雷雨でない時は、弱い雷が4秒に1回だけになる
         c("goety:storm_caster_servant", () -> {
             fair();
-            eq(1, hit(1), "in fair weather");
+            eq(3, hit(1), "in fair weather");
+            eq(1, hit(1), "right after that");
             weather(true, true);
             yes(hit(1) > 3, "in a storm " + missing(t));
             yes(!level.getEntitiesOfClass(net.minecraft.world.entity.LightningBolt.class, t.getBoundingBox().inflate(4)).isEmpty(), "no lightning");
             eq(20, p.getHealth(), "the player");
             fair();
         }).then(5, () -> no(p.isOnFire(), "the lightning set the player on fire"));
-        // 空の下（風の通る場所）で攻撃力と防御力が上がる / 屋根の下では能力が止まる
+        // 空の下（風の通る場所）で攻撃力と防御力が上がる / 屋根の下では効果が半分
         c("goety:squall_golem", () -> {
             fair();
             yes(hit(5) > 5.3 && armorChange() > 1, "in the open " + hit(5) + ", armor " + armorChange());
             shelter();
         }).then(10, () -> {
-            eq(5, hit(5), "under a roof");
-            eq(0, armorChange(), "armor under a roof");
+            eq(5.5, hit(5), "under a roof");
+            eq(2.5, armorChange(), "armor under a roof");
         });
-        // 最後に掘った鉱石が近くにあると、画面のふちが光る / 地上では能力なし
+        // 最後に掘った鉱石が近くにあると、画面のふちが光る / 地上では、光る回数が半分
         c("goety:redstone_cube", () -> {
             fair();
             block(2, 0, 2, Blocks.COAL_ORE);
             p.gameMode.destroyBlock(zero.offset(2, 0, 2));
             block(2, 0, 2, Blocks.COAL_ORE);
         }).then(50, () -> {
-            no(did("every"), "works above ground");
+            yes(did("every"), "doesn't notice it above ground");
+            DID.clear();
             cave();
             block(2, -12, 2, Blocks.IRON_ORE);
         }).then(50, () -> {
@@ -524,18 +527,18 @@ class SpecSky extends Spec {
             hit(1);
             eq(0, Probe.pals(p, "ghost"), "phantoms by day");
         });
-        // 防御力が上がり、悪い効果の時間が半分になる / 移動速度-10%、昼の空の下では能力なし
+        // 防御力が上がり、悪い効果の時間が半分になる / 昼の空の下では効果が半分。移動速度-5%（Lv.3でなくなる）
         c("goety:zombie_ravager", () -> {
             night();
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             yes(armorChange() > 1, "armor at night");
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 400));
             has(p, MobEffects.WEAKNESS, 10, "20 s of weakness");
             p.removeAllEffects();
             day();
-            eq(0, armorChange(), "armor by day");
+            eq(2, armorChange(), "armor by day");
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 400));
-            has(p, MobEffects.WEAKNESS, 20, "by day 20 s of weakness");
+            has(p, MobEffects.WEAKNESS, 15, "by day 20 s of weakness");
         });
 
         // ---- Ice and Fire
@@ -555,7 +558,7 @@ class SpecSky extends Spec {
             day();
             Probe.reset(p);
         }).then(3, () -> p.setShiftKeyDown(true)).then(40, () -> between(n * 0.6, n * 0.8, missing(t), "by day, at night it was " + n));
-        // 矢を弾き、じわじわ体力が回復する。吹き飛ばされにくい / 昼の空の下では回復が止まり、足がとても遅くなる
+        // 矢を弾き、じわじわ体力が回復する。吹き飛ばされにくい / 昼の空の下では回復が半分になり、移動速度-12%（Lv.3でなくなる）
         c("iceandfire:troll", () -> {
             night();
             yes(took(shotBy(t), 6) < 4, "arrows");
@@ -568,10 +571,10 @@ class SpecSky extends Spec {
         }).then(200, () -> {
             yes(p.getHealth() > 11.5, "healed to " + p.getHealth());
             day();
-            yes(speed() < 0.85, "speed by day");
+            eq(0.88, speed(), "speed by day");
             p.setHealth(10);
-        }).then(200, () -> eq(10, p.getHealth(), "heals by day"));
-        // 矢と落下のダメージを受けない。ダッシュで敵の体をすり抜ける / 昼の空の下では能力が止まる。銀の武器に弱い
+        }).then(200, () -> eq(11, p.getHealth(), "heals by day"));
+        // 矢と落下のダメージを受けない。ダッシュで敵の体をすり抜ける / 昼の空の下では、矢のダメージを半分しか防げない。銀の武器に弱い
         c("iceandfire:ghost", () -> {
             night();
             eq(0, took(shotBy(t), 6), "arrows");
@@ -588,7 +591,7 @@ class SpecSky extends Spec {
                 yes(took(by(t), 5) > 5.5, "a silver sword");
             }
             day();
-            eq(6, took(shotBy(t), 6), "arrows by day");
+            eq(3, took(shotBy(t), 6), "arrows by day");
         });
     }
 }

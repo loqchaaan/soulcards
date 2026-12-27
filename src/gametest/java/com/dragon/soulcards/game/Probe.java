@@ -226,6 +226,24 @@ public final class Probe {
         return Passives.isSlimed(e);
     }
 
+    public static int walls(ServerPlayer p) {
+        return (int) Things.each(Things.Wall.class, p).size();
+    }
+
+    public static int inkClouds(ServerPlayer p) {
+        return (int) Things.each(Things.Zone.class, p).size();
+    }
+
+    /** Its weaknesses that are gone at level 3, and whether they really are. */
+    public static int fading(Card c) {
+        int n = 0;
+        for (Rule r : c.rules) if (r.fades()) {
+            if (!r.weak() || r.scale(1) != 1 || r.scale(2) != 1 || r.scale(3) != 0) throw new IllegalStateException(c.id + " doesn't fade");
+            n++;
+        }
+        return n;
+    }
+
     public static int pals(ServerPlayer p, String kind) {
         return Things.count(p, kind);
     }

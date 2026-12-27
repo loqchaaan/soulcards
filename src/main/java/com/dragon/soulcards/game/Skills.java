@@ -220,12 +220,8 @@ public final class Skills {
     // ---- enderman
 
     private static void warp(ServerPlayer p, SoulData d) {
-        if (p.isInWaterOrRain()) {
-            fail(p, Component.translatable("message.soulcards.wet"));
-            return;
-        }
         Vec3 from = p.position(), home = Combos.home(p, d);
-        Vec3 to = home != null ? home : warpTarget(p, d.at(Card.ENDERMAN, Balance.WARP_RANGE));
+        Vec3 to = home != null ? home : warpTarget(p, d.at(Card.ENDERMAN, Balance.WARP_RANGE) * (p.isInWaterOrRain() ? Balance.PART : 1));
         if (to == null) {
             fail(p, Component.translatable("message.soulcards.no_room"));
             return;

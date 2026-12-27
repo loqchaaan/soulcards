@@ -63,7 +63,7 @@ class SpecOthers extends Spec {
 
     @Override
     void cases() {
-        // しゃがみ長押しで前方に炎の息を吐き続ける。火のダメージを受けない / 水に入っている間は能力が止まり、受けるダメージ+25%
+        // しゃがみ長押しで前方に炎の息を吐き続ける。火のダメージを受けない / 水に入っている間は、息の威力が半分で、受けるダメージ+25%
         c("iceandfire:fire_dragon", () -> {
             eq(0, took(p.damageSources().inFire(), 5), "fire");
             crouch();
@@ -97,9 +97,9 @@ class SpecOthers extends Spec {
             p.setOnGround(false);
             eq(6, took(by(t), 5), "in the air");
         });
-        // 気づかれずに近づいて殴ると、敵の持ち物を1つ奪うことがある / 最大体力ハート2個ぶん減少
+        // 気づかれずに近づいて殴ると、敵の持ち物を1つ奪うことがある / 最大体力ハート1個ぶん減少（Lv.3でなくなる）
         c("iceandfire:pixie", () -> {
-            eq(16, health(), "health");
+            eq(18, health(), "health");
             eq(0, robbed(true), "robbed while they were watching");
             between(4, 38, robbed(false), "robbed of 40 that didn't notice");
         });
@@ -116,7 +116,7 @@ class SpecOthers extends Spec {
             o.setPos(p.getX(), p.getY() + 0.5, p.getZ());
             eq(4, took(p.damageSources().arrow(o, t), 4), "an arrow in the leg");
         });
-        // 使うと周りの敵がふらふらと自分に近づき、その間は攻撃してこない / 陸では足が遅くなる
+        // 使うと周りの敵がふらふらと自分に近づき、その間は攻撃してこない / 陸では移動速度-5%（Lv.3でなくなる）
         c("iceandfire:siren", () -> {
             yes(speed() < 0.97, "speed on land");
             t.discard();
@@ -144,12 +144,13 @@ class SpecOthers extends Spec {
             go(2, 0, 0);
             p.setShiftKeyDown(false);
         }).then(62, () -> yes(missing(t) >= 4, "coming up did " + missing(t)));
-        // 見つめた敵が枯れていく（ウィザー）。長く見るほど強くなる / 盲目や暗闇の効果中は能力が止まる
+        // 見つめた敵が枯れていく（ウィザー）。長く見るほど強くなる / 盲目や暗闇の効果中は、続く時間が半分
         c("iceandfire:cockatrice", () -> {
             p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60));
             look(0, 5);
         }).then(50, () -> {
-            hasnt(t, MobEffects.WITHER, "while the player is blind the enemy");
+            between(0.4, 1.6, left(t, MobEffects.WITHER), "while the player is blind");
+            t.removeAllEffects();
             p.removeAllEffects();
         }).then(25, () -> {
             yes(t.hasEffect(MobEffects.WITHER), "no withering");
@@ -169,15 +170,15 @@ class SpecOthers extends Spec {
             p.setHealth(5);
             eq(3.5, hit(5), "attack when badly hurt");
         });
-        // 採掘と収穫が速くなり、落ちている物を遠くから集める / 攻撃力-15%
+        // 採掘と収穫が速くなり、落ちている物を遠くから集める / 攻撃力-8%（Lv.3でなくなる）
         c("iceandfire:myrmex_worker", () -> {
-            eq(4.25, hit(5), "attack");
+            eq(4.6, hit(5), "attack");
             yes(dig(Blocks.STONE) > 1.1 && dig(Blocks.WHEAT) > 1.1 && dig(Blocks.DIRT) > 1.1, "digging");
             drop(Items.GOLD_INGOT, -3.5, 0);
         }).then(50, () -> eq(1, p.getInventory().countItem(Items.GOLD_INGOT), "gold from 3 blocks away"));
-        // 近くに味方（仲間・ペット）がいるほど攻撃力と防御力が上がる / 1人の時は能力なし
+        // 近くに味方（仲間・ペット）がいるほど攻撃力と防御力が上がる / 1人の時は、攻撃力+5%だけになる
         c("iceandfire:myrmex_soldier", () -> {
-            eq(5, hit(5), "alone");
+            eq(5.25, hit(5), "alone");
             eq(0, armorChange(), "armor alone");
             friend(1, 2);
             tick(1);
@@ -188,10 +189,10 @@ class SpecOthers extends Spec {
             yes(n > 5.1 && hit(5) > n + 0.1, "one friend " + n + ", two " + hit(5));
             yes(m > 0 && armorChange() > m, "armor with one friend " + m + ", with two " + armorChange());
         });
-        // 3秒動かずにいると姿が消え、次の一撃が3倍になって毒を与える / 動いている間は攻撃力-10%
+        // 3秒動かずにいると姿が消え、次の一撃が3倍になって毒を与える / 動いている間は攻撃力-5%（Lv.3でなくなる）
         c("iceandfire:myrmex_sentinel", () -> {
             walk(0.2, 1);
-            eq(4.5, hit(5), "moving");
+            eq(4.75, hit(5), "moving");
             hasnt(t, MobEffects.POISON, "from that the enemy");
         }).then(70, () -> {
             yes(p.hasEffect(MobEffects.INVISIBILITY), "can be seen");
@@ -213,9 +214,9 @@ class SpecOthers extends Spec {
             yes(t.hasEffect(MobEffects.POISON), "no poison");
             yes(speed() < 0.95, "speed after landing");
         }).then(65, () -> eq(1, speed(), "3 s after landing"));
-        // 体力が半分を切ると、助けに来る働きアリを3匹呼ぶ / 移動速度-10%
+        // 体力が半分を切ると、助けに来る働きアリを3匹呼ぶ / 移動速度-5%（Lv.3でなくなる）
         c("iceandfire:myrmex_queen", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             wounded(9);
             eq(3, Probe.pals(p, "ant"), "ants");
         }).then(100, () -> yes(missing(t) >= 4, "they did " + missing(t)));
@@ -236,7 +237,7 @@ class SpecOthers extends Spec {
             lost(by(t), 1);
             yes(push(t) > 0.5 && push(a) > 0.5, "gust " + push(t) + ", " + push(a));
         });
-        // 水中から跳び出すと大ジャンプになり、着地で周りを押しつぶす / 水から2分以上離れると攻撃力-15%
+        // 水中から跳び出すと大ジャンプになり、着地で周りを押しつぶす / 水から2分以上離れると攻撃力-8%（Lv.3でなくなる）
         c("iceandfire:sea_serpent", () -> {
             land(3);
             eq(0, missing(t), "landing without water");
@@ -250,8 +251,8 @@ class SpecOthers extends Spec {
             land(3);
             yes(missing(t) >= 6, "landing did " + missing(t));
             eq(5, hit(5), "attack");
-        }).then(2460, () -> eq(4.25, hit(5), "attack after two minutes on land"));
-        // 傷つくほど回復が速くなり、攻撃回数も増える / 燃えている間は回復が完全に止まる
+        }).then(2460, () -> eq(4.6, hit(5), "attack after two minutes on land"));
+        // 傷つくほど回復が速くなり、攻撃回数も増える / 燃えている間は回復が半分
         c("iceandfire:hydra", () -> {
             eq(1, attackSpeed(), "attacks in good health");
             p.setHealth(15);
@@ -266,8 +267,8 @@ class SpecOthers extends Spec {
             p.setHealth(10);
             p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 1000));
             p.setRemainingFireTicks(1000);
-        }).then(100, () -> eq(10, p.getHealth(), "while burning"));
-        // 敵を倒すと、その敵の防御力を30秒だけ自分がまとう / まとっている間、足が遅くなる
+        }).then(100, () -> eq(11, p.getHealth(), "while burning"));
+        // 敵を倒すと、その敵の防御力を30秒だけ自分がまとう / まとっている間、移動速度-8%（Lv.3でなくなる）
         c("iceandfire:dread_thrall", () -> {
             fall(0);
             eq(0, armor(), "from someone without armor");
@@ -287,7 +288,7 @@ class SpecOthers extends Spec {
             fall(15);
             eq(15, armor(), "a better one");
         });
-        // 同じ敵を続けて殴るほど攻撃が速くなる / 空腹が減りやすい
+        // 同じ敵を続けて殴るほど攻撃が速くなる / 空腹が少し減りやすい（Lv.3でなくなる）
         c("iceandfire:dread_ghoul", () -> {
             yes(hunger() > 1.1, "hunger");
             eq(1, attackSpeed(), "at first");
@@ -301,9 +302,9 @@ class SpecOthers extends Spec {
             tick(1);
             eq(1, attackSpeed(), "after changing the enemy");
         });
-        // 弱っている敵に向かって走ると速くなる / 最大体力ハート1個ぶん減少
+        // 弱っている敵に向かって走ると速くなる / 最大体力ハート半分減少（Lv.3でなくなる）
         c("iceandfire:dread_beast", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             p.setSprinting(true);
             tick(1);
             eq(1.3, speed(), "towards a healthy one");
@@ -323,23 +324,23 @@ class SpecOthers extends Spec {
             com.dragon.soulcards.game.Souls.equip(p, 0, null);
             yes(n > hit(8) * 1.1, "through armor " + n + ", without the card " + hit(8));
         });
-        // 一定時間ごとに、近くの敵へ追いかける氷の頭骨を放つ / 近くで殴る攻撃力-20%
+        // 一定時間ごとに、近くの敵へ追いかける氷の頭骨を放つ / 近くで殴る攻撃力-10%（Lv.3でなくなる）
         c("iceandfire:dread_lich", () -> {
-            eq(4, hit(5), "attack");
+            eq(4.5, hit(5), "attack");
             t.setHealth(24);
         }).then(40, () -> yes(missing(t) > 0 && t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "the skull did " + missing(t)));
-        // 盾で防ぐと次の一撃が強くなり、敵を凍えさせる / 移動速度-10%
+        // 盾で防ぐと次の一撃が強くなり、敵を凍えさせる / 移動速度-5%（Lv.3でなくなる）
         c("iceandfire:dread_knight", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             eq(5, hit(5), "before");
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.ShieldBlockEvent(p, by(t), 5));
             yes(hit(5) > 6, "after blocking");
             yes(t.getTicksFrozen() > 0, "not cold");
             eq(5, hit(5), "the hit after that");
         });
-        // 馬などに乗っている間、乗り物も自分もダメージを受けにくい / 降りている間は能力なし
+        // 馬などに乗っている間、乗り物も自分もダメージを受けにくい / 降りている間は、受けるダメージ-10%だけになる
         c("iceandfire:dread_horse", () -> {
-            eq(5, took(by(t), 5), "on foot");
+            eq(4.5, took(by(t), 5), "on foot");
             Mob horse = foe(EntityType.HORSE, 0, 0);
             horse.setTarget(null);
             horse.getAttribute(Attributes.MAX_HEALTH).setBaseValue(30);
@@ -354,7 +355,7 @@ class SpecOthers extends Spec {
         });
 
         // ---- Mutant Monsters
-        // 高い所から着地すると爆発する（自分と地形は無傷）。爆発を受けると回復する / 猫が近くにいると能力が止まる
+        // 高い所から着地すると爆発する（自分と地形は無傷）。爆発を受けると回復する / 猫が近くにいると効果が半分
         c("mutantmonsters:mutant_creeper", () -> {
             land(3);
             eq(0, missing(t), "a small hop");
@@ -386,7 +387,7 @@ class SpecOthers extends Spec {
             yes(missing(a) > 0, "never explodes");
             eq(15, p.getHealth(), "the player (15 since the fire)");
         });
-        // しゃがんで地面のブロックを持ち上げ、最大4個まで投げつける / 水に触れている間ダメージを受ける
+        // しゃがんで地面のブロックを持ち上げ、最大4個まで投げつける / 水の中に入るとダメージ
         c("mutantmonsters:mutant_enderman", () -> {
             swing();
             p.setShiftKeyDown(true);
@@ -402,9 +403,9 @@ class SpecOthers extends Spec {
             yes(missing(t) >= 6, "they did " + missing(t));
             rain();
         }).then(100, this::hurtByWater);
-        // 殴られた時、ときどき分身が代わりに受けて消える / 最大体力ハート1個ぶん減少
+        // 殴られた時、ときどき分身が代わりに受けて消える / 最大体力ハート半分減少（Lv.3でなくなる）
         c("mutantmonsters:endersoul_clone", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             int spared = 0, shots = 0;
             for (int i = 0; i < 60; i++) {
                 again();
@@ -433,7 +434,7 @@ class SpecOthers extends Spec {
             p.setHealth(6);
             eq(3, lost(by(t), 2.5F), "badly hurt");
         });
-        // 強い攻撃のあと、氷の塊が飛んで周りの敵を凍えさせる。水の上を凍らせて歩ける / 砂漠やネザーでじわじわダメージを受ける
+        // 強い攻撃のあと、氷の塊が飛んで周りの敵を凍えさせる。水の上を凍らせて歩ける / 砂漠やネザーでは、10秒ごとにハート半分のダメージ
         c("mutantmonsters:mutant_snow_golem", () -> {
             a = foe(EntityType.VINDICATOR, 3.5, 1.5);
             hit(1);
@@ -449,10 +450,12 @@ class SpecOthers extends Spec {
             eq(20, p.getHealth(), "in the plains");
             biome("desert");
         }).then(170, () -> between(16, 19, p.getHealth(), "8 s in the desert"));
-        // 倒れる時に1回だけ、体力4分の1で起き上がる（5分に1回） / 燃えている間は起き上がれない
+        // 倒れる時に1回だけ、体力4分の1で起き上がる（5分に1回） / 燃えている間は、半分の体力でしか起き上がれない
         c("mutantmonsters:mutant_zombie", () -> {
             p.setRemainingFireTicks(100);
-            no(die(), "while burning");
+            yes(die(), "stays down while burning");
+            eq(2.5, p.getHealth(), "back from the fire with");
+            Probe.reset(p);
             p.clearFire();
             yes(die(), "stays down");
             eq(5, p.getHealth(), "back with");
@@ -477,7 +480,7 @@ class SpecOthers extends Spec {
         });
 
         // ---- The Farlanders
-        // 取引が安くなり、まれに珍しい品が並ぶ / 雨や水の中でダメージを受ける  (the price: CardTests.pricesDontPileUp)
+        // 取引が安くなり、まれに珍しい品が並ぶ / 水の中に入るとダメージ  (the price: CardTests.pricesDontPileUp)
         c("farlanders:farlander", () -> {
             yes(Probe.sum(p, "price") > 0, "no better prices");
             var o = new net.minecraft.world.item.trading.MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.STICK), 5, 1, 0);
@@ -486,9 +489,9 @@ class SpecOthers extends Spec {
             between(4, 80, allItems(), "rare things in 100 trades");
             rain();
         }).then(100, this::hurtByWater);
-        // 殴った敵を大きく吹き飛ばす。得られる経験値が増える / 移動速度-10%。水が苦手
+        // 殴った敵を大きく吹き飛ばす。得られる経験値が増える / 移動速度-5%（Lv.3でなくなる）。水が苦手
         c("farlanders:elder_farlander", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             hit(1);
             yes(push(t) > 0.8, "push " + push(t));
             var e = new net.minecraftforge.event.entity.living.LivingExperienceDropEvent(t, p, 100);
@@ -496,18 +499,18 @@ class SpecOthers extends Spec {
             yes(e.getDroppedExperience() > 110, "experience " + e.getDroppedExperience());
             rain();
         }).then(100, this::hurtByWater);
-        // 立ち止まっていると、敵が自分に気づくまでの距離が短くなる / 殴ると5秒間、効果が切れる
+        // 立ち止まっていると、敵が自分に気づくまでの距離が短くなる / 殴ってから5秒間は効果が半分
         c("farlanders:wanderer", () -> {}).then(10, () -> {
             yes(seen() < 0.7, "standing " + seen());
             hit(1);
-        }).then(80, () -> eq(1, seen(), "4 s after a hit")).then(30, () -> {
+        }).then(80, () -> eq(0.75, seen(), "4 s after a hit")).then(30, () -> {
             yes(seen() < 0.7, "more than 5 s after a hit");
             walk(0.2, 1);
             eq(1, seen(), "walking");
         });
-        // 飛んできた矢を、ときどきワープでかわす。弓の威力が上がる / 近くで殴る攻撃力-15%。水が苦手
+        // 飛んできた矢を、ときどきワープでかわす。弓の威力が上がる / 近くで殴る攻撃力-8%（Lv.3でなくなる）。水が苦手
         c("farlanders:ender_guardian", () -> {
-            eq(4.25, hit(5), "attack");
+            eq(4.6, hit(5), "attack");
             yes(arrow(t, 5, false) > 5.5, "arrows");
             int dodged = 0, moved = 0;
             for (int i = 0; i < 100; i++) {
@@ -520,7 +523,7 @@ class SpecOthers extends Spec {
             yes(moved > dodged * 0.7, "warped away " + moved + " times of " + dodged);
             rain();
         }).then(100, this::hurtByWater);
-        // 武器を持った敵を殴ると、その武器を奪って落とさせることがある（1体に1回） / 自分の武器の耐久が1.5倍減る
+        // 武器を持った敵を殴ると、その武器を奪って落とさせることがある（1体に1回） / 自分の武器の耐久が少し減りやすい（Lv.3でなくなる）
         c("farlanders:looter", () -> {
             int got = 0;
             for (int i = 0; i < 40; i++) {
@@ -537,16 +540,16 @@ class SpecOthers extends Spec {
                 p.getMainHandItem().getOrCreateTag();
                 attack();
             }
-            between(120, 185, p.getMainHandItem().getDamageValue(), "wear of 100 hits (100 is normal)");
+            between(108, 145, p.getMainHandItem().getDamageValue(), "wear of 100 hits (100 is normal)");
         });
-        // 自分より最大体力が高い敵へのダメージ+15%、短い毒を与える / 自分より弱い敵へのダメージ-15%
+        // 自分より最大体力が高い敵へのダメージ+15%、短い毒を与える / 自分より弱い敵へのダメージ-8%（Lv.3でなくなる）
         c("farlanders:rebel", () -> {
             eq(5.75, hit(5), "a stronger enemy");
             yes(t.hasEffect(MobEffects.POISON), "no poison");
             instead(EntityType.SPIDER);
-            eq(4.25, hit(5), "a weaker one");
+            eq(4.6, hit(5), "a weaker one");
         });
-        // 左手に持った物に合わせて効果が変わる（金リンゴ＝再生、ブレイズ系＝力など） / 左手が空だと能力なし
+        // 左手に持った物に合わせて効果が変わる（金リンゴ＝再生、ブレイズ系＝力など） / 合う物を左手に持っていないと、防御力+2だけになる
         c("farlanders:enderminion", () -> {
             eq(5, hit(5), "empty hand");
             left(Items.BLAZE_POWDER);
@@ -561,9 +564,9 @@ class SpecOthers extends Spec {
             left(Items.AIR);
             p.setHealth(10);
         }).then(120, () -> eq(10, p.getHealth(), "empty hand again"));
-        // 殴った時、ときどき火の玉も飛んでいく / 最大体力ハート2個ぶん減少
+        // 殴った時、ときどき火の玉も飛んでいく / 最大体力ハート1個ぶん減少（Lv.3でなくなる）
         c("farlanders:mystic_enderminion", () -> {
-            eq(16, health(), "health");
+            eq(18, health(), "health");
             for (int i = 0; i < 12; i++) {
                 again();
                 hit(0.1F);
@@ -594,9 +597,9 @@ class SpecOthers extends Spec {
             between(8, 45, out, "missed of 60");
             rain();
         }).then(100, this::hurtByWater);
-        // 自分を見ていない敵へ近づくほど足が速くなり、背後からのダメージ+25% / 正面から見られている間は攻撃力-15%
+        // 自分を見ていない敵へ近づくほど足が速くなり、背後からのダメージ+25% / 正面から見られている間は攻撃力-8%（Lv.3でなくなる）
         c("farlanders:fanmade_enderman", () -> {
-            eq(4.25, hit(5), "face to face");
+            eq(4.6, hit(5), "face to face");
             eq(1, speed(), "seen");
             turn(t, 180);
             tick(1);
@@ -649,9 +652,9 @@ class SpecOthers extends Spec {
             eq(4, took(p.damageSources().inFire(), 4), "fire in water");
             eq(0, net.minecraftforge.common.ForgeHooks.getLootingLevel(t, p, s), "loot in water");
         });
-        // ベッドで朝まで眠ると、枕元に贈り物が1つ置いてある / 最大体力ハート1個ぶん減少
+        // ベッドで朝まで眠ると、枕元に贈り物が1つ置いてある / 最大体力ハート半分減少（Lv.3でなくなる）
         c("aqupdcaracal:caracal", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             sleep(false, true);
             eq(0, allItems(), "after getting up in the night");
             sleep(true, true);

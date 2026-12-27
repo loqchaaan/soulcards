@@ -58,16 +58,16 @@ class SpecAlex extends Spec {
             bee.setTarget(null);
             a = bee;
         }).then(130, () -> yes(((Mob) a).getTarget() == p, "the bee doesn't care"));
-        // 砂の上で移動速度+40%、サボテン無効 / 最大体力-2
+        // 砂の上で移動速度+40%、サボテン無効 / 最大体力ハート半分減少（Lv.3でなくなる）
         c("alexsmobs:roadrunner", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             eq(1, speed(), "on stone");
             fill(Blocks.SAND, -1);
             tick(1);
             eq(1.4, speed(), "on sand");
             eq(0, took(p.damageSources().cactus(), 3), "cactus");
         });
-        // 溶岩の中を泳げて、飛び出した直後の一撃が2倍 / 水中で移動が遅くなる
+        // 溶岩の中を泳げて、飛び出した直後の一撃が2倍 / 水中での移動速度-15%（Lv.3でなくなる）
         c("alexsmobs:bone_serpent", () -> {
             yes(swim() < 0.9, "swims as fast as ever");
             eq(5, hit(5), "before the lava");
@@ -78,36 +78,40 @@ class SpecAlex extends Spec {
             dry();
             eq(10, hit(5), "right after the lava");
         }).then(120, () -> eq(5, hit(5), "long after the lava"));
-        // 被弾すると4秒間、自分と近くの味方の移動速度アップ / 攻撃力-1
+        // 被弾すると4秒間、自分と近くの味方の移動速度アップ / 攻撃力-0.5（Lv.3でなくなる）
         c("alexsmobs:gazelle", () -> {
             a = friend(1, 2);
-            eq(4, hit(5), "attack -1");
+            eq(4.5, hit(5), "attack -1");
             lost(by(t), 1);
             has(p, MobEffects.MOVEMENT_SPEED, 4, "the player");
             has(a, MobEffects.MOVEMENT_SPEED, 4, "the friend");
         });
-        // 水中で攻撃した敵をつかみ、連続ダメージ / 陸での移動速度が少し下がる
+        // 水中で攻撃した敵をつかみ、連続ダメージ / 陸では効果が半分
         c("alexsmobs:crocodile", () -> {
-            between(0.9, 0.97, speed(), "on land");
+            eq(1, speed(), "on land");
             hit(2);
-            hasnt(t, MobEffects.MOVEMENT_SLOWDOWN, "on land the enemy");
+            has(t, MobEffects.MOVEMENT_SLOWDOWN, 1.5, "on land the enemy");
+        }).then(70, () -> {
+            between(1, 3, missing(t) - 2, "the death roll on land");
+            t.removeAllEffects();
+            Probe.reset(p);
             water();
             eq(1, speed(), "in water");
             hit(2);
             yes(t.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && t.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() >= 3, "not held");
             t.setHealth(20);
         }).then(90, () -> between(3, 6, 20 - t.getHealth(), "the death roll"));
-        // アンデッドへの攻撃速度アップ / 最大体力-4
+        // アンデッドへの攻撃速度アップ / 最大体力ハート1個ぶん減少（Lv.3でなくなる）
         c("alexsmobs:fly", () -> {
-            eq(16, health(), "health");
+            eq(18, health(), "health");
             eq(1, attackSpeed(), "against the living");
             instead(EntityType.HUSK);
             tick(1);
             yes(attackSpeed() > 1.1, "against the undead " + attackSpeed());
         });
-        // 歩いた周りの作物が育ちやすくなり、花の近くで移動速度アップ / 最大体力-4
+        // 歩いた周りの作物が育ちやすくなり、花の近くで移動速度アップ / 最大体力ハート1個ぶん減少（Lv.3でなくなる）
         c("alexsmobs:hummingbird", () -> {
-            eq(16, health(), "health");
+            eq(18, health(), "health");
             eq(1, speed(), "without flowers");
             block(2, -1, 2, Blocks.GRASS_BLOCK);
             block(2, 0, 2, Blocks.POPPY);
@@ -117,10 +121,10 @@ class SpecAlex extends Spec {
         }).then(10, () -> {
             for (int z = -2; z < 2; z++) wheat(1, z);
         }).then(900, () -> yes(age(1, -2) + age(1, -1) + age(1, 0) + age(1, 1) >= 3, "the crops didn't grow: " + age(1, -2) + age(1, -1) + age(1, 0) + age(1, 1)));
-        // 水中にいる間、攻撃速度が大きくアップ / 陸では攻撃力-1
+        // 水中にいる間、攻撃速度が大きくアップ / 陸では効果が半分
         c("alexsmobs:orca", () -> {
-            eq(4, hit(5), "on land");
-            eq(1, attackSpeed(), "speed on land");
+            eq(5, hit(5), "on land");
+            eq(1.2, attackSpeed(), "speed on land");
             water();
             yes(attackSpeed() >= 1.3, "speed in water " + attackSpeed());
             eq(5, hit(5), "in water");
@@ -170,9 +174,9 @@ class SpecAlex extends Spec {
             lost(by(t), 1);
             yes(t.hasEffect(MobEffects.POISON), "no poison in return");
         }).then(10, () -> yes(did("near"), "no warning"));
-        // ジャンプ長押しでゆっくり上昇 / 地上の移動速度-10%
+        // ジャンプ長押しでゆっくり上昇 / 地上の移動速度-5%（Lv.3でなくなる）
         c("alexsmobs:endergrade", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             yes(Probe.sum(p, "hover") > 0, "can't hover"); // the rising itself: ClientSmoke
         });
         // 敵の周りをぐるっと1周すると、その敵への次の一撃が2倍 / 途中で殴られると、回った分が消える
@@ -211,7 +215,7 @@ class SpecAlex extends Spec {
             }
             eq(5, hit(5), "warping round");
         });
-        // 攻撃に毒。腐った肉を安全に食べられる / 満腹度の減りが早い
+        // 攻撃に毒。腐った肉を安全に食べられる / 満腹度の減りが少し早い（Lv.3でなくなる）
         c("alexsmobs:komodo_dragon", () -> {
             hit(1);
             yes(t.hasEffect(MobEffects.POISON), "no poison");
@@ -243,13 +247,13 @@ class SpecAlex extends Spec {
             yes(open > normal * 1.5, "running " + open + ", normally " + normal);
             yes(tight < open * 0.85 && tight > normal, "in a tight place " + tight + ", in the open " + open);
         });
-        // 最後に自分を殴った敵の攻撃力を10秒間まねる / 最初の一撃を受けるまで能力なし
+        // 最後に自分を殴った敵の攻撃力を10秒間まねる / 殴られるまでは、攻撃力+1だけになる
         c("alexsmobs:mimicube", () -> {
-            eq(5, hit(5), "before");
+            eq(6, hit(5), "before");
             lost(by(t), 1);
             yes(hit(5) > 6.5, "after being hit " + hit(5));
-        }).then(205, () -> eq(5, hit(5), "after ten seconds"));
-        // 村人やチェスト周りで、まれに追加の品を拾う / 食べ物を手に持つと移動が遅くなる
+        }).then(205, () -> eq(6, hit(5), "after ten seconds"));
+        // 村人やチェスト周りで、まれに追加の品を拾う / 食べ物を手に持つと移動速度-5%（Lv.3でなくなる）
         c("alexsmobs:raccoon", () -> {
             for (int i = 0; i < 80; i++) {
                 Probe.forgetWaiting(p);
@@ -264,11 +268,11 @@ class SpecAlex extends Spec {
             yes(allItems() > 5, "found " + allItems() + " in 80 tries");
             p.getInventory().clearContent();
             hold(Items.BREAD);
-            yes(speed() < 0.95, "speed with bread " + speed());
+            eq(0.95, speed(), "speed with bread");
         });
-        // 深い水中ほど防御力アップ / 陸上では防御力-2
+        // 深い水中ほど防御力アップ / 陸では防御力+2だけになる
         c("alexsmobs:blobfish", () -> {
-            eq(-2, armorChange(), "on land");
+            eq(2, armorChange(), "on land");
             water();
             double low = armorChange();
             for (int y = 0; y < 8; y++) fill(Blocks.WATER, y);
@@ -276,9 +280,9 @@ class SpecAlex extends Spec {
             tick(1);
             yes(low > 0 && armorChange() > low, "shallow " + low + ", deep " + armorChange());
         });
-        // 水中での移動速度アップ。魚を食べるとまれに海の宝をもらえる / 陸上の移動速度-10%
+        // 水中での移動速度アップ。魚を食べるとまれに海の宝をもらえる / 陸上の移動速度-5%（Lv.3でなくなる）
         c("alexsmobs:seal", () -> {
-            eq(0.9, speed(), "on land");
+            eq(0.95, speed(), "on land");
             yes(swim() > 1.1, "swimming " + swim());
             for (int i = 0; i < 100; i++) eat(Items.COD);
             between(8, 90, allItems(), "treasures of 100 fish");
@@ -286,25 +290,26 @@ class SpecAlex extends Spec {
             for (int i = 0; i < 50; i++) eat(Items.BREAD);
             eq(n, allItems(), "treasures from bread");
         });
-        // 釣りの待ち時間が減り、宝が出やすい / 被弾すると30秒間この効果が消える
+        // 釣りの待ち時間が減り、宝が出やすい / 被弾すると30秒間、効果が半分
         c("alexsmobs:shoebill", () -> {
             yes(Probe.sum(p, "fishing") > 0 && luck() > 0, "no fishing luck");
             lost(by(t), 1);
             tick(1);
-            yes(Probe.sum(p, "fishing") == 0 && luck() == 0, "still there after a hit");
-        }).then(590, () -> yes(luck() == 0, "back too early")).then(20, () -> yes(luck() > 0, "not back after 30 s"));
-        // 高い所から着地すると周りを踏みつぶす / 移動速度-10%
+            eq(15, Probe.sum(p, "fishing"), "waiting after a hit");
+            eq(1, luck(), "luck after a hit");
+        }).then(590, () -> eq(1, luck(), "luck before 30 s")).then(20, () -> eq(2, luck(), "luck after 30 s"));
+        // 高い所から着地すると周りを踏みつぶす / 移動速度-5%（Lv.3でなくなる）
         c("alexsmobs:elephant", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             land(2);
             eq(0, missing(t), "a small hop");
             land(6);
             yes(missing(t) >= 5, "stamping did " + missing(t));
         });
-        // 気づかれていない敵への一撃が強く、戦利品も増える / 正面からの初撃には効果なし
+        // 気づかれていない敵への一撃が強く、戦利品も増える / 気づかれている敵には、ダメージ+10%だけになる
         c("alexsmobs:snow_leopard", () -> {
             var s = p.damageSources().playerAttack(p);
-            eq(5, hit(5), "an enemy that knows");
+            eq(5.5, hit(5), "an enemy that knows");
             eq(0, net.minecraftforge.common.ForgeHooks.getLootingLevel(t, p, s), "loot of that");
             instead(EntityType.VINDICATOR);
             ((Mob) t).setTarget(null);
@@ -356,16 +361,16 @@ class SpecAlex extends Spec {
             no(die(), "doesn't die");
             yes(missing(a) > 0, "no explosion");
         });
-        // 素手の攻撃が強力になり、敵を2秒燃やす / 武器を持つと効果なし
+        // 素手の攻撃が強力になり、敵を2秒燃やす / 武器を持つと、1秒燃やすだけになる
         c("alexsmobs:mantis_shrimp", () -> {
             yes(hit(1) >= 5, "fist");
             yes(t.isOnFire() && t.getRemainingFireTicks() <= 60, "burns for " + t.getRemainingFireTicks());
             t.clearFire();
             hold(Items.IRON_SWORD);
             eq(5, hit(5), "sword");
-            no(t.isOnFire(), "burns from a sword");
+            yes(t.isOnFire() && t.getRemainingFireTicks() <= 20, "a sword burns for " + t.getRemainingFireTicks());
         });
-        // 敵を真上へ巻き上げ、飛んでくる矢を弱める / 雨や水中では使えない
+        // 敵を真上へ巻き上げ、飛んでくる矢を弱める / 雨や水中では効果が半分
         c("alexsmobs:guster", () -> {
             yes(took(shotBy(t), 5) < 4, "arrows");
             use();
@@ -375,20 +380,20 @@ class SpecAlex extends Spec {
             water();
             t.setDeltaMovement(0, 0, 0);
             use();
-            yes(t.getDeltaMovement().y < 0.1, "works in water");
-            eq(5, took(shotBy(t), 5), "arrows in water");
+            between(0.35, 0.6, t.getDeltaMovement().y, "thrown up in water");
+            eq(4, took(shotBy(t), 5), "arrows in water");
         });
-        // 敵を倒すと5秒間再生し、地面を叩いて周りを攻撃できる / 満腹度の減りがとても早い
+        // 敵を倒すと5秒間再生し、地面を叩いて周りを攻撃できる / 満腹度の減りが早い（Lv.3でなくなる）
         c("alexsmobs:warped_mosco", () -> {
             kill();
             has(p, MobEffects.REGENERATION, 5, "after a kill");
             use();
             yes(missing(t) >= 5, "the ground did " + missing(t));
-            yes(hunger() >= 1.4, "hunger " + hunger());
+            eq(1.25, hunger(), "hunger");
         });
-        // 溶岩の上を歩ける。弓の弾速アップ / 溶岩の外では移動速度-5%
+        // 溶岩の上を歩ける。弓の弾速アップ / 溶岩の外では移動速度-3%（Lv.3でなくなる）
         c("alexsmobs:straddler", () -> {
-            eq(0.95, speed(), "away from lava");
+            eq(0.97, speed(), "away from lava");
             yes(Probe.sum(p, "lavawalk") > 0, "can't walk on lava"); // the walking itself: ClientSmoke
             Arrow o = new Arrow(level, p);
             o.shoot(1, 0.3, 0, 2, 0);
@@ -398,9 +403,9 @@ class SpecAlex extends Spec {
             tick(1);
             eq(1, speed(), "at the lava");
         });
-        // 投げた物が一度だけ跳ね返る / 最大体力-2
+        // 投げた物が一度だけ跳ね返る / 最大体力ハート半分減少（Lv.3でなくなる）
         c("alexsmobs:stradpole", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             Snowball s = new Snowball(level, p);
             s.setPos(at(-2, 1.5, 2));
             s.shoot(0, -1, 0, 0.6F, 0);
@@ -410,12 +415,12 @@ class SpecAlex extends Spec {
             n = s.getId();
         }).then(6, () -> yes(level.getEntity((int) n) != null && level.getEntity((int) n).getDeltaMovement().y > 0, "didn't bounce"))
                 .then(40, () -> yes(level.getEntity((int) n) == null, "bounces for ever"));
-        // 一定確率で飛び道具を回避 / 近接で受けるダメージ+10%
+        // 一定確率で飛び道具を回避 / 近接で受けるダメージ+5%（Lv.3でなくなる）
         c("alexsmobs:emu", () -> {
             int dodged = 0;
             for (int i = 0; i < 300; i++) if (took(shotBy(t), 2) == 0) dodged++;
             between(45, 110, dodged, "dodged of 300");
-            eq(5.5, took(by(t), 5), "melee");
+            eq(5.25, took(by(t), 5), "melee");
         });
         // 落下ダメージなし。落ちた高さのぶん攻撃力アップ / 登り降りで満腹度が減る
         c("alexsmobs:dropbear", () -> {
@@ -443,7 +448,7 @@ class SpecAlex extends Spec {
             yes(dist() > 5, "only " + dist() + " away");
             yes(a.position().distanceTo(v) < 1, "the boss ran");
         });
-        // 高く跳べる。体力が減ると手持ちの食べ物を自動で食べる / 歩きが少し遅い
+        // 高く跳べる。体力が減ると手持ちの食べ物を自動で食べる / 歩きがほんの少し遅い（Lv.3でなくなる）
         c("alexsmobs:kangaroo", () -> {
             yes(Probe.sum(p, "jump") > 0, "no higher jumps"); // height: ClientSmoke
             walk(0.2, 3);
@@ -458,9 +463,9 @@ class SpecAlex extends Spec {
             tick(1);
             yes(items(Items.BREAD) == 2 && p.getFoodData().getFoodLevel() == 15, "bread " + items(Items.BREAD) + ", food " + p.getFoodData().getFoodLevel());
         });
-        // 音を出して周りの敵の位置を透視。水中の突進が強い / 陸上の移動速度-20%
+        // 音を出して周りの敵の位置を透視。水中の突進が強い / 陸上の移動速度-10%（Lv.3でなくなる）
         c("alexsmobs:cachalot_whale", () -> {
-            eq(0.8, speed(), "on land");
+            eq(0.9, speed(), "on land");
             a = foe(EntityType.HUSK, 14, 2);
             use();
             yes(t.hasEffect(MobEffects.GLOWING) && a.hasEffect(MobEffects.GLOWING), "nobody glows");
@@ -470,7 +475,7 @@ class SpecAlex extends Spec {
             p.setSprinting(true);
             yes(hit(5) >= 8, "running in water");
         });
-        // 葉や木を壊す速度アップ。同じ敵を続けて殴るほど強い / 1人で大勢を相手にすると攻撃力ダウン
+        // 葉や木を壊す速度アップ。同じ敵を続けて殴るほど強い / 1人で大勢を相手にすると攻撃力-8%（Lv.3でなくなる）
         c("alexsmobs:leafcutter_ant", () -> {
             yes(dig(Blocks.OAK_LEAVES) > 1.3 && dig(Blocks.OAK_LOG) > 1.3, "leaves " + dig(Blocks.OAK_LEAVES) + ", wood " + dig(Blocks.OAK_LOG));
             eq(1, dig(Blocks.STONE), "stone");
@@ -481,7 +486,7 @@ class SpecAlex extends Spec {
             foe(EntityType.VINDICATOR, 2, -2);
             foe(EntityType.VINDICATOR, -2, 0);
             tick(1);
-            yes(hit(a, 5) < 4.6, "against many");
+            eq(4.6, hit(a, 5), "against many");
         });
         // 攻撃した敵が、しばらく後に大ダメージを受ける / 自分もコーラスフルーツを食べると効果が切れる
         c("alexsmobs:enderiophage", () -> {
@@ -506,14 +511,14 @@ class SpecAlex extends Spec {
             yes(push(p) > 0.3, "no leap");
             yes(took(by(t), 5) > 5.5, "no weaker after the leap");
         }).then(105, () -> eq(5, took(by(t), 5), "after 5 s"));
-        // 虫系の敵を動けなくし、ほかの敵には持続ダメージ / 体力が半分以下の敵には持続ダメージなし
+        // 虫系の敵を動けなくし、ほかの敵には持続ダメージ / 体力が半分以下の敵には、持続ダメージの時間が半分
         c("alexsmobs:tarantula_hawk", () -> {
             hit(1);
             yes(t.hasEffect(MobEffects.WITHER) && !stone(t), "a vindicator");
             instead(EntityType.VINDICATOR);
             t.setHealth(10);
             more(t, 1);
-            hasnt(t, MobEffects.WITHER, "a weak one");
+            has(t, MobEffects.WITHER, 1.5, "a weak one");
             instead(EntityType.SPIDER);
             hit(1);
             yes(stone(t), "a spider moves");
@@ -526,7 +531,7 @@ class SpecAlex extends Spec {
             eq(14, p.getHealth(), "life left");
             yes(p.position().distanceTo(at(0, 0, 0)) > 3, "didn't move");
         }).then(60, () -> yes(missing(t) >= 5, "the shots did " + missing(t)));
-        // 止まっていると姿が消え、使うたびに毒・爆発・ビームが入れ替わる / 乾く場所（砂漠・ネザー）では使えない
+        // 止まっていると姿が消え、使うたびに毒・爆発・ビームが入れ替わる / 乾く場所（砂漠・ネザー）では技の威力が半分
         c("alexsmobs:mimic_octopus", () -> {
             use();
             yes(t.hasEffect(MobEffects.POISON), "first: poison");
@@ -549,8 +554,8 @@ class SpecAlex extends Spec {
             t.removeAllEffects();
             use();
         }).then(10, () -> {
-            yes(missing(t) == 0 && !t.hasEffect(MobEffects.POISON), "works in the desert");
-            hasnt(p, MobEffects.INVISIBILITY, "in the desert the player");
+            between(2.4, 3, left(t, MobEffects.POISON), "poison in the desert");
+            yes(p.hasEffect(MobEffects.INVISIBILITY), "can be seen in the desert");
         });
         // 埋まった宝やチェストに近づくと音で知らせる / 食べるときに、まれに1つ余分に消える
         c("alexsmobs:seagull", () -> no(did("every"), "a sound without a chest")).then(30, () -> {
@@ -581,7 +586,7 @@ class SpecAlex extends Spec {
             eat(Items.MUSHROOM_STEW);
             yes(hit(5) < 4.6, "after mushrooms");
         }).then(610, () -> eq(5, hit(5), "half a minute later"));
-        // 火に強く、水に触れると硬くなって防御力アップ / 硬くなっている間は移動が遅い
+        // 火に強く、水に触れると硬くなって防御力アップ / 硬くなっている間は移動速度-8%（Lv.3でなくなる）
         c("alexsmobs:laviathan", () -> {
             yes(took(p.damageSources().inFire(), 5) < 3.5, "fire");
             eq(0, armorChange(), "armor on land");
@@ -590,9 +595,9 @@ class SpecAlex extends Spec {
             yes(armorChange() > 3, "armor in water");
             yes(speed() < 0.95, "speed in water");
         });
-        // 奈落に落ちると、一度だけ安全な足場へ戻す / 攻撃力-1
+        // 奈落に落ちると、一度だけ安全な足場へ戻す / 攻撃力-0.5（Lv.3でなくなる）
         c("alexsmobs:cosmaw", () -> {
-            eq(4, hit(5), "attack");
+            eq(4.5, hit(5), "attack");
             tick(1);
             p.setPos(p.getX(), level.getMinBuildHeight() - 40, p.getZ());
             tick(1);
@@ -601,14 +606,14 @@ class SpecAlex extends Spec {
             tick(1);
             yes(p.getY() < level.getMinBuildHeight(), "saved twice");
         });
-        // 果物を食べると足元に苗木が生える / 肉を食べると回復量が半分
+        // 果物を食べると足元に苗木が生える / 肉の回復量が4分の1減る（Lv.3でなくなる）
         c("alexsmobs:toucan", () -> {
             for (int i = 0; i < 40; i++) eat(Items.APPLE);
             yes(allItems() > 8, "saplings of 40 apples: " + allItems());
-            eq(-4, extraFood(Items.COOKED_BEEF), "a steak (8)");
+            eq(-2, extraFood(Items.COOKED_BEEF), "a steak (8)");
             eq(0, extraFood(Items.BREAD), "bread");
         });
-        // 近くの動物が寄ってくる。敵にも気づかれやすい / 忍び足の効果が弱くなる
+        // 近くの動物が寄ってくる。敵にも気づかれやすい / しゃがんでいても少し気づかれやすい（Lv.3でなくなる）
         c("alexsmobs:maned_wolf", () -> {
             yes(seen() > 1.05, "seen " + seen());
             n = seen();
@@ -630,9 +635,9 @@ class SpecAlex extends Spec {
             yes(speed() < 0.05, "the player walks: " + speed());
             n = missing(t);
         }).then(45, () -> eq(1, speed(), "after letting go"));
-        // 虫系の敵へのダメージ+50%、倒すと満腹度が回復 / 虫以外への攻撃力-5%
+        // 虫系の敵へのダメージ+50%、倒すと満腹度が回復 / 虫以外への攻撃力-3%（Lv.3でなくなる）
         c("alexsmobs:anteater", () -> {
-            eq(9.5, hit(10), "a vindicator");
+            eq(9.7, hit(10), "a vindicator");
             instead(EntityType.SPIDER);
             eq(7.5, hit(5), "a spider");
             kill();
@@ -640,9 +645,9 @@ class SpecAlex extends Spec {
             kill(EntityType.SPIDER);
             yes(p.getFoodData().getFoodLevel() > 10, "food after a spider");
         });
-        // ダッシュ中に転がって敵をはねる。防御力アップ / 水中で沈み、曲がりにくい
+        // ダッシュ中に転がって敵をはねる。防御力アップ / 水中での移動速度-20%（Lv.3でなくなる）
         c("alexsmobs:rocky_roller", () -> {
-            yes(swim() < 0.8, "swimming " + swim());
+            eq(0.8, swim(), "swimming");
             eq(0, armorChange(), "standing");
             go(2.2, 0, 0);
             tick(1);
@@ -657,9 +662,9 @@ class SpecAlex extends Spec {
             eq(0, missing(t), "without a flower");
             hold(Items.POPPY);
         }).then(100, () -> yes(missing(t) > 0, "with a flower"));
-        // 近くの味方が多いほど攻撃力アップ / 1人のときは効果なし
+        // 近くの味方が多いほど攻撃力アップ / 1人のときは攻撃力+4%だけになる
         c("alexsmobs:gelada_monkey", () -> {
-            eq(5, hit(5), "alone");
+            eq(5.2, hit(5), "alone");
             friend(1, 2);
             tick(1);
             n = hit(5);
@@ -668,17 +673,17 @@ class SpecAlex extends Spec {
             tick(1);
             yes(n > 5.1 && hit(5) > n + 0.2, "one friend " + n + ", three " + hit(5));
         });
-        // 走りながら跳ぶと加速する / 最大体力-4
+        // 走りながら跳ぶと加速する / 最大体力ハート1個ぶん減少（Lv.3でなくなる）
         c("alexsmobs:jerboa", () -> {
-            eq(16, health(), "health");
+            eq(18, health(), "health");
             yes(Probe.sum(p, "sprintleap") > 0, "no leap"); // ClientSmoke
         });
-        // 体が虹色に光り、周りを少し明るくする / 敵に見つかりやすい
+        // 体が虹色に光り、周りを少し明るくする / 敵に少し見つかりやすい（Lv.3でなくなる）
         c("alexsmobs:comb_jelly", () -> {
             yes(p.hasEffect(MobEffects.NIGHT_VISION), "no light");
-            yes(seen() > 1.1, "seen " + seen());
+            eq(1.1, seen(), "seen");
         });
-        // 被弾すると、近くの味方と一緒に短距離ワープ / 水に触れるとダメージ
+        // 被弾すると、近くの味方と一緒に短距離ワープ / 水の中に入るとダメージ
         c("alexsmobs:cosmic_cod", () -> {
             a = friend(1, 2);
             v = a.position();
@@ -729,9 +734,9 @@ class SpecAlex extends Spec {
             eq(5, took(by(t), 5), "outside");
             go(0, 0, 0);
         }).then(3, () -> eq(5, took(by(t), 5), "back again"));
-        // 幸運アップ。レアなカードが少し出やすい / 最大体力-6
+        // 幸運アップ。レアなカードが少し出やすい / 最大体力ハート1個半ぶん減少（Lv.3でなくなる）
         c("alexsmobs:devils_hole_pupfish", () -> {
-            eq(14, health(), "health");
+            eq(17, health(), "health");
             yes(luck() > 0 && Probe.sum(p, "cardluck") > 0, "no luck");
         });
         // 倒した敵の戦利品を自動で腹にため、まとめて取り出せる / ダメージを受けると一部を吐き出す
@@ -746,7 +751,7 @@ class SpecAlex extends Spec {
             use();
             yes(belly.isEmpty() && allItems() == n, "wanted " + n + ", got " + allItems() + ", left " + belly);
         });
-        // 水から出るとき大きく跳び、滑空できる / 陸だけでは発動しない
+        // 水から出るとき大きく跳び、滑空できる / 陸では、走りながら跳ぶと少し加速するだけになる
         c("alexsmobs:flying_fish", () -> {
             p.setPos(p.getX(), p.getY() + 1, p.getZ());
             tick(1);
@@ -759,9 +764,9 @@ class SpecAlex extends Spec {
             tick(1);
             yes(p.getDeltaMovement().y > 0.6 && p.hasEffect(MobEffects.SLOW_FALLING), "jump " + p.getDeltaMovement().y);
         });
-        // 剣の攻撃速度アップ。水中では突きの間合いも伸びる / 剣以外では効果なし
+        // 剣の攻撃速度アップ。水中では突きの間合いも伸びる / 剣以外では効果が半分
         c("alexsmobs:skelewag", () -> {
-            eq(1, attackSpeed(), "fist");
+            eq(1.1, attackSpeed(), "fist");
             hold(Items.IRON_SWORD);
             yes(attackSpeed() > 1.1, "sword");
             eq(0, reach(), "reach on land");
@@ -792,14 +797,14 @@ class SpecAlex extends Spec {
             Probe.reset(p);
             use();
         }).then(12, () -> yes(missing(t) > 0 && missing(t) < n, "in the desert " + missing(t) + ", else " + n));
-        // 落下がゆっくりになり、葉からたまに品物を見つける / 重い防具（鉄以上の胴）では無効
+        // 落下がゆっくりになり、葉からたまに品物を見つける / 重い防具（鉄以上の胴）では、品物を見つける確率が半分
         c("alexsmobs:sugar_glider", () -> {
             falling(8, 4);
             yes(p.hasEffect(MobEffects.SLOW_FALLING), "falls fast");
             p.removeAllEffects();
             p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
             falling(8, 4);
-            hasnt(p, MobEffects.SLOW_FALLING, "with iron the player");
+            yes(p.hasEffect(MobEffects.SLOW_FALLING), "falls fast with iron");
             p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
             go(0, 0, 0);
             p.setOnGround(true);
@@ -850,12 +855,12 @@ class SpecAlex extends Spec {
             yes(t.hasEffect(MobEffects.CONFUSION), "not confused");
             yes(Probe.on(p, "grudge"), "the villagers don't mind");
         });
-        // 水中で周りの水をどけて動きやすくする。壁に張り付ける / 移動速度-10%
+        // 水中で周りの水をどけて動きやすくする。壁に張り付ける / 移動速度-5%（Lv.3でなくなる）
         c("alexsmobs:banana_slug", () -> {
-            eq(0.9, speed(), "speed");
+            eq(0.95, speed(), "speed");
             yes(swim() > 1.2 && Probe.sum(p, "climb") > 0, "swim " + swim());
         });
-        // 近くの敵が光って見える / 音で敵にも気づかれやすい
+        // 近くの敵が光って見える / 音で敵にも少し気づかれやすい（Lv.3でなくなる）
         c("alexsmobs:blue_jay", () -> yes(seen() > 1.05, "seen " + seen())).then(12, () -> yes(t.hasEffect(MobEffects.GLOWING), "doesn't glow"));
         // 攻撃した敵の動きを短く止める / 止められるのは1体だけ
         c("alexsmobs:caiman", () -> {
@@ -865,9 +870,9 @@ class SpecAlex extends Spec {
             yes(stone(t), "not held");
             no(stone(a), "two at once");
         });
-        // 暗視つき。虫系の敵が近づきにくい / 最大体力-2
+        // 暗視つき。虫系の敵が近づきにくい / 最大体力ハート半分減少（Lv.3でなくなる）
         c("alexsmobs:triops", () -> {
-            eq(18, health(), "health");
+            eq(19, health(), "health");
             yes(p.hasEffect(MobEffects.NIGHT_VISION), "no night vision");
             a = foe(EntityType.SPIDER, 3, 2);
             ((Mob) a).setTarget(p);

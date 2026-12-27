@@ -176,6 +176,7 @@ public final class Vanilla {
             case "hotfrog" -> d.grownTo == 3;
             case "backshield" -> p.getOffhandItem().canPerformAction(ToolActions.SHIELD_BLOCK) && !p.isBlocking();
             case "samedye" -> sameDye(p);
+            case "leathers" -> java.util.stream.StreamSupport.stream(p.getArmorSlots().spliterator(), false).allMatch(s -> s.getItem() instanceof ArmorItem a && a.getMaterial() == ArmorMaterials.LEATHER);
             case "lonefoe" -> Conds.meet(p, d, now).foes == 1;
             case "treasure" -> chestNear(p, v, now);
             case "morning" -> time < 5000;
@@ -234,14 +235,15 @@ public final class Vanilla {
                 if (d.has(Combo.TWO_LOADS)) {
                     // the bag counts too, and with both full it is 35% instead of 25%
                     int more = full + Combos.bag(d);
-                    yield more * 2 < all ? 0 : Math.max(full * 2 < all ? 0 : full / (double) all, 1.4 * more / (all + d.bag.getContainerSize()));
+                    yield Math.max(full / (double) all, 1.4 * more / (all + d.bag.getContainerSize()));
                 }
-                yield full * 2 < all ? 0 : full / (double) all;
+                yield full / (double) all;
             }
             case "streamatk" -> v.on("stream", now) ? v.stream / 100 : 0;
             case "hungeratk" -> 1 - p.getFoodData().getFoodLevel() / 20.0;
             case "awakeatk" -> awake(p);
-            case "sickatk" -> Math.min(3, p.getActiveEffects().stream().filter(e -> e.getEffect().getCategory() == MobEffectCategory.HARMFUL).count());
+            // in good health a little: half of what one would give
+            case "sickatk" -> Math.max(0.5, Math.min(3, p.getActiveEffects().stream().filter(e -> e.getEffect().getCategory() == MobEffectCategory.HARMFUL).count()));
             case "hopatk" -> v.hops;
             default -> throw new IllegalArgumentException(stat);
         };
@@ -626,7 +628,10 @@ public final class Vanilla {
             Things.puff(p.serverLevel(), "mud", p.position().add(p.getLookAngle().x * 0.7, 0.1, p.getLookAngle().z * 0.7), 6, 0.15);
         }
         double fetch = Perks.sum(p, d, "fetch");
-        if (fetch > 0 && second && !p.getOffhandItem().isEmpty()) fetch(p, fetch);
+        if (fetch > 0 && second) {
+            if (!p.getOffhandItem().isEmpty()) fetch(p, fetch, p.getOffhandItem());
+            else if (!p.getMainHandItem().isEmpty()) fetch(p, fetch / 2, p.getMainHandItem());
+        }
         water(p, d, v, now);
         if (p.fishing != null) fish(p, d, v, now);
 
@@ -920,9 +925,11 @@ public final class Vanilla {
             Vec3 flow = f.getFlow(p.level(), p.blockPosition());
             Vec3 level = new Vec3(flow.x, 0, flow.z);
             boolean fall = f.hasProperty(net.minecraft.world.level.material.FlowingFluid.FALLING) && f.getValue(net.minecraft.world.level.material.FlowingFluid.FALLING) && !f.isSource();
-            if (level.lengthSqr() > 0.01 && level.normalize().dot(new Vec3(v.dx, 0, v.dz)) < -0.01 || fall && v.dy > 0.03) {
+            // half as fast where nothing flows
+            boolean calm = level.lengthSqr() <= 0.01 && !fall && moved > 0.03;
+            if (calm || level.lengthSqr() > 0.01 && level.normalize().dot(new Vec3(v.dx, 0, v.dz)) < -0.01 || fall && v.dy > 0.03) {
                 if (!v.on("stream", now)) v.stream = 0;
-                v.stream = Math.min(100, v.stream + 1);
+                v.stream = Math.min(100, v.stream + (calm ? 0.5 : 1));
                 v.set("stream", now, 20);
             }
         }
@@ -965,9 +972,9 @@ public final class Vanilla {
         }
     }
 
-    private static void fetch(ServerPlayer p, double range) {
+    private static void fetch(ServerPlayer p, double range, ItemStack like) {
         int n = 0;
-        for (ItemEntity e : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(range), e -> !e.hasPickUpDelay() && e.getItem().is(p.getOffhandItem().getItem()) && e.distanceTo(p) > 2 && e.distanceTo(p) <= range && Skills.mayLick(p, e))) {
+        for (ItemEntity e : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(range), e -> !e.hasPickUpDelay() && e.getItem().is(like.getItem()) && e.distanceTo(p) > 2 && e.distanceTo(p) <= range && Skills.mayLick(p, e))) {
             Vec3 from = e.position(), to = p.position().add(0, 0.2, 0);
             for (double f = 0; f < 1; f += 0.1) p.serverLevel().sendParticles(ParticleTypes.GLOW, from.x + (to.x - from.x) * f, from.y + 0.5 + (to.y - from.y) * f, from.z + (to.z - from.z) * f, 1, 0.05, 0.05, 0.05, 0);
             e.setPos(to);

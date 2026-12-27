@@ -182,8 +182,11 @@ public final class Events {
             SoulData d = SoulStore.get(p);
             float best = easier;
             if (d.has(Card.WOLF) && Skills.friendHit(e.getEntity(), p)) best = Math.max(best, d.at(Card.WOLF, Balance.WOLF_DAMAGE));
+            // alone it stays with one prey
+            else if (d.has(Card.WOLF) && Conds.check("t.same", Card.WOLF, p, d, e.getEntity()) && !Conds.check("ally", Card.WOLF, p, d, null))
+                best = Math.max(best, 1 + (d.at(Card.WOLF, Balance.WOLF_DAMAGE) - 1) * Balance.PART);
             if (d.hasA(Card.GORGON) && Passives.isStunned(e.getEntity())) best = Math.max(best, Balance.BRITTLE);
-            float weak = d.has(Card.RATTLED) ? Balance.RATTLED_MELEE : 1;
+            float weak = d.suffers(Card.RATTLED) ? Balance.RATTLED_MELEE : 1;
             e.setAmount(Perks.attack(p, d, e.getEntity(), e.getAmount(), best, false) * weak);
         } else if (p != null && !Skills.followUp && e.getSource().is(DamageTypeTags.IS_PROJECTILE) && e.getSource().getDirectEntity() != p) {
             e.setAmount(Perks.attack(p, SoulStore.get(p), e.getEntity(), e.getAmount(), easier, true));
@@ -225,7 +228,7 @@ public final class Events {
     @SubscribeEvent
     public static void knockback(LivingKnockBackEvent e) {
         ServerPlayer p = real(e.getEntity());
-        if (p != null && SoulStore.get(p).has(Card.CHICKEN)) e.setStrength(e.getStrength() * Balance.CHICKEN_KNOCKBACK);
+        if (p != null && SoulStore.get(p).suffers(Card.CHICKEN)) e.setStrength(e.getStrength() * Balance.CHICKEN_KNOCKBACK);
     }
 
     @SubscribeEvent

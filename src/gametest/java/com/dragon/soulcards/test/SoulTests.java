@@ -607,8 +607,8 @@ public class SoulTests {
     public static void bodyCards(GameTestHelper h) {
         ServerPlayer p = player(h, Card.HIPPOCAMPUS, Card.MINNOW, Card.KIWI);
         Skills.tick(p);
-        near(h, 18, p.getMaxHealth(), "minnow health");
-        near(h, 0.085F, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), "hippocampus on land");
+        near(h, 19, p.getMaxHealth(), "minnow health");
+        near(h, 0.093F, (float) p.getAttributeValue(Attributes.MOVEMENT_SPEED), "hippocampus on land");
         near(h, 1.3F, (float) p.getAttributeValue(ForgeMod.SWIM_SPEED.get()), "hippocampus swimming");
         max(p, Card.KIWI, false);
         BlockPos dirt = h.absolutePos(new BlockPos(3, 2, 3));
@@ -841,6 +841,16 @@ public class SoulTests {
             for (Cover c : Cover.values()) keys.add("cover.soulcards." + c.name().toLowerCase(java.util.Locale.ROOT));
             for (String k : keys) check(h, o.has(k), lang + " has no " + k);
         }
+        // what is gone at level 3 says so, and only that
+        com.google.gson.JsonObject ja = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(SoulCards.class.getResourceAsStream("/assets/soulcards/lang/ja_jp.json"), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        int fading = 0;
+        for (Card c : Card.values()) {
+            String text = ja.get(c.key() + ".weakness").getAsString();
+            if (c.rules.isEmpty()) continue;
+            check(h, com.dragon.soulcards.game.Probe.fading(c) > 0 == text.contains("Lv.3でなくなる"), c.id + ": " + text);
+            if (com.dragon.soulcards.game.Probe.fading(c) > 0) fading++;
+        }
+        check(h, fading > 120, "only " + fading + " weaknesses fade");
         // no two combos with the same pair, no card with two hints
         java.util.Set<java.util.Set<Card>> pairs = new java.util.HashSet<>();
         java.util.Set<Card> hints = new java.util.HashSet<>();

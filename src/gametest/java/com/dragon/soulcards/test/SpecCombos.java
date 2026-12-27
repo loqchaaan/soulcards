@@ -185,11 +185,11 @@ final class SpecCombos extends Spec {
             eq(2, took(by(t), 4), "the wool");
             found(Combo.WOLF_IN_WOOL, false);
             eq(10, hit(5), "right after");
-            eq(5, hit(5), "the second hit");
+            eq(5.5, hit(5), "the second hit: only what the wolf does alone");
             found(Combo.WOLF_IN_WOOL, true);
             Probe.wool(p);
             took(by(t), 4);
-        }).then(64, () -> eq(5, hit(5), "after three seconds"));
+        }).then(64, () -> eq(5.5, hit(5), "after three seconds"));
         // 5秒休むと、次の10秒は横っ飛びに待ち時間がなくなる
         combo(Combo.HARE_AND_TORTOISE, () -> {
             Vanilla.sidestep(p, 1);
@@ -597,13 +597,13 @@ final class SpecCombos extends Spec {
         }, "minecraft:cod", "minecraft:tropical_fish", "minecraft:salmon");
         // 水から出た後も15秒間、「水の中だけ」の技が陸で効く
         res(Resonance.HIGH_TIDE, () -> {
-            eq(1, attackSpeed(), "dry");
+            eq(1.2, attackSpeed(), "dry");
             water();
             eq(1.4, attackSpeed(), "in water");
             dry();
             no(p.isInWater(), "is still in water");
             eq(1.4, attackSpeed(), "just out of it");
-        }, "alexsmobs:orca", "minecraft:squid", "minecraft:glow_squid").then(280, () -> eq(1.4, attackSpeed(), "after 14 seconds")).then(30, () -> eq(1, attackSpeed(), "after 15 seconds"));
+        }, "alexsmobs:orca", "minecraft:squid", "minecraft:glow_squid").then(280, () -> eq(1.4, attackSpeed(), "after 14 seconds")).then(30, () -> eq(1.2, attackSpeed(), "after 15 seconds"));
         // 殴るたびに羽虫が1匹たまり、5匹になると一斉に刺す（ハート3個分と短い毒）
         res(Resonance.SWARM, () -> {}, "minecraft:silverfish", "minecraft:cave_spider", "minecraft:bee");
         c2("minecraft:silverfish", 4, 2, () -> {
