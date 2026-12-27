@@ -4,9 +4,12 @@ import com.dragon.soulcards.SoulCards;
 import com.dragon.soulcards.game.Balance;
 import com.dragon.soulcards.game.Card;
 import com.dragon.soulcards.game.SoulData;
+import com.electronwill.nightconfig.core.Config;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.config.ConfigTracker;
+import net.minecraftforge.fml.config.ModConfig;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -415,13 +418,20 @@ public final class Codex {
         return kept;
     }
 
+    /**
+     * Everything at once. With set() of the values, each of them writes the file, and Forge, which reads the file again
+     * whenever it changes, could put back the old value of the next one in between.
+     */
     public void save() {
-        SoulCards.CODEX_ORDER.set(order);
-        SoulCards.CODEX_REVERSE.set(reverse);
-        SoulCards.CODEX_OWNED_FIRST.set(ownedFirst);
-        SoulCards.CODEX_EQUIPPED_FIRST.set(equippedFirst);
-        SoulCards.CODEX_FILTERS.set(filters.stream().sorted().toList());
-        SoulCards.CODEX_FOLDED.set(folded.stream().sorted().toList());
+        ModConfig file = ConfigTracker.INSTANCE.fileMap().get(SoulCards.MODID + "-client.toml");
+        if (file == null || file.getConfigData() == null) return;
+        Config all = file.getConfigData();
+        Map<String, Object> now = Map.of("order", order, "reverse", reverse, "ownedFirst", ownedFirst, "equippedFirst", equippedFirst,
+                "filters", filters.stream().sorted().toList(), "folded", folded.stream().sorted().toList());
+        // it isn't there for a moment while the file is being read
+        if (all.get("codex") instanceof Config codex) now.forEach(codex::set);
+        else now.forEach((k, v) -> all.set("codex." + k, v));
+        SoulCards.CLIENT.afterReload();
         SoulCards.CLIENT.save();
     }
 }

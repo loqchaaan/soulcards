@@ -281,6 +281,7 @@ abstract class Spec {
 
     /** The same without healing the enemy before. */
     float more(LivingEntity e, float amount) {
+        if (e.isRemoved()) yes(false, "the enemy is gone: " + e.getRemovalReason() + ", last hurt by " + e.getLastDamageSource() + ", " + e.getCombatTracker().getDeathMessage().getString() + ", " + e.tickCount + " ticks old, at " + e.position().subtract(p.position()));
         e.invulnerableTime = 0;
         float before = e.getHealth();
         e.hurt(p.damageSources().playerAttack(p), amount);
